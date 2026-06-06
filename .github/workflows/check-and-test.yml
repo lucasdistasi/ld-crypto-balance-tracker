@@ -1,0 +1,36 @@
+name: Notify, Check & Test
+
+on:
+  pull_request:
+    types: [opened, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  notify-by-telegram:
+    name: Notify by Telegram
+    if: >
+      github.actor != 'lucasdistasi'
+    uses: lucasdistasi/ci-workflows/.github/workflows/send-telegram-message.yml@v2.1.0
+    secrets:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_GH_PR_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+      TELEGRAM_TOPIC_ID: ${{ secrets.TELEGRAM_GH_PR_TOPIC_ID }}
+    with:
+      message: |
+        🚀 ${{ github.event.repository.name }}
+        
+        📝 ${{ github.event.pull_request.title }}
+        
+        👤 ${{ github.actor }}
+        
+        📅 ${{ github.event.pull_request.created_at }}
+        
+        🔀 ${{ github.event.pull_request.base.ref }} <- ${{ github.event.pull_request.head.ref }}
+        
+        🔗 ${{ github.event.pull_request.html_url }}
+
+  call-check-and-test:
+    name: Check & Test
+    uses: lucasdistasi/ci-workflows/.github/workflows/check-and-test.yml@v2.1.0
