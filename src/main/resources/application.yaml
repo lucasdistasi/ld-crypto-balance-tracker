@@ -1,0 +1,4 @@
+spring:
+  application:
+    name: ld-crypto-balance-tracker
+    version: 1.0.0
