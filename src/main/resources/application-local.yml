@@ -1,0 +1,34 @@
+spring:
+  datasource:
+    url: jdbc:postgresql://${POSTGRES_HOST:localhost}:${POSTGRES_PORT:5432}/${CRYPTO_BALANCE_TRACKER_DB:cryptobt_db}
+    username: ${POSTGRES_USER:postgres}
+    password: ${POSTGRES_PASSWORD:admin}
+    driver-class-name: org.postgresql.Driver
+
+management:
+  defaults:
+    metrics:
+      export:
+        enabled: false
+  endpoint:
+    health:
+      show-details: always
+  endpoints:
+    web:
+      exposure:
+        include: "health,info"
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  prometheus:
+    metrics:
+      export:
+        enabled: false
+  tracing:
+    export:
+      enabled: false
+
+external:
+  ld-crypto-service:
+    url: http://ld-crypto-service:8081

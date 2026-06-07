@@ -2,3 +2,33 @@ spring:
   application:
     name: ld-crypto-balance-tracker
     version: 1.0.0
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  liquibase:
+    enabled: true
+    change-log: classpath:/db/changelog-master.yml
+  profiles:
+    active: ${ENV_PROFILE:local}
+
+info:
+  app:
+    name: ${spring.application.name}
+    version: ${spring.application.version}
+    profile: ${spring.profiles.active}
+
+server:
+  port: 8089
+
+springdoc:
+  swagger-ui:
+    defaultModelsExpandDepth: -1
+
+management:
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+app:
+  timezone: ${APP_TIMEZONE:UTC}

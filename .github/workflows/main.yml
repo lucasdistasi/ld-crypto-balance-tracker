@@ -1,0 +1,14 @@
+name: main.yml
+
+on:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  call-check-and-test:
+    name: Check & Test
+    uses: lucasdistasi/ci-workflows/.github/workflows/check-and-test.yml@v2.1.0
