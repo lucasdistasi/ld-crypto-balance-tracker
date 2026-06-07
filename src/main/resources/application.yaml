@@ -6,9 +6,9 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
-  liquibase:
+  flyway:
     enabled: true
-    change-log: classpath:/db/changelog-master.yml
+    locations: classpath:/db/migration
   profiles:
     active: ${ENV_PROFILE:local}
 
