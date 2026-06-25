@@ -12,6 +12,15 @@ spring:
   flyway:
     enabled: false
 
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  tracing:
+    export:
+      enabled: false
+
 external:
   ld-crypto-service:
     url: http://ld-crypto-service:8081
