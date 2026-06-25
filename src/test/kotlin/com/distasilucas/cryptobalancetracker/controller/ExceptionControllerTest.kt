@@ -1,12 +1,19 @@
 package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.constants.UNKNOWN_ERROR
+import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
+import org.springframework.core.MethodParameter
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
+import org.springframework.validation.BeanPropertyBindingResult
+import org.springframework.validation.FieldError
+import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.server.ResponseStatusException
+import java.io.IOException
 
 class ExceptionControllerTest {
 
@@ -36,6 +43,95 @@ class ExceptionControllerTest {
         assertThat(response)
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity(problemDetail, HttpStatus.NOT_FOUND))
+    }
+
+    @Test
+    fun `should handle MethodArgumentNotValidException with multiple errors`() {
+        val methodParameter = mockk<MethodParameter>()
+        val bindingResult = BeanPropertyBindingResult(null, "target")
+        bindingResult.addError(FieldError("target", "name", "Name must not be blank"))
+        bindingResult.addError(FieldError("target", "ticker", "Ticker is invalid"))
+        val exception = MethodArgumentNotValidException(methodParameter, bindingResult)
+
+        val problemDetail = ProblemDetail.forStatusAndDetail(
+            HttpStatus.BAD_REQUEST,
+            "Validation failed for request body"
+        )
+        problemDetail.setProperty("errors", listOf("Name must not be blank", "Ticker is invalid"))
+
+        val response = exceptionController.handleMethodArgumentNotValidException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should handle MethodArgumentNotValidException with single error`() {
+        val methodParameter = mockk<MethodParameter>()
+        val bindingResult = BeanPropertyBindingResult(null, "target")
+        bindingResult.addError(FieldError("target", "name", "Name must not be blank"))
+        val exception = MethodArgumentNotValidException(methodParameter, bindingResult)
+
+        val problemDetail = ProblemDetail.forStatusAndDetail(
+            HttpStatus.BAD_REQUEST,
+            "Validation failed for request body"
+        )
+        problemDetail.setProperty("errors", listOf("Name must not be blank"))
+
+        val response = exceptionController.handleMethodArgumentNotValidException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should handle MethodArgumentNotValidException with null defaultMessage`() {
+        val methodParameter = mockk<MethodParameter>()
+        val bindingResult = BeanPropertyBindingResult(null, "target")
+        bindingResult.addError(FieldError("target", "name", null, false, null, null, null))
+        val exception = MethodArgumentNotValidException(methodParameter, bindingResult)
+
+        val problemDetail = ProblemDetail.forStatusAndDetail(
+            HttpStatus.BAD_REQUEST,
+            "Validation failed for request body"
+        )
+        problemDetail.setProperty("errors", listOf(UNKNOWN_ERROR))
+
+        val response = exceptionController.handleMethodArgumentNotValidException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should handle ResourceAccessException and return BAD_GATEWAY`() {
+        val exception = ResourceAccessException("Connection refused")
+        val expectedMessage = "Downstream service is unreachable"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, expectedMessage)
+        problemDetail.setProperty("errors", listOf(expectedMessage))
+
+        val response = exceptionController.handleResourceAccessException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY))
+    }
+
+    @Test
+    fun `should handle ResourceAccessException with cause and return BAD_GATEWAY`() {
+        val exception = ResourceAccessException("Timeout", IOException("underlying cause"))
+        val expectedMessage = "Downstream service is unreachable"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, expectedMessage)
+        problemDetail.setProperty("errors", listOf(expectedMessage))
+
+        val response = exceptionController.handleResourceAccessException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY))
     }
 
     @Test
