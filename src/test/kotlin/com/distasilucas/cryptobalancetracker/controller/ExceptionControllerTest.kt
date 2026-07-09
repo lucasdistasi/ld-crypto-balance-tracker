@@ -46,6 +46,19 @@ class ExceptionControllerTest {
     }
 
     @Test
+    fun `should handle 5xx ResponseStatusException and return server error problem detail`() {
+        val exception = ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Server error")
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Server error")
+        problemDetail.setProperty("errors", "Server error")
+
+        val response = exceptionController.handleResponseStatusException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.INTERNAL_SERVER_ERROR))
+    }
+
+    @Test
     fun `should handle MethodArgumentNotValidException with multiple errors`() {
         val methodParameter = mockk<MethodParameter>()
         val bindingResult = BeanPropertyBindingResult(null, "target")

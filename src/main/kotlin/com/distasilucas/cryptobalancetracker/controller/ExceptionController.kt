@@ -20,9 +20,14 @@ class ExceptionController {
 
     @ExceptionHandler(ResponseStatusException::class)
     fun handleResponseStatusException(exception: ResponseStatusException): ResponseEntity<ProblemDetail> {
-        log.info(exception) { "A ResponseStatusException has occurred" }
-
         val statusCode = exception.statusCode
+
+        if (statusCode.is5xxServerError) {
+            log.error(exception) { "A ResponseStatusException has occurred" }
+        } else {
+            log.info(exception) { "A ResponseStatusException has occurred" }
+        }
+
         val message = exception.reason ?: UNKNOWN_ERROR
         val problemDetail = ProblemDetail.forStatusAndDetail(statusCode, message)
         problemDetail.setProperty(ERRORS, message)
@@ -46,8 +51,8 @@ class ExceptionController {
     }
 
     @ExceptionHandler(ResourceAccessException::class)
-    fun handleResourceAccessException(ex: ResourceAccessException): ResponseEntity<ProblemDetail> {
-        log.error(ex) { "Failed to connect to downstream service" }
+    fun handleResourceAccessException(exception: ResourceAccessException): ResponseEntity<ProblemDetail> {
+        log.error(exception) { "Failed to connect to downstream service" }
 
         val message = "Downstream service is unreachable"
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, message)
