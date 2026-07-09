@@ -18,11 +18,13 @@ import org.springframework.web.bind.annotation.RestController
 @RequestMapping("/v1/platforms")
 class PlatformController(
     private val platformService: PlatformService
-): PlatformControllerAPI {
+) : PlatformControllerAPI {
 
     @PostMapping
     override fun savePlatform(@RequestBody @Valid platformRequest: PlatformRequest): ResponseEntity<PlatformResponse> {
         val platform = platformService.savePlatform(platformRequest)
-        return ResponseEntity.status(HttpStatus.CREATED).body(PlatformResponse(platform.id!!, platform.name))
+        val response = PlatformResponse(platform.id!!, platform.name)
+
+        return ResponseEntity.status(HttpStatus.CREATED).body(response)
     }
 }

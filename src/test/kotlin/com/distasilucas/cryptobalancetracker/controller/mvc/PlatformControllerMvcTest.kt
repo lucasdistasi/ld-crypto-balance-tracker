@@ -21,7 +21,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.post
-import java.util.*
+import java.util.UUID
 
 private const val PLATFORMS_ENDPOINT = "/v1/platforms"
 private const val PLATFORM_ID = "123e4567-e89b-12d3-a456-426614174000"
@@ -60,7 +60,7 @@ class PlatformControllerMvcTest {
 
         every {
             platformServiceMock.savePlatform(platformRequest)
-        } returns PlatformEntity(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"), platformName.uppercase())
+        } returns PlatformEntity(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"), platformName)
 
         mockMvc.post(PLATFORMS_ENDPOINT) {
             contentType = APPLICATION_JSON
