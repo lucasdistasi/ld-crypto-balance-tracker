@@ -96,7 +96,8 @@ tasks.withType<JacocoReport> {
 				exclude(
 					"**/CryptoBalanceTrackerApplication**",
 					"**/config/**",
-					"**/entity/**"
+					"**/entity/**",
+					"**/model/response/ErrorResponse**"
 				)
 			}
 		}))
