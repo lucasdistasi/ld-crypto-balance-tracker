@@ -19,7 +19,11 @@ class PlatformEntity(
     var name: String
 ) {
 
-    constructor(name: String) : this(null, name.uppercase()) {
+    init {
+        this.name = name.uppercase()
+    }
+
+    constructor(name: String) : this(null, name) {
         require(name.isNotBlank()) { "name cannot be blank" }
     }
 
