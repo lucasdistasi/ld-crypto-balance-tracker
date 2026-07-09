@@ -19,14 +19,16 @@ class PlatformServiceTest {
     fun `should save platform when it does not exist`() {
         val platformRequest = PlatformRequest("BINANCE")
         val platformEntity = PlatformEntity("BINANCE")
+        val entitySlot = slot<PlatformEntity>()
 
         every { platformRepositoryMock.findByNameIgnoreCase("BINANCE") } returns null
-        every { platformRepositoryMock.save(any()) } returns platformEntity
+        every { platformRepositoryMock.save(capture(entitySlot)) } returns platformEntity
 
         val result = platformService.savePlatform(platformRequest)
 
         assertThat(result.name).isEqualTo("BINANCE")
-        verify(exactly = 1) { platformRepositoryMock.save(any()) }
+        assertThat(entitySlot.captured.name).isEqualTo("BINANCE")
+        verify(exactly = 1) { platformRepositoryMock.save(entitySlot.captured) }
     }
 
     @Test

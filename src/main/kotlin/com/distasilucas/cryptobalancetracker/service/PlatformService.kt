@@ -16,17 +16,18 @@ class PlatformService(
     private val log = KotlinLogging.logger("PlatformService")
 
     fun savePlatform(platformRequest: PlatformRequest): PlatformEntity {
-        val name = platformRequest.name!!.uppercase()
+        log.info { "Saving platform $platformRequest" }
+
+        val name = platformRequest.name!!
         val platformExists = platformRepository.findByNameIgnoreCase(name)
 
         if (platformExists != null) {
-            log.info { "Platform with name $name already exists" }
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Platform with name '$name' already exists")
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Platform with name '${platformExists.name}' already exists")
         }
 
-        val platform = platformRepository.save(PlatformEntity(name))
-        log.info { "Platform with name $name saved successfully" }
+        val platformEntity = platformRepository.save(PlatformEntity(name))
+        log.info { "Platform with name '${platformEntity.name}' saved successfully" }
 
-        return platform
+        return platformEntity
     }
 }

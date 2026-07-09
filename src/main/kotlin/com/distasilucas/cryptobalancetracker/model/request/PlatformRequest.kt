@@ -13,5 +13,5 @@ data class PlatformRequest(
         message = "Platform name contains invalid characters"
     )
     @field:Trimmed
-    var name: String?
+    val name: String?
 )
