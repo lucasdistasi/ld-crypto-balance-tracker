@@ -31,4 +31,4 @@ management:
 
 external:
   ld-crypto-service:
-    url: http://ld-crypto-service:8081
+    url: http://localhost:8081
