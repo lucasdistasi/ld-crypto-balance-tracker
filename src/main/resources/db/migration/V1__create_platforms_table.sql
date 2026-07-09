@@ -4,4 +4,4 @@ CREATE TABLE platforms
     name VARCHAR(64) NOT NULL
 );
 
-CREATE UNIQUE INDEX idx_platforms_name_lower ON platforms (LOWER(name));
+CREATE UNIQUE INDEX idx_platforms_name_upper ON platforms (UPPER(name));
