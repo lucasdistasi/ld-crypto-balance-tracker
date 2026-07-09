@@ -1,6 +1,8 @@
 package com.distasilucas.cryptobalancetracker.validation
 
+import io.mockk.every
 import io.mockk.mockk
+import tools.jackson.core.JsonParser
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.CsvSource
@@ -22,6 +24,16 @@ class TrimDeserializerTest {
         val result = deserializer.deserialize(parser, context)
 
         assertEquals("null", result)
+    }
+
+    @Test
+    fun `should return null when parser string is null`() {
+        val parser = mockk<JsonParser>()
+        every { parser.string } returns null
+
+        val result = deserializer.deserialize(parser, context)
+
+        assertEquals(null, result)
     }
 
     @Test

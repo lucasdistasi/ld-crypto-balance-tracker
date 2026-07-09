@@ -7,6 +7,7 @@ import tools.jackson.databind.deser.std.StdDeserializer
 class TrimDeserializer : StdDeserializer<String>(String::class.java) {
 
     override fun deserialize(jsonParser: JsonParser, context: DeserializationContext): String? {
-        return jsonParser.string?.trim()?.replace(Regex(" +"), " ")
+        val text = jsonParser.string ?: return null
+        return text.trim().replace(Regex(" +"), " ")
     }
 }
