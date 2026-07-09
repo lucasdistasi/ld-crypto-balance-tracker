@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -20,7 +21,15 @@ interface PlatformControllerAPI {
         description = "Platform created successfully",
         content = [Content(
             mediaType = "application/json",
-            schema = Schema(implementation = PlatformResponse::class)
+            schema = Schema(implementation = PlatformResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "id": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                  "name": "Binance"
+                }
+                """
+            )]
         )]
     )
     @ApiResponse(
@@ -28,7 +37,18 @@ interface PlatformControllerAPI {
         description = "Invalid platform request",
         content = [Content(
             mediaType = "application/json",
-            schema = Schema(implementation = ErrorResponse::class)
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "Invalid fields.",
+                  "instance": "/v1/platforms",
+                  "errors": ["Platform name cannot be null or blank"]
+                }
+                """
+            )]
         )]
     )
     @ApiResponse(
@@ -36,7 +56,18 @@ interface PlatformControllerAPI {
         description = "Platform already exists",
         content = [Content(
             mediaType = "application/json",
-            schema = Schema(implementation = ErrorResponse::class)
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "title": "Conflict",
+                  "status": 409,
+                  "detail": "Platform already exists.",
+                  "instance": "/v1/platforms",
+                  "errors": ["Platform with name 'Binance' already exists"]
+                }
+                """
+            )]
         )]
     )
     @ApiResponse(
@@ -44,7 +75,18 @@ interface PlatformControllerAPI {
         description = "Unknown error",
         content = [Content(
             mediaType = "application/json",
-            schema = Schema(implementation = ErrorResponse::class)
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "detail": "An unexpected error occurred.",
+                  "instance": "/v1/platforms",
+                  "errors": ["An unexpected error occurred."]
+                }
+                """
+            )]
         )]
     )
     fun savePlatform(@Valid platformRequest: PlatformRequest): ResponseEntity<PlatformResponse>
