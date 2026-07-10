@@ -5,8 +5,10 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
+import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.server.ResponseStatusException
 
 private const val ERRORS = "errors"
@@ -18,14 +20,45 @@ class ExceptionController {
 
     @ExceptionHandler(ResponseStatusException::class)
     fun handleResponseStatusException(exception: ResponseStatusException): ResponseEntity<ProblemDetail> {
-        log.warn(exception) { "A ResponseStatusException has occurred" }
-
         val statusCode = exception.statusCode
+
+        if (statusCode.is5xxServerError) {
+            log.error(exception) { "A ResponseStatusException has occurred" }
+        } else {
+            log.info(exception) { "A ResponseStatusException has occurred" }
+        }
+
         val message = exception.reason ?: UNKNOWN_ERROR
         val problemDetail = ProblemDetail.forStatusAndDetail(statusCode, message)
         problemDetail.setProperty(ERRORS, message)
 
         return ResponseEntity(problemDetail, statusCode)
+    }
+
+    @ExceptionHandler(MethodArgumentNotValidException::class)
+    fun handleMethodArgumentNotValidException(
+        exception: MethodArgumentNotValidException
+    ): ResponseEntity<ProblemDetail> {
+        log.info { "A MethodArgumentNotValidException occurred: $exception" }
+
+        val messages = exception.allErrors
+            .map { it.defaultMessage ?: UNKNOWN_ERROR }
+            .sorted()
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Validation failed for request body")
+        problemDetail.setProperty(ERRORS, messages)
+
+        return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
+    }
+
+    @ExceptionHandler(ResourceAccessException::class)
+    fun handleResourceAccessException(exception: ResourceAccessException): ResponseEntity<ProblemDetail> {
+        log.error(exception) { "Failed to connect to downstream service" }
+
+        val message = "Downstream service is unreachable"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
+
+        return ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY)
     }
 
     @ExceptionHandler(Exception::class)

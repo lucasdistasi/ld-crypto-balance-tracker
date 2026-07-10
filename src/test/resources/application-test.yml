@@ -9,9 +9,20 @@ spring:
     hibernate:
       ddl-auto: create-drop
     show-sql: false
+  kafka:
+    bootstrap-servers: localhost:9092
   flyway:
     enabled: false
 
+management:
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  tracing:
+    export:
+      enabled: false
+
 external:
   ld-crypto-service:
-    url: http://ld-crypto-service:8081
+    url: http://localhost:8081
