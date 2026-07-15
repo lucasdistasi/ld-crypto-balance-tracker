@@ -1,10 +1,10 @@
 CREATE TABLE crypto_balances
 (
-    id                   UUID PRIMARY KEY,
-    coingecko_id VARCHAR(255)    NOT NULL,
-    coinmarketcap_id   BIGINT          NOT NULL,
-    quantity             DECIMAL(38, 18) NOT NULL,
-    platform_id          UUID            NOT NULL,
+    id               UUID PRIMARY KEY,
+    coingecko_id     VARCHAR(255)    NOT NULL,
+    coinmarketcap_id BIGINT          NOT NULL,
+    quantity         DECIMAL(38, 18) NOT NULL,
+    platform_id      UUID            NOT NULL,
     CONSTRAINT fk_crypto_balance_platform FOREIGN KEY (platform_id) REFERENCES platforms (id)
 );
 

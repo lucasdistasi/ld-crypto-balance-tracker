@@ -8,6 +8,8 @@ spring:
       minimum-idle: ${HIKARI_MIN_IDLE:5}
       connection-timeout: ${HIKARI_CONNECTION_TIMEOUT:20000}
       idle-timeout: ${HIKARI_IDLE_TIMEOUT:300000}
+  kafka:
+    bootstrap-servers: ${KAFKA_HOST}
   lifecycle:
     timeout-per-shutdown-phase: 30s
 
