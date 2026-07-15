@@ -11,6 +11,8 @@ spring:
     locations: classpath:/db/migration
   profiles:
     active: ${ENV_PROFILE:local}
+  kafka:
+    bootstrap-servers: ${KAFKA_HOST:localhost:9092}
 
 info:
   app:
