@@ -12,7 +12,10 @@ RUN ./gradlew build --no-daemon
 
 FROM eclipse-temurin:25.0.3_9-jre
 
-RUN useradd -r -u 1001 cryptobt
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd -r -u 1001 cryptobt
 
 WORKDIR /app
 

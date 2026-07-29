@@ -12,7 +12,10 @@ RUN ./gradlew nativeCompile --no-daemon
 
 FROM debian:bookworm-slim
 
-RUN useradd -r -u 1001 cryptobt
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends curl && \
+    rm -rf /var/lib/apt/lists/* && \
+    useradd -r -u 1001 cryptobt
 
 WORKDIR /app
 
