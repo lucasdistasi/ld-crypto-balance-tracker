@@ -6,7 +6,7 @@ val ioMockkVersion = "1.14.11"
 val jacocoVersion = "0.8.15"
 val javaxCacheVersion = "1.1.1"
 val ninjaSquadVersion = "5.0.1"
-val springDocVersion = "3.0.3"
+val springDocVersion = "3.1.0"
 
 plugins {
 	kotlin("jvm") version "2.4.10"
