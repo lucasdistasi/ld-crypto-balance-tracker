@@ -32,13 +32,13 @@ class CryptoBalanceEntity(
     @Column(name = "coinmarketcap_id", nullable = false)
     var coinMarketCapId: Long,
 
-    @Column(name = "quantity", nullable = false, precision = 38, scale = 18)
-    var quantity: BigDecimal,
+    @Column(name = "holding", nullable = false, precision = 38, scale = 18)
+    var holding: BigDecimal,
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "platform_id", nullable = false)
     var platform: PlatformEntity
 ) {
     override fun toString() =
-        "CryptoBalanceEntity(id=$id, coinGeckoId='$coinGeckoId', coinMarketCapId=$coinMarketCapId, quantity=$quantity, platformId=${platform.id})"
+        "CryptoBalanceEntity(id=$id, coinGeckoId='$coinGeckoId', coinMarketCapId=$coinMarketCapId, holding=$holding, platformId=${platform.id})"
 }
