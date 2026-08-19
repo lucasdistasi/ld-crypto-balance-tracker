@@ -8,7 +8,10 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.MethodArgumentNotValidException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
+import org.springframework.web.client.HttpClientErrorException
+import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
+import org.springframework.web.client.RestClientException
 import org.springframework.web.server.ResponseStatusException
 
 private const val ERRORS = "errors"
@@ -36,9 +39,7 @@ class ExceptionController {
     }
 
     @ExceptionHandler(MethodArgumentNotValidException::class)
-    fun handleMethodArgumentNotValidException(
-        exception: MethodArgumentNotValidException
-    ): ResponseEntity<ProblemDetail> {
+    fun handleMethodArgumentNotValidException(exception: MethodArgumentNotValidException): ResponseEntity<ProblemDetail> {
         log.info { "A MethodArgumentNotValidException occurred: $exception" }
 
         val messages = exception.allErrors
@@ -48,6 +49,39 @@ class ExceptionController {
         problemDetail.setProperty(ERRORS, messages)
 
         return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
+    }
+
+    @ExceptionHandler(HttpClientErrorException::class)
+    fun handleHttpClientErrorException(exception: HttpClientErrorException): ResponseEntity<ProblemDetail> {
+        log.info(exception) { "Downstream service returned a client error" }
+
+        val message = "Downstream crypto service rejected the request"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
+
+        return ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY)
+    }
+
+    @ExceptionHandler(RestClientException::class)
+    fun handleRestClientException(exception: RestClientException): ResponseEntity<ProblemDetail> {
+        log.error(exception) { "An error occurred while calling a downstream service" }
+
+        val message = "Downstream service is currently unavailable"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
+
+        return ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY)
+    }
+
+    @ExceptionHandler(HttpServerErrorException::class)
+    fun handleHttpServerErrorException(exception: HttpServerErrorException): ResponseEntity<ProblemDetail> {
+        log.error(exception) { "Downstream service returned a server error" }
+
+        val message = "Downstream service is currently unavailable"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
+
+        return ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY)
     }
 
     @ExceptionHandler(ResourceAccessException::class)
