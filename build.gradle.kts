@@ -1,10 +1,8 @@
 import com.adarshr.gradle.testlogger.theme.ThemeType
 
-val ehcacheVersion = "3.12.0"
 val ioGithubOshaiVersion = "8.0.4"
 val ioMockkVersion = "1.14.11"
 val jacocoVersion = "0.8.15"
-val javaxCacheVersion = "1.1.1"
 val ninjaSquadVersion = "5.0.1"
 val springDocVersion = "3.1.0"
 
@@ -34,9 +32,8 @@ repositories {
 }
 
 dependencies {
+	implementation("com.github.ben-manes.caffeine:caffeine")
 	implementation("io.github.oshai:kotlin-logging-jvm:$ioGithubOshaiVersion")
-	implementation("javax.cache:cache-api:$javaxCacheVersion")
-	implementation("org.ehcache:ehcache:$ehcacheVersion")
 	implementation("org.springdoc:springdoc-openapi-starter-webmvc-ui:$springDocVersion")
 	implementation("org.springframework.boot:spring-boot-starter-actuator")
 	implementation("org.springframework.boot:spring-boot-starter-cache")
@@ -51,6 +48,7 @@ dependencies {
 	runtimeOnly("io.micrometer:micrometer-registry-prometheus")
 	runtimeOnly("org.postgresql:postgresql")
 	runtimeOnly("org.springframework.boot:spring-boot-starter-flyway")
+	runtimeOnly("org.flywaydb:flyway-database-postgresql")
 
 	testImplementation("com.ninja-squad:springmockk:$ninjaSquadVersion")
 	testImplementation("io.mockk:mockk:$ioMockkVersion")
