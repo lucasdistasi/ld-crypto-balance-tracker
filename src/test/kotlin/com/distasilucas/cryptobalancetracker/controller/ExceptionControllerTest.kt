@@ -3,15 +3,19 @@ package com.distasilucas.cryptobalancetracker.controller
 import com.distasilucas.cryptobalancetracker.constants.UNKNOWN_ERROR
 import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
-import org.springframework.core.MethodParameter
 import org.junit.jupiter.api.Test
+import org.springframework.core.MethodParameter
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
 import org.springframework.validation.BeanPropertyBindingResult
 import org.springframework.validation.FieldError
 import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.client.HttpClientErrorException
+import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
+import org.springframework.web.client.RestClientException
 import org.springframework.web.server.ResponseStatusException
 import java.io.IOException
 
@@ -33,19 +37,6 @@ class ExceptionControllerTest {
     }
 
     @Test
-    fun `should handle ResponseStatusException with Unknown error`() {
-        val exception = ResponseStatusException(HttpStatus.NOT_FOUND, null)
-        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, UNKNOWN_ERROR)
-        problemDetail.setProperty("errors", UNKNOWN_ERROR)
-
-        val response = exceptionController.handleResponseStatusException(exception)
-
-        assertThat(response)
-            .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.NOT_FOUND))
-    }
-
-    @Test
     fun `should handle 5xx ResponseStatusException and return server error problem detail`() {
         val exception = ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Server error")
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Server error")
@@ -56,6 +47,19 @@ class ExceptionControllerTest {
         assertThat(response)
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity(problemDetail, HttpStatus.INTERNAL_SERVER_ERROR))
+    }
+
+    @Test
+    fun `should handle ResponseStatusException with null reason and fall back to UNKNOWN_ERROR`() {
+        val exception = ResponseStatusException(HttpStatus.NOT_FOUND, null)
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, UNKNOWN_ERROR)
+        problemDetail.setProperty("errors", UNKNOWN_ERROR)
+
+        val response = exceptionController.handleResponseStatusException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.NOT_FOUND))
     }
 
     @Test
@@ -117,6 +121,60 @@ class ExceptionControllerTest {
         assertThat(response)
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should handle HttpClientErrorException and return BAD_GATEWAY`() {
+        val exception = HttpClientErrorException.create(
+            HttpStatus.NOT_FOUND,
+            "Not Found",
+            HttpHeaders(),
+            "downstream body".toByteArray(),
+            null
+        )
+        val expectedMessage = "Downstream crypto service rejected the request"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, expectedMessage)
+        problemDetail.setProperty("errors", listOf(expectedMessage))
+
+        val response = exceptionController.handleHttpClientErrorException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY))
+    }
+
+    @Test
+    fun `should handle RestClientException and return BAD_GATEWAY`() {
+        val exception = RestClientException("Unexpected downstream error")
+        val expectedMessage = "Downstream service is currently unavailable"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, expectedMessage)
+        problemDetail.setProperty("errors", listOf(expectedMessage))
+
+        val response = exceptionController.handleRestClientException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY))
+    }
+
+    @Test
+    fun `should handle HttpServerErrorException and return BAD_GATEWAY`() {
+        val exception = HttpServerErrorException.create(
+            HttpStatus.INTERNAL_SERVER_ERROR,
+            "Internal Server Error",
+            HttpHeaders(),
+            "boom".toByteArray(),
+            null
+        )
+        val expectedMessage = "Downstream service is currently unavailable"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, expectedMessage)
+        problemDetail.setProperty("errors", listOf(expectedMessage))
+
+        val response = exceptionController.handleHttpServerErrorException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY))
     }
 
     @Test
