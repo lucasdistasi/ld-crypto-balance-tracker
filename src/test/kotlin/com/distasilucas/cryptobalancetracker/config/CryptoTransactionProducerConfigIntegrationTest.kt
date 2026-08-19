@@ -28,7 +28,7 @@ import java.util.concurrent.BlockingQueue
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
-@SpringBootTest(classes = [CryptoTransactionProducerConfig::class])
+@SpringBootTest(classes = [CryptoTransactionProducerConfig::class, AppConfig::class])
 @EmbeddedKafka(
     partitions = 1,
     topics = [CRYPTO_TRANSACTIONS_TOPIC]
