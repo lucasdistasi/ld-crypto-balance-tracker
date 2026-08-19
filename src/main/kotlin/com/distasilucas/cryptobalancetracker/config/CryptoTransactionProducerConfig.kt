@@ -4,7 +4,6 @@ import com.distasilucas.cryptobalancetracker.model.external.kafka.CryptoTransact
 import org.apache.kafka.clients.admin.NewTopic
 import org.apache.kafka.clients.producer.ProducerConfig
 import org.apache.kafka.common.serialization.StringSerializer
-import org.springframework.beans.factory.annotation.Value
 import org.springframework.context.annotation.Bean
 import org.springframework.context.annotation.Configuration
 import org.springframework.kafka.config.TopicBuilder
@@ -17,14 +16,13 @@ const val CRYPTO_TRANSACTIONS_TOPIC = "crypto-transactions"
 
 @Configuration
 class CryptoTransactionProducerConfig(
-    @param:Value("\${spring.kafka.bootstrap-servers}")
-    private val bootstrapServers: String
+    private val kafkaConfigurationProperties: KafkaConfigurationProperties
 ) {
 
     @Bean
     fun cryptoTransactionProducerFactory(): ProducerFactory<String, CryptoTransaction> {
         val configProps = mapOf(
-            ProducerConfig.BOOTSTRAP_SERVERS_CONFIG to bootstrapServers,
+            ProducerConfig.BOOTSTRAP_SERVERS_CONFIG to kafkaConfigurationProperties.bootstrapServers,
             ProducerConfig.ACKS_CONFIG to "all",
             ProducerConfig.ENABLE_IDEMPOTENCE_CONFIG to true,
             ProducerConfig.RETRIES_CONFIG to 10,
