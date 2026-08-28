@@ -9,11 +9,15 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
+import java.util.Optional
+import java.util.UUID
 
 class PlatformServiceTest {
 
     private val platformRepositoryMock = mockk<PlatformRepository>()
     private val platformService = PlatformService(platformRepositoryMock)
+
+    private val platformId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
 
     @Test
     fun `should save platform when it does not exist`() {
@@ -45,5 +49,26 @@ class PlatformServiceTest {
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(exception.reason).isEqualTo("Platform with name 'BINANCE' already exists")
         verify(exactly = 0) { platformRepositoryMock.save(any()) }
+    }
+
+    @Test
+    fun `should return entity when platform exists`() {
+        val platform = PlatformEntity(platformId, "BINANCE")
+        every { platformRepositoryMock.findById(platformId) } returns Optional.of(platform)
+
+        assertThat(platformService.getPlatformEntityById(platformId)).isSameAs(platform)
+        verify(exactly = 1) { platformRepositoryMock.findById(platformId) }
+    }
+
+    @Test
+    fun `should throw NOT_FOUND when platform is missing`() {
+        every { platformRepositoryMock.findById(platformId) } returns Optional.empty()
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.getPlatformEntityById(platformId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(exception.reason).isEqualTo("Platform with id $platformId not found")
     }
 }
