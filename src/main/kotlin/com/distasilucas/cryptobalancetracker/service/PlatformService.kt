@@ -7,6 +7,7 @@ import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
+import java.util.*
 
 @Service
 class PlatformService(
@@ -16,18 +17,25 @@ class PlatformService(
     private val log = KotlinLogging.logger("PlatformService")
 
     fun savePlatform(platformRequest: PlatformRequest): PlatformEntity {
-        log.info { "Saving platform $platformRequest" }
+        log.debug { "Saving platform $platformRequest" }
 
         val name = platformRequest.name!!
-        val platformExists = platformRepository.findByNameIgnoreCase(name)
+        val platform = platformRepository.findByNameIgnoreCase(name)
 
-        if (platformExists != null) {
-            throw ResponseStatusException(HttpStatus.CONFLICT, "Platform with name '${platformExists.name}' already exists")
+        if (platform != null) {
+            throw ResponseStatusException(HttpStatus.CONFLICT, "Platform with name '${platform.name}' already exists")
         }
 
         val platformEntity = platformRepository.save(PlatformEntity(name))
-        log.info { "Platform with name '${platformEntity.name}' saved successfully" }
+        log.debug { "Platform with name '${platformEntity.name}' saved successfully" }
 
         return platformEntity
+    }
+
+    fun getPlatformEntityById(id: UUID): PlatformEntity {
+        log.debug { "Retrieving platform with id $id" }
+
+        return platformRepository.findById(id)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $id not found") }
     }
 }

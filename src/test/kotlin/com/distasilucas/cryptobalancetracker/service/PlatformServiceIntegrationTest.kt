@@ -11,6 +11,7 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
+import java.util.UUID
 
 class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
 
@@ -63,5 +64,27 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
 
         assertThat(result.name).isEqualTo("COINBASE")
         assertThat(platformRepository.count()).isEqualTo(2)
+    }
+
+    @Test
+    fun `should return platform when id exists`() {
+        val platform = platformRepository.save(PlatformEntity("BINANCE"))
+
+        val result = platformService.getPlatformEntityById(platform.id!!)
+
+        assertThat(result.id).isEqualTo(platform.id)
+        assertThat(result.name).isEqualTo("BINANCE")
+    }
+
+    @Test
+    fun `should throw not found when platform id does not exist`() {
+        val platformId = UUID.randomUUID()
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.getPlatformEntityById(platformId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(exception.reason).isEqualTo("Platform with id $platformId not found")
     }
 }
