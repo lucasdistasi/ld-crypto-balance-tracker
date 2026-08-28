@@ -69,6 +69,12 @@ class CryptoServiceClientTest {
         val result = cryptoServiceClient.retrieveCrypto("bitcoin")
 
         assertThat(result).isNull()
+        verifySequence {
+            restClientMock.get()
+            requestHeadersSpecMock.uri("/v1/cryptos/{id}", "bitcoin")
+            requestHeadersSpecMock.retrieve()
+            responseMock.body<CryptoResponse>()
+        }
     }
 
     @Test
@@ -93,6 +99,12 @@ class CryptoServiceClientTest {
             .usingRecursiveComparison()
             .isEqualTo(expectedResponse)
         assertThat(builtUri.toString()).isEqualTo("/v1/cryptos?ids=bitcoin,ethereum")
+        verifySequence {
+            restClientMock.get()
+            requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>())
+            requestHeadersSpecMock.retrieve()
+            responseMock.body(any<ParameterizedTypeReference<List<CryptoResponse>>>())
+        }
     }
 
     @Test
@@ -115,6 +127,12 @@ class CryptoServiceClientTest {
         val result = cryptoServiceClient.retrieveAllByIds(setOf("bitcoin", "ethereum"))
 
         assertThat(result).isEmpty()
+        verifySequence {
+            restClientMock.get()
+            requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>())
+            requestHeadersSpecMock.retrieve()
+            responseMock.body(any<ParameterizedTypeReference<List<CryptoResponse>>>())
+        }
     }
 
     @Test
@@ -170,6 +188,16 @@ class CryptoServiceClientTest {
 
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         assertEquals("coingeckoId: 'bitcoin' not found", exception.reason)
+        verifySequence {
+            restClientMock.post()
+            requestBodySpecMock.uri("/v1/cryptos")
+            requestBodySpecMock.body(request)
+            requestBodySpecMock.retrieve()
+            responseMock.toBodilessEntity()
+            objectMapper.readTree(body)
+            rootNode.get("detail")
+            detailNode.asString()
+        }
     }
 
     @Test
@@ -199,6 +227,15 @@ class CryptoServiceClientTest {
 
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         assertEquals("Not Found", exception.reason)
+        verifySequence {
+            restClientMock.post()
+            requestBodySpecMock.uri("/v1/cryptos")
+            requestBodySpecMock.body(request)
+            requestBodySpecMock.retrieve()
+            responseMock.toBodilessEntity()
+            objectMapper.readTree(body)
+            rootNode.get("detail")
+        }
     }
 
     @Test
@@ -226,6 +263,14 @@ class CryptoServiceClientTest {
 
         assertEquals(HttpStatus.NOT_FOUND, exception.statusCode)
         assertEquals("Not Found", exception.reason)
+        verifySequence {
+            restClientMock.post()
+            requestBodySpecMock.uri("/v1/cryptos")
+            requestBodySpecMock.body(request)
+            requestBodySpecMock.retrieve()
+            responseMock.toBodilessEntity()
+            objectMapper.readTree(body)
+        }
     }
 
     @Test
@@ -245,11 +290,189 @@ class CryptoServiceClientTest {
         every { requestBodySpecMock.retrieve() } returns responseMock
         every { responseMock.toBodilessEntity() } throws httpException
 
-        val exception = assertThrows<HttpClientErrorException> {
+        val exception = assertThrows<ResponseStatusException> {
             cryptoServiceClient.saveCrypto(request)
         }
 
         assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        verifySequence {
+            restClientMock.post()
+            requestBodySpecMock.uri("/v1/cryptos")
+            requestBodySpecMock.body(request)
+            requestBodySpecMock.retrieve()
+            responseMock.toBodilessEntity()
+        }
+    }
+
+    @Test
+    fun `saveCrypto should translate downstream 400 BAD_REQUEST into ResponseStatusException with detail`() {
+        val request = CryptoRequest(coingeckoId = "bitcoin", coinMarketCapId = 1)
+        val body = """{"type":"about:blank","title":"Bad Request","status":400,"detail":"Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'"}"""
+        val httpException = HttpClientErrorException.create(
+            HttpStatus.BAD_REQUEST,
+            "Bad Request",
+            HttpHeaders(),
+            body.toByteArray(),
+            null
+        )
+        val detailNode = mockk<JsonNode>()
+        val rootNode = mockk<JsonNode>()
+
+        every { restClientMock.post() } returns requestBodySpecMock
+        every { requestBodySpecMock.uri("/v1/cryptos") } returns requestBodySpecMock
+        every { requestBodySpecMock.body(request) } returns requestBodySpecMock
+        every { requestBodySpecMock.retrieve() } returns responseMock
+        every { responseMock.toBodilessEntity() } throws httpException
+        every { objectMapper.readTree(body) } returns rootNode
+        every { rootNode.get("detail") } returns detailNode
+        every { detailNode.asString() } returns "Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'"
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoServiceClient.saveCrypto(request)
+        }
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.statusCode)
+        assertEquals("Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'", exception.reason)
+        verifySequence {
+            restClientMock.post()
+            requestBodySpecMock.uri("/v1/cryptos")
+            requestBodySpecMock.body(request)
+            requestBodySpecMock.retrieve()
+            responseMock.toBodilessEntity()
+            objectMapper.readTree(body)
+            rootNode.get("detail")
+            detailNode.asString()
+        }
+    }
+
+    @Test
+    fun `retrieveCrypto should return null when ld-crypto-service returns 404`() {
+        val httpException = HttpClientErrorException.create(
+            HttpStatus.NOT_FOUND,
+            "Not Found",
+            HttpHeaders(),
+            """{"detail":"Crypto with id bitcoin does not exists"}""".toByteArray(),
+            null
+        )
+
+        every { restClientMock.get() } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.uri("/v1/cryptos/{id}", "bitcoin") } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.retrieve() } returns responseMock
+        every { responseMock.body<CryptoResponse>() } throws httpException
+
+        val result = cryptoServiceClient.retrieveCrypto("bitcoin")
+
+        assertThat(result).isNull()
+        verifySequence {
+            restClientMock.get()
+            requestHeadersSpecMock.uri("/v1/cryptos/{id}", "bitcoin")
+            requestHeadersSpecMock.retrieve()
+            responseMock.body<CryptoResponse>()
+        }
+    }
+
+    @Test
+    fun `retrieveCrypto should rethrow HttpClientErrorException for non-404 errors`() {
+        val httpException = HttpClientErrorException.create(
+            HttpStatus.INTERNAL_SERVER_ERROR,
+            "Internal Server Error",
+            HttpHeaders(),
+            "boom".toByteArray(),
+            null
+        )
+
+        every { restClientMock.get() } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.uri("/v1/cryptos/{id}", "bitcoin") } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.retrieve() } returns responseMock
+        every { responseMock.body<CryptoResponse>() } throws httpException
+
+        assertThrows<HttpClientErrorException> {
+            cryptoServiceClient.retrieveCrypto("bitcoin")
+        }
+        verifySequence {
+            restClientMock.get()
+            requestHeadersSpecMock.uri("/v1/cryptos/{id}", "bitcoin")
+            requestHeadersSpecMock.retrieve()
+            responseMock.body<CryptoResponse>()
+        }
+    }
+
+    @Test
+    fun `retrieveCryptoByIds should return crypto when ld-crypto-service returns 200`() {
+        val expectedResponse = cryptoResponseFixture(id = "tether", name = "Tether", symbol = "usdt", price = "1.00", isStablecoin = true)
+        val uriFunctionSlot = slot<Function<UriBuilder, URI>>()
+
+        every { restClientMock.get() } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.uri(capture(uriFunctionSlot)) } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.retrieve() } returns responseMock
+        every { responseMock.body<CryptoResponse>() } returns expectedResponse
+
+        val result = cryptoServiceClient.retrieveCryptoByIds("tether", 825L)
+        val builtUri = uriFunctionSlot.captured.apply(UriComponentsBuilder.newInstance())
+
+        assertThat(result)
+            .usingRecursiveComparison()
+            .isEqualTo(expectedResponse)
+        assertThat(builtUri.toString()).isEqualTo("/v1/cryptos?coingeckoId=tether&coinMarketCapId=825")
+        verifySequence {
+            restClientMock.get()
+            requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>())
+            requestHeadersSpecMock.retrieve()
+            responseMock.body<CryptoResponse>()
+        }
+    }
+
+    @Test
+    fun `retrieveCryptoByIds should return null when ld-crypto-service returns 404`() {
+        val httpException = HttpClientErrorException.create(
+            HttpStatus.NOT_FOUND,
+            "Not Found",
+            HttpHeaders(),
+            """{"detail":"Crypto not found"}""".toByteArray(),
+            null
+        )
+        val uriFunctionSlot = slot<Function<UriBuilder, URI>>()
+
+        every { restClientMock.get() } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.uri(capture(uriFunctionSlot)) } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.retrieve() } returns responseMock
+        every { responseMock.body<CryptoResponse>() } throws httpException
+
+        val result = cryptoServiceClient.retrieveCryptoByIds("unknown", 999L)
+
+        assertThat(result).isNull()
+        verifySequence {
+            restClientMock.get()
+            requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>())
+            requestHeadersSpecMock.retrieve()
+            responseMock.body<CryptoResponse>()
+        }
+    }
+
+    @Test
+    fun `retrieveCryptoByIds should rethrow HttpClientErrorException for non-404 errors`() {
+        val httpException = HttpClientErrorException.create(
+            HttpStatus.BAD_GATEWAY,
+            "Bad Gateway",
+            HttpHeaders(),
+            "downstream".toByteArray(),
+            null
+        )
+
+        every { restClientMock.get() } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>()) } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.retrieve() } returns responseMock
+        every { responseMock.body<CryptoResponse>() } throws httpException
+
+        assertThrows<HttpClientErrorException> {
+            cryptoServiceClient.retrieveCryptoByIds("bitcoin", 1L)
+        }
+        verifySequence {
+            restClientMock.get()
+            requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>())
+            requestHeadersSpecMock.retrieve()
+            responseMock.body<CryptoResponse>()
+        }
     }
 
     @Test

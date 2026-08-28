@@ -12,6 +12,8 @@ import org.springframework.web.client.body
 import org.springframework.web.server.ResponseStatusException
 import tools.jackson.databind.ObjectMapper
 
+private const val CRYPTO_SERVICE_URI = "/v1/cryptos"
+
 @Service
 class CryptoServiceClient(
     private val cryptoServiceRestClient: RestClient,
@@ -23,10 +25,42 @@ class CryptoServiceClient(
     fun retrieveCrypto(id: String): CryptoResponse? {
         log.debug { "Retrieving crypto from ld-crypto-service with id=$id" }
 
-        return cryptoServiceRestClient.get()
-            .uri("/v1/cryptos/{id}", id)
-            .retrieve()
-            .body<CryptoResponse>()
+        return try {
+            cryptoServiceRestClient.get()
+                .uri("/v1/cryptos/{id}", id)
+                .retrieve()
+                .body<CryptoResponse>()
+        } catch (e: HttpClientErrorException) {
+            if (e.statusCode == HttpStatus.NOT_FOUND) {
+                log.info { "Crypto with id $id not found in ld-crypto-service" }
+                null
+            } else {
+                throw e
+            }
+        }
+    }
+
+    fun retrieveCryptoByIds(coingeckoId: String, coinMarketCapId: Long): CryptoResponse? {
+        log.debug { "Retrieving crypto from ld-crypto-service for coingeckoId=$coingeckoId coinMarketCapId=$coinMarketCapId" }
+
+        return try {
+            cryptoServiceRestClient.get()
+                .uri {
+                    val builder = it.path(CRYPTO_SERVICE_URI)
+                    builder.queryParam("coingeckoId", coingeckoId)
+                    builder.queryParam("coinMarketCapId", coinMarketCapId)
+                    builder.build()
+                }
+                .retrieve()
+                .body<CryptoResponse>()
+        } catch (e: HttpClientErrorException) {
+            if (e.statusCode == HttpStatus.NOT_FOUND) {
+                log.info { "Crypto with coingeckoId=$coingeckoId coinMarketCapId=$coinMarketCapId not found in ld-crypto-service" }
+                null
+            } else {
+                throw e
+            }
+        }
     }
 
     fun retrieveAllByIds(ids: Set<String>): List<CryptoResponse> {
@@ -38,7 +72,7 @@ class CryptoServiceClient(
 
         return cryptoServiceRestClient.get()
             .uri {
-                val uriBuilder = it.path("/v1/cryptos")
+                val uriBuilder = it.path(CRYPTO_SERVICE_URI)
                 uriBuilder.queryParam("ids", ids.joinToString(","))
                 uriBuilder.build()
             }
@@ -52,16 +86,16 @@ class CryptoServiceClient(
 
         try {
             cryptoServiceRestClient.post()
-                .uri("/v1/cryptos")
+                .uri(CRYPTO_SERVICE_URI)
                 .body(cryptoRequest)
                 .retrieve()
                 .toBodilessEntity()
         } catch (e: HttpClientErrorException) {
-            if (e.statusCode == HttpStatus.NOT_FOUND) {
-                throw ResponseStatusException(HttpStatus.NOT_FOUND, extractDetail(e))
+            when (e.statusCode) {
+                HttpStatus.NOT_FOUND -> throw ResponseStatusException(HttpStatus.NOT_FOUND, extractDetail(e))
+                HttpStatus.BAD_REQUEST -> throw ResponseStatusException(HttpStatus.BAD_REQUEST, extractDetail(e))
+                else -> throw e
             }
-
-            throw e
         }
     }
 
