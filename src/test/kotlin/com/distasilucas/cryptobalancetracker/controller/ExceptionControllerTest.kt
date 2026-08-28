@@ -27,7 +27,7 @@ class ExceptionControllerTest {
     fun `should handle ResponseStatusException and return NOT_FOUND problem detail`() {
         val exception = ResponseStatusException(HttpStatus.NOT_FOUND, "Not found")
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "Not found")
-        problemDetail.setProperty("errors", "Not found")
+        problemDetail.setProperty("errors", listOf("Not found"))
 
         val response = exceptionController.handleResponseStatusException(exception)
 
@@ -40,7 +40,7 @@ class ExceptionControllerTest {
     fun `should handle 5xx ResponseStatusException and return server error problem detail`() {
         val exception = ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Server error")
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "Server error")
-        problemDetail.setProperty("errors", "Server error")
+        problemDetail.setProperty("errors", listOf("Server error"))
 
         val response = exceptionController.handleResponseStatusException(exception)
 
@@ -53,7 +53,7 @@ class ExceptionControllerTest {
     fun `should handle ResponseStatusException with null reason and fall back to UNKNOWN_ERROR`() {
         val exception = ResponseStatusException(HttpStatus.NOT_FOUND, null)
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, UNKNOWN_ERROR)
-        problemDetail.setProperty("errors", UNKNOWN_ERROR)
+        problemDetail.setProperty("errors", listOf(UNKNOWN_ERROR))
 
         val response = exceptionController.handleResponseStatusException(exception)
 
@@ -209,7 +209,7 @@ class ExceptionControllerTest {
     fun `should return INTERNAL_SERVER_ERROR for generic or unhandled Exception`() {
         val exception = RuntimeException("Unexpected failure")
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, UNKNOWN_ERROR)
-        problemDetail.setProperty("errors", UNKNOWN_ERROR)
+        problemDetail.setProperty("errors", listOf(UNKNOWN_ERROR))
 
         val response = exceptionController.handleException(exception)
 

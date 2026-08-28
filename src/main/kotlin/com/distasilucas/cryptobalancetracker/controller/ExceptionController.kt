@@ -33,7 +33,7 @@ class ExceptionController {
 
         val message = exception.reason ?: UNKNOWN_ERROR
         val problemDetail = ProblemDetail.forStatusAndDetail(statusCode, message)
-        problemDetail.setProperty(ERRORS, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
 
         return ResponseEntity(problemDetail, statusCode)
     }
@@ -101,7 +101,7 @@ class ExceptionController {
 
         val statusCode = HttpStatus.INTERNAL_SERVER_ERROR
         val problemDetail = ProblemDetail.forStatusAndDetail(statusCode, UNKNOWN_ERROR)
-        problemDetail.setProperty(ERRORS, UNKNOWN_ERROR)
+        problemDetail.setProperty(ERRORS, listOf(UNKNOWN_ERROR))
 
         return ResponseEntity(problemDetail, statusCode)
     }
