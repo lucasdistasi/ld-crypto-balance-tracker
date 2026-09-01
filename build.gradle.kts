@@ -11,7 +11,7 @@ plugins {
 	kotlin("plugin.jpa") version "2.4.10"
 	kotlin("plugin.spring") version "2.4.10"
 	id("jacoco")
-	id("org.hibernate.orm") version "7.4.5.Final"
+	id("org.hibernate.orm") version "7.4.6.Final"
 	id("com.adarshr.test-logger") version "4.0.0"
 	id("org.springframework.boot") version "4.1.1"
 	id("org.graalvm.buildtools.native") version "1.1.10"
