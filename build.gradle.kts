@@ -14,7 +14,7 @@ plugins {
 	id("org.hibernate.orm") version "7.4.6.Final"
 	id("com.adarshr.test-logger") version "4.0.0"
 	id("org.springframework.boot") version "4.1.1"
-	id("org.graalvm.buildtools.native") version "1.1.10"
+	id("org.graalvm.buildtools.native") version "1.1.11"
 	id("io.spring.dependency-management") version "1.1.7"
 }
 
