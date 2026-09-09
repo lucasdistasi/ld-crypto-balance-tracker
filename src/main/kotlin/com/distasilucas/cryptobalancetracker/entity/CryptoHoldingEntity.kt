@@ -15,13 +15,13 @@ import java.util.*
 
 @Entity
 @Table(
-    name = "crypto_balances",
+    name = "holdings",
     uniqueConstraints = [UniqueConstraint(
-        name = "uq_crypto_balance_platform",
+        name = "uq_holdings_crypto_platform",
         columnNames = ["coingecko_id", "coinmarketcap_id", "platform_id"]
     )]
 )
-class CryptoBalanceEntity(
+class CryptoHoldingEntity(
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     var id: UUID? = null,
@@ -39,6 +39,7 @@ class CryptoBalanceEntity(
     @JoinColumn(name = "platform_id", nullable = false)
     var platform: PlatformEntity
 ) {
+
     override fun toString() =
-        "CryptoBalanceEntity(id=$id, coinGeckoId='$coinGeckoId', coinMarketCapId=$coinMarketCapId, holding=$holding, platformId=${platform.id})"
+        "CryptoHoldingEntity(id=$id, coinGeckoId='$coinGeckoId', coinMarketCapId=$coinMarketCapId, holding=$holding, platformId=${platform.id})"
 }
