@@ -4,14 +4,14 @@ val ioGithubOshaiVersion = "8.0.4"
 val ioMockkVersion = "1.14.11"
 val jacocoVersion = "0.8.15"
 val ninjaSquadVersion = "5.0.1"
-val shedlockVersion = "7.9.0"
-val springDocVersion = "3.1.0"
+val shedlockVersion = "7.10.0"
+val springDocVersion = "3.1.1"
 
 plugins {
 	id("com.adarshr.test-logger") version "4.0.0"
 	id("io.spring.dependency-management") version "1.1.7"
 	id("jacoco")
-	id("org.graalvm.buildtools.native") version "1.1.11"
+	id("org.graalvm.buildtools.native") version "1.1.12"
 	id("org.hibernate.orm") version "7.4.7.Final"
 	id("org.springframework.boot") version "4.1.1"
 	kotlin("jvm") version "2.4.10"
