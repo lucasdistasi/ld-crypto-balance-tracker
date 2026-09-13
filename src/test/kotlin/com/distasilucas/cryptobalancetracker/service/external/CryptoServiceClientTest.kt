@@ -423,7 +423,7 @@ class CryptoServiceClientTest {
     }
 
     @Test
-    fun `retrieveCryptoByIds should return null when ld-crypto-service returns 404`() {
+    fun `retrieveCryptoByIds should throw not found response status exception when ld-crypto-service returns 404`() {
         val httpException = HttpClientErrorException.create(
             HttpStatus.NOT_FOUND,
             "Not Found",
@@ -438,9 +438,34 @@ class CryptoServiceClientTest {
         every { requestHeadersSpecMock.retrieve() } returns responseMock
         every { responseMock.body<CryptoResponse>() } throws httpException
 
-        val result = cryptoServiceClient.retrieveCryptoByIds("unknown", 999L)
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoServiceClient.retrieveCryptoByIds("unknown", 999L)
+        }
 
-        assertThat(result).isNull()
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(exception.reason)
+            .isEqualTo("Crypto with coingeckoId 'unknown' and coinMarketCapId '999' not found")
+        verifySequence {
+            restClientMock.get()
+            requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>())
+            requestHeadersSpecMock.retrieve()
+            responseMock.body<CryptoResponse>()
+        }
+    }
+
+    @Test
+    fun `retrieveCryptoByIds should throw bad gateway response status exception when response body is empty`() {
+        every { restClientMock.get() } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>()) } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.retrieve() } returns responseMock
+        every { responseMock.body<CryptoResponse>() } returns null
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoServiceClient.retrieveCryptoByIds("bitcoin", 1L)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        assertThat(exception.reason).isEqualTo("Unexpected empty response")
         verifySequence {
             restClientMock.get()
             requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>())
