@@ -40,7 +40,7 @@ class CryptoServiceClient(
         }
     }
 
-    fun retrieveCryptoByIds(coingeckoId: String, coinMarketCapId: Long): CryptoResponse? {
+    fun retrieveCryptoByIds(coingeckoId: String, coinMarketCapId: Long): CryptoResponse {
         log.debug { "Retrieving crypto from ld-crypto-service for coingeckoId=$coingeckoId coinMarketCapId=$coinMarketCapId" }
 
         return try {
@@ -52,11 +52,15 @@ class CryptoServiceClient(
                     builder.build()
                 }
                 .retrieve()
-                .body<CryptoResponse>()
+                .body<CryptoResponse>() ?: throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unexpected empty response")
         } catch (e: HttpClientErrorException) {
             if (e.statusCode == HttpStatus.NOT_FOUND) {
                 log.info { "Crypto with coingeckoId=$coingeckoId coinMarketCapId=$coinMarketCapId not found in ld-crypto-service" }
-                null
+
+                throw ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Crypto with coingeckoId '$coingeckoId' and coinMarketCapId '$coinMarketCapId' not found",
+                )
             } else {
                 throw e
             }
