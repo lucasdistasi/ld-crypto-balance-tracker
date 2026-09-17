@@ -4,7 +4,7 @@ val ioGithubOshaiVersion = "8.0.4"
 val ioMockkVersion = "1.14.11"
 val jacocoVersion = "0.8.15"
 val ninjaSquadVersion = "5.0.1"
-val shedlockVersion = "7.10.0"
+val shedlockVersion = "7.10.1"
 val springDocVersion = "3.1.1"
 
 plugins {
