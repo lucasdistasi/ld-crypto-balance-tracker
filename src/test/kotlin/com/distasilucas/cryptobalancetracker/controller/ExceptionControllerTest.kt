@@ -1,23 +1,41 @@
 package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.constants.UNKNOWN_ERROR
+import io.mockk.every
 import io.mockk.mockk
+import jakarta.validation.ConstraintViolation
+import jakarta.validation.ConstraintViolationException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.core.MethodParameter
 import org.springframework.http.HttpHeaders
+import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.mock.http.MockHttpInputMessage
 import org.springframework.validation.BeanPropertyBindingResult
 import org.springframework.validation.FieldError
+import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.MissingServletRequestParameterException
+import org.springframework.web.bind.UnsatisfiedServletRequestParameterException
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestClientException
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.server.ResponseStatusException
+import org.springframework.web.servlet.resource.NoResourceFoundException
+import tools.jackson.core.JsonParser
+import tools.jackson.core.exc.StreamReadException
+import tools.jackson.databind.exc.InvalidFormatException
+import tools.jackson.databind.exc.MismatchedInputException
 import java.io.IOException
+import java.time.DateTimeException
+import java.time.format.DateTimeParseException
+import java.util.UUID
 
 class ExceptionControllerTest {
 
@@ -124,6 +142,248 @@ class ExceptionControllerTest {
     }
 
     @Test
+    fun `should handle ConstraintViolationException with sorted messages`() {
+        val nameViolation = mockk<ConstraintViolation<Any>>()
+        val tickerViolation = mockk<ConstraintViolation<Any>>()
+        every { nameViolation.message } returns "Name must not be blank"
+        every { tickerViolation.message } returns "Ticker is invalid"
+        val exception = ConstraintViolationException("Invalid fields", setOf(tickerViolation, nameViolation))
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid fields.")
+        problemDetail.setProperty("errors", listOf("Name must not be blank", "Ticker is invalid"))
+
+        val response = exceptionController.handleConstraintViolationException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should use UNKNOWN_ERROR when a constraint violation message is null`() {
+        val violation = mockk<ConstraintViolation<Any>>()
+        every { violation.message } returns null
+        val exception = ConstraintViolationException("Invalid fields", setOf(violation))
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid fields.")
+        problemDetail.setProperty("errors", listOf(UNKNOWN_ERROR))
+
+        val response = exceptionController.handleConstraintViolationException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should handle MissingServletRequestParameterException`() {
+        val exception = MissingServletRequestParameterException("currency", "String")
+        val detail = exception.body.detail ?: exception.message
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail)
+        problemDetail.setProperty("errors", listOf(detail))
+
+        val response = exceptionController.handleMissingServletRequestParameterException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should use exception message when MissingServletRequestParameterException has no body detail`() {
+        val exception = object : MissingServletRequestParameterException("currency", "String") {
+            override fun getBody(): ProblemDetail = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST).apply {
+                detail = null
+            }
+        }
+        val detail = exception.message
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail)
+        problemDetail.setProperty("errors", listOf(detail))
+
+        val response = exceptionController.handleMissingServletRequestParameterException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should handle MethodArgumentTypeMismatchException for non-enum parameter`() {
+        val exception = MethodArgumentTypeMismatchException(
+            "not-a-uuid",
+            UUID::class.java,
+            "id",
+            mockk<MethodParameter>(relaxed = true),
+            IllegalArgumentException("Invalid UUID")
+        )
+        assertThat(exception.requiredType).isEqualTo(UUID::class.java)
+        val message = "Invalid value not-a-uuid for id"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
+        problemDetail.setProperty("errors", listOf(message))
+
+        val response = exceptionController.handleMethodArgumentTypeMismatchException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should handle UnsatisfiedServletRequestParameterException`() {
+        val exception = UnsatisfiedServletRequestParameterException(
+            arrayOf("name=lucas", "type=CEX"),
+            mapOf("name" to arrayOf("alice"), "type" to arrayOf("DEX"))
+        )
+        val message = "Invalid request parameters. Required: [name=lucas, type=CEX]. Received: [name, type]"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
+        problemDetail.setProperty("errors", listOf(message))
+
+        val response = exceptionController.handleUnsatisfiedServletRequestParameterException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should handle NoResourceFoundException with NOT_FOUND`() {
+        val exception = NoResourceFoundException(HttpMethod.GET, "missing-resource", "Missing resource")
+        val message = "Resource not found"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, message)
+        problemDetail.setProperty("errors", listOf(message))
+
+        val response = exceptionController.handleNoResourceFoundException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.NOT_FOUND))
+    }
+
+    @Test
+    fun `should handle HttpRequestMethodNotSupportedException with METHOD_NOT_ALLOWED`() {
+        val exception = HttpRequestMethodNotSupportedException("PATCH", listOf("GET", "POST"))
+        val message = "HTTP method not supported for this resource"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.METHOD_NOT_ALLOWED, message)
+        problemDetail.setProperty("errors", listOf(message))
+
+        val response = exceptionController.handleHttpRequestMethodNotSupportedException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, exception.headers, HttpStatus.METHOD_NOT_ALLOWED))
+    }
+
+    @Test
+    fun `should handle HttpMessageNotReadableException and return BAD_REQUEST`() {
+        val exception = HttpMessageNotReadableException(
+            "Could not read request body",
+            MockHttpInputMessage(ByteArray(0))
+        )
+        val expectedMessage = "Unable to parse request body"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, expectedMessage)
+        problemDetail.setProperty("errors", listOf(expectedMessage))
+
+        val response = exceptionController.handleHttpMessageNotReadableException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should include field for invalid non-enum format`() {
+        val cause = InvalidFormatException(
+            mockk<JsonParser>(relaxed = true),
+            "Value not valid",
+            "abc",
+            Int::class.java
+        )
+        cause.prependPath(Int::class.java, "age")
+        val exception = unreadableRequestException(cause)
+
+        val response = exceptionController.handleHttpMessageNotReadableException(exception)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body?.detail).isEqualTo("Value 'abc' is not valid for field 'age'")
+    }
+
+    @Test
+    fun `should describe DateTimeParseException`() {
+        val invalidDate = "2025-21-12"
+        val exception = unreadableRequestException(DateTimeParseException("Invalid date", invalidDate, 0))
+
+        val response = exceptionController.handleHttpMessageNotReadableException(exception)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body?.detail)
+            .isEqualTo("Invalid date format '$invalidDate'. Expected format is 'yyyy-MM-dd'")
+    }
+
+    @Test
+    fun `should describe DateTimeException`() {
+        val exception = unreadableRequestException(DateTimeException("Invalid date"))
+
+        val response = exceptionController.handleHttpMessageNotReadableException(exception)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body?.detail).isEqualTo("Invalid date format. Expected format is 'yyyy-MM-dd'")
+    }
+
+    @Test
+    fun `should describe mismatched JSON input`() {
+        val cause = MismatchedInputException.from(
+            mockk<JsonParser>(relaxed = true),
+            String::class.java,
+            "Expected object but got array"
+        )
+        val exception = unreadableRequestException(cause)
+
+        val response = exceptionController.handleHttpMessageNotReadableException(exception)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body?.detail).isEqualTo("JSON structure does not match expected type")
+    }
+
+    @Test
+    fun `should use IllegalArgumentException message`() {
+        val exception = unreadableRequestException(IllegalArgumentException("Invalid request value"))
+
+        val response = exceptionController.handleHttpMessageNotReadableException(exception)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body?.detail).isEqualTo("Invalid request value")
+    }
+
+    @Test
+    fun `should use fallback for IllegalArgumentException with null message`() {
+        val exception = unreadableRequestException(IllegalArgumentException(null, null))
+
+        val response = exceptionController.handleHttpMessageNotReadableException(exception)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body?.detail).isEqualTo("Invalid request parameter")
+    }
+
+    @Test
+    fun `should describe malformed JSON syntax`() {
+        val cause = StreamReadException(mockk<JsonParser>(relaxed = true), "Unexpected character")
+        val exception = unreadableRequestException(cause)
+
+        val response = exceptionController.handleHttpMessageNotReadableException(exception)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body?.detail).isEqualTo("Malformed JSON syntax")
+    }
+
+    @Test
+    fun `should use fallback for unknown request parsing cause`() {
+        val exception = unreadableRequestException(IOException("Unexpected IO error"))
+
+        val response = exceptionController.handleHttpMessageNotReadableException(exception)
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(response.body?.detail).isEqualTo("Unable to parse request body")
+    }
+
+    @Test
     fun `should handle HttpClientErrorException and return BAD_GATEWAY`() {
         val exception = HttpClientErrorException.create(
             HttpStatus.NOT_FOUND,
@@ -217,4 +477,10 @@ class ExceptionControllerTest {
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity(problemDetail, HttpStatus.INTERNAL_SERVER_ERROR))
     }
+
+    private fun unreadableRequestException(cause: Throwable) = HttpMessageNotReadableException(
+        "Invalid request body",
+        cause,
+        MockHttpInputMessage(ByteArray(0))
+    )
 }

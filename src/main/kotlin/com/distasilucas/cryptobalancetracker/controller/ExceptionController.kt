@@ -2,17 +2,29 @@ package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.constants.UNKNOWN_ERROR
 import io.github.oshai.kotlinlogging.KotlinLogging
+import jakarta.validation.ConstraintViolationException
 import org.springframework.http.HttpStatus
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
+import org.springframework.http.converter.HttpMessageNotReadableException
+import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.MissingServletRequestParameterException
+import org.springframework.web.bind.UnsatisfiedServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
 import org.springframework.web.bind.annotation.RestControllerAdvice
 import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.HttpServerErrorException
 import org.springframework.web.client.ResourceAccessException
 import org.springframework.web.client.RestClientException
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException
 import org.springframework.web.server.ResponseStatusException
+import org.springframework.web.servlet.resource.NoResourceFoundException
+import tools.jackson.core.exc.StreamReadException
+import tools.jackson.databind.exc.InvalidFormatException
+import tools.jackson.databind.exc.MismatchedInputException
+import java.time.DateTimeException
+import java.time.format.DateTimeParseException
 
 private const val ERRORS = "errors"
 
@@ -40,7 +52,7 @@ class ExceptionController {
 
     @ExceptionHandler(MethodArgumentNotValidException::class)
     fun handleMethodArgumentNotValidException(exception: MethodArgumentNotValidException): ResponseEntity<ProblemDetail> {
-        log.info { "A MethodArgumentNotValidException occurred: $exception" }
+        log.debug { "A MethodArgumentNotValidException occurred: $exception" }
 
         val messages = exception.allErrors
             .map { it.defaultMessage ?: UNKNOWN_ERROR }
@@ -51,9 +63,122 @@ class ExceptionController {
         return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
     }
 
+    @ExceptionHandler(ConstraintViolationException::class)
+    fun handleConstraintViolationException(exception: ConstraintViolationException): ResponseEntity<ProblemDetail> {
+        log.debug(exception) { "A ConstraintViolationException has occurred" }
+
+        val errors = exception.constraintViolations
+            .map { it.message ?: UNKNOWN_ERROR }
+            .sorted()
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid fields.")
+        problemDetail.setProperty(ERRORS, errors)
+
+        return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException::class)
+    fun handleMissingServletRequestParameterException(
+        exception: MissingServletRequestParameterException
+    ): ResponseEntity<ProblemDetail> {
+        log.debug(exception) { "A MissingServletRequestParameterException has occurred" }
+
+        val detail = exception.body.detail ?: exception.message
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail)
+        problemDetail.setProperty(ERRORS, listOf(detail))
+
+        return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException::class)
+    fun handleMethodArgumentTypeMismatchException(
+        exception: MethodArgumentTypeMismatchException
+    ): ResponseEntity<ProblemDetail> {
+        log.debug(exception) { "A MethodArgumentTypeMismatchException has occurred" }
+
+        val availableValues = exception.requiredType?.enumConstants?.contentToString()
+        val message = if (availableValues != null) {
+            "Invalid value '${exception.value}' for parameter '${exception.name}'. Expected one of: $availableValues"
+        } else {
+            "Invalid value ${exception.value} for ${exception.name}"
+        }
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
+
+        return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
+    }
+
+    @ExceptionHandler(UnsatisfiedServletRequestParameterException::class)
+    fun handleUnsatisfiedServletRequestParameterException(
+        exception: UnsatisfiedServletRequestParameterException
+    ): ResponseEntity<ProblemDetail> {
+        log.debug(exception) { "An UnsatisfiedServletRequestParameterException has occurred" }
+
+        val paramConditions = exception.paramConditions.joinToString(", ")
+        val actualParams = exception.actualParams.keys.joinToString(", ")
+        val message = "Invalid request parameters. Required: [$paramConditions]. Received: [$actualParams]"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
+
+        return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
+    }
+
+    @ExceptionHandler(NoResourceFoundException::class)
+    fun handleNoResourceFoundException(exception: NoResourceFoundException): ResponseEntity<ProblemDetail> {
+        log.debug(exception) { "A NoResourceFoundException has occurred" }
+
+        val message = "Resource not found"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
+
+        return ResponseEntity(problemDetail, HttpStatus.NOT_FOUND)
+    }
+
+    @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
+    fun handleHttpRequestMethodNotSupportedException(
+        exception: HttpRequestMethodNotSupportedException
+    ): ResponseEntity<ProblemDetail> {
+        log.debug(exception) { "An HttpRequestMethodNotSupportedException has occurred" }
+
+        val message = "HTTP method not supported for this resource"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.METHOD_NOT_ALLOWED, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
+
+        return ResponseEntity(problemDetail, exception.headers, exception.statusCode)
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException::class)
+    fun handleHttpMessageNotReadableException(exception: HttpMessageNotReadableException): ResponseEntity<ProblemDetail> {
+        log.debug(exception) { "A HttpMessageNotReadableException has occurred" }
+
+        val statusCode = HttpStatus.BAD_REQUEST
+        val message = when (val cause = exception.mostSpecificCause) {
+            is InvalidFormatException -> {
+                val field = cause.path.joinToString(".") { it.propertyName }
+                val targetType = cause.targetType
+
+                if (targetType != null && targetType.isEnum) {
+                    val allowedValues = targetType.enumConstants.joinToString(", ")
+                    "Value '${cause.value}' is not valid for field '$field'. Allowed values: $allowedValues"
+                } else {
+                    "Value '${cause.value}' is not valid for field '$field'"
+                }
+            }
+            is DateTimeParseException -> "Invalid date format '${cause.parsedString}'. Expected format is 'yyyy-MM-dd'"
+            is DateTimeException -> "Invalid date format. Expected format is 'yyyy-MM-dd'"
+            is MismatchedInputException -> "JSON structure does not match expected type"
+            is IllegalArgumentException -> cause.message ?: "Invalid request parameter"
+            is StreamReadException -> "Malformed JSON syntax"
+            else -> "Unable to parse request body"
+        }
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
+
+        return ResponseEntity(problemDetail, statusCode)
+    }
+
     @ExceptionHandler(HttpClientErrorException::class)
     fun handleHttpClientErrorException(exception: HttpClientErrorException): ResponseEntity<ProblemDetail> {
-        log.info(exception) { "Downstream service returned a client error" }
+        log.warn(exception) { "Downstream service returned a client error" }
 
         val message = "Downstream crypto service rejected the request"
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, message)
