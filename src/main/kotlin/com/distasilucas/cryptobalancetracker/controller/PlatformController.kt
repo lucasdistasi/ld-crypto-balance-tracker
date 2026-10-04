@@ -23,7 +23,7 @@ class PlatformController(
     @PostMapping
     override fun savePlatform(@RequestBody @Valid platformRequest: PlatformRequest): ResponseEntity<PlatformResponse> {
         val platform = platformService.savePlatform(platformRequest)
-        val response = PlatformResponse(platform.id!!, platform.name)
+        val response = PlatformResponse(platform.id!!, platform.name, platform.type)
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response)
     }

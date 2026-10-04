@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.controller.mvc
 
 import com.distasilucas.cryptobalancetracker.controller.PlatformController
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.service.PlatformService
 import com.ninjasquad.springmockk.MockkBean
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
@@ -47,20 +49,22 @@ class PlatformControllerMvcTest {
     fun `should save platform with status 201`(platformName: String) {
         val payload = """
             {
-                "name": "$platformName"
+                "name": "$platformName",
+                "type": "CEX"
             }
         """
         val expectedJson = """
            {
              "id": "$PLATFORM_ID",
-             "name": "${platformName.uppercase()}"
+             "name": "${platformName.uppercase()}",
+             "type": "CEX"
            } 
         """
-        val platformRequest = PlatformRequest(platformName)
+        val platformRequest = PlatformRequest(platformName, PlatformType.CEX)
 
         every {
             platformServiceMock.savePlatform(platformRequest)
-        } returns PlatformEntity(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"), platformName)
+        } returns PlatformEntity(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"), platformName, "CEX")
 
         mockMvc.post(PLATFORMS_ENDPOINT) {
             contentType = APPLICATION_JSON
@@ -73,11 +77,100 @@ class PlatformControllerMvcTest {
     }
 
     @ParameterizedTest
+    @EnumSource(PlatformType::class)
+    fun `should save platform with each supported type`(platformType: PlatformType) {
+        val payload = """
+            {
+                "name": "Binance",
+                "type": "${platformType.name}"
+            }
+        """
+        val expectedJson = """
+            {
+              "id": "$PLATFORM_ID",
+              "name": "BINANCE",
+              "type": "${platformType.name}"
+            }
+        """
+        val platformRequest = PlatformRequest("Binance", platformType)
+
+        every {
+            platformServiceMock.savePlatform(platformRequest)
+        } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "Binance", platformType.name)
+
+        mockMvc.post(PLATFORMS_ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isCreated() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify { platformServiceMock.savePlatform(platformRequest) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["INVALID", "hot_wallet", "HOT WALLET"])
+    fun `should fail with status 400 when type is not supported`(platformType: String) {
+        val payload = """
+            {
+                "name": "Binance",
+                "type": "$platformType"
+            }
+        """
+        val expectedMessage = "Value '$platformType' is not valid for field 'type'. Allowed values: HOT_WALLET, COLD_WALLET, CEX, DEX"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$expectedMessage",
+              "instance": "/v1/platforms",
+              "errors": ["$expectedMessage"]
+            }
+        """
+
+        mockMvc.post(PLATFORMS_ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should fail with status 400 when type is missing`() {
+        val payload = """
+            {
+                "name": "Binance"
+            }
+        """
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "JSON structure does not match expected type",
+              "instance": "/v1/platforms",
+              "errors": ["JSON structure does not match expected type"]
+            }
+        """
+
+        mockMvc.post(PLATFORMS_ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @ParameterizedTest
     @ValueSource(strings = ["Coinbase!", "Coin#base"])
     fun `should fail with status 400 when saving platform with invalid @Pattern`(platformName: String) {
         val payload = """
             {
-                "name": "$platformName"
+                "name": "$platformName",
+                "type": "CEX"
             }
         """
         val expectedJson = """
@@ -106,7 +199,8 @@ class PlatformControllerMvcTest {
     fun `should fail with status 400 with 3 error messages when saving blank or empty platform`(platformName: String) {
         val payload = """
             {
-                "name": "$platformName"
+                "name": "$platformName",
+                "type": "CEX"
             }
         """
         val expectedJson = """
@@ -136,7 +230,8 @@ class PlatformControllerMvcTest {
     fun `should fail with status 400 with 1 message when saving null platform name`() {
         val payload = """
             {
-                "name": ${null}
+                "name": ${null},
+                "type": "CEX"
             }
         """
         val expectedJson = """

@@ -21,7 +21,7 @@ class CryptoHoldingControllerTest {
 
     private val platformId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
     private val holdingId = UUID.fromString("223e4567-e89b-12d3-a456-426614174000")
-    private val platform = PlatformEntity(platformId, "BINANCE")
+    private val platform = PlatformEntity(platformId, "BINANCE", "CEX")
 
     @Test
     fun `should upsert stablecoin holding and return 201 with body`() {
