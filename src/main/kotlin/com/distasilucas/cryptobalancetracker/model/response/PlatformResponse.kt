@@ -15,5 +15,12 @@ data class PlatformResponse(
         description = "Name of the platform.",
         example = "Binance"
     )
-    val name: String
+    val name: String,
+
+    @Schema(
+        description = "Type of the platform.",
+        example = "CEX",
+        allowableValues = ["HOT_WALLET", "COLD_WALLET", "CEX", "DEX"]
+    )
+    val type: String
 )

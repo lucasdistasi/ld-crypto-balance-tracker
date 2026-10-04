@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.constants.UNKNOWN_ERROR
+import com.distasilucas.cryptobalancetracker.model.PlatformType
 import io.mockk.every
 import io.mockk.mockk
 import jakarta.validation.ConstraintViolation
@@ -206,6 +207,24 @@ class ExceptionControllerTest {
     }
 
     @Test
+    fun `should handle MethodArgumentTypeMismatchException for enum parameter`() {
+        val exception = mockk<MethodArgumentTypeMismatchException>()
+        every { exception.requiredType } returns PlatformType::class.java
+        every { exception.value } returns "INVALID"
+        every { exception.name } returns "type"
+        assertThat(exception.requiredType).isEqualTo(PlatformType::class.java)
+        val message = "Invalid value 'INVALID' for parameter 'type'. Expected one of: [HOT_WALLET, COLD_WALLET, CEX, DEX]"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
+        problemDetail.setProperty("errors", listOf(message))
+
+        val response = exceptionController.handleMethodArgumentTypeMismatchException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
     fun `should handle MethodArgumentTypeMismatchException for non-enum parameter`() {
         val exception = MethodArgumentTypeMismatchException(
             "not-a-uuid",
@@ -278,6 +297,30 @@ class ExceptionControllerTest {
             MockHttpInputMessage(ByteArray(0))
         )
         val expectedMessage = "Unable to parse request body"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, expectedMessage)
+        problemDetail.setProperty("errors", listOf(expectedMessage))
+
+        val response = exceptionController.handleHttpMessageNotReadableException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should list enum values for an invalid enum value`() {
+        val cause = InvalidFormatException(
+            mockk<JsonParser>(relaxed = true),
+            "Invalid enum value",
+            "INVALID",
+            PlatformType::class.java
+        )
+        cause.prependPath(PlatformType::class.java, "type")
+        val exception = mockk<HttpMessageNotReadableException>()
+        every { exception.mostSpecificCause } returns cause
+        assertThat(exception.mostSpecificCause).isSameAs(cause)
+        assertThat(cause.targetType).isEqualTo(PlatformType::class.java)
+        val expectedMessage = "Value 'INVALID' is not valid for field 'type'. Allowed values: HOT_WALLET, COLD_WALLET, CEX, DEX"
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, expectedMessage)
         problemDetail.setProperty("errors", listOf(expectedMessage))
 

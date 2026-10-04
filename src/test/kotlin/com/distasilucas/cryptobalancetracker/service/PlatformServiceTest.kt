@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import io.mockk.*
@@ -21,8 +22,8 @@ class PlatformServiceTest {
 
     @Test
     fun `should save platform when it does not exist`() {
-        val platformRequest = PlatformRequest("BINANCE")
-        val platformEntity = PlatformEntity("BINANCE")
+        val platformRequest = PlatformRequest("BINANCE", PlatformType.CEX)
+        val platformEntity = PlatformEntity("BINANCE", "CEX")
         val entitySlot = slot<PlatformEntity>()
 
         every { platformRepositoryMock.findByNameIgnoreCase("BINANCE") } returns null
@@ -31,14 +32,16 @@ class PlatformServiceTest {
         val result = platformService.savePlatform(platformRequest)
 
         assertThat(result.name).isEqualTo("BINANCE")
+        assertThat(result.type).isEqualTo("CEX")
         assertThat(entitySlot.captured.name).isEqualTo("BINANCE")
+        assertThat(entitySlot.captured.type).isEqualTo("CEX")
         verify(exactly = 1) { platformRepositoryMock.save(entitySlot.captured) }
     }
 
     @Test
     fun `should throw ResponseStatusException with Conflict when platform already exists`() {
-        val platformRequest = PlatformRequest("BINANCE")
-        val existingPlatform = PlatformEntity("BINANCE")
+        val platformRequest = PlatformRequest("BINANCE", PlatformType.CEX)
+        val existingPlatform = PlatformEntity("BINANCE", "CEX")
 
         every { platformRepositoryMock.findByNameIgnoreCase("BINANCE") } returns existingPlatform
 
@@ -53,7 +56,7 @@ class PlatformServiceTest {
 
     @Test
     fun `should return entity when platform exists`() {
-        val platform = PlatformEntity(platformId, "BINANCE")
+        val platform = PlatformEntity(platformId, "BINANCE", "CEX")
         every { platformRepositoryMock.findById(platformId) } returns Optional.of(platform)
 
         assertThat(platformService.getPlatformEntityById(platformId)).isSameAs(platform)

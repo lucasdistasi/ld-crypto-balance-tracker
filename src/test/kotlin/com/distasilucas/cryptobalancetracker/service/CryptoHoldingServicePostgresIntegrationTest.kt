@@ -47,7 +47,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
     fun setUp() {
         cryptoHoldingRepository.deleteAll()
         platformRepository.deleteAll()
-        platformId = platformRepository.save(PlatformEntity("BINANCE")).id!!
+        platformId = platformRepository.save(PlatformEntity("BINANCE", "CEX")).id!!
 
         every { cryptoServiceClientMock.retrieveCryptoByIds("tether", 825L) } returns stablecoinResponse()
         every { cryptoServiceClientMock.saveCrypto(any()) } returns Unit

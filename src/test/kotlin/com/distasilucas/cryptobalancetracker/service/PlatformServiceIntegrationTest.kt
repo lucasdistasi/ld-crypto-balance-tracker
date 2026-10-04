@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import org.assertj.core.api.Assertions.assertThat
@@ -28,18 +29,20 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
 
     @Test
     fun `should save platform when it does not exist`() {
-        val result = platformService.savePlatform(PlatformRequest("Binance"))
+        val result = platformService.savePlatform(PlatformRequest("Binance", PlatformType.CEX))
 
         assertThat(result.name).isEqualTo("BINANCE")
+        assertThat(result.type).isEqualTo("CEX")
         assertThat(platformRepository.count()).isEqualTo(1)
+        assertThat(platformRepository.findByNameIgnoreCase("Binance")?.type).isEqualTo("CEX")
     }
 
     @Test
     fun `should throw conflict when platform already exists with different casing`() {
-        platformRepository.save(PlatformEntity("binance"))
+        platformRepository.save(PlatformEntity("binance", "CEX"))
 
         val exception = assertThrows<ResponseStatusException> {
-            platformService.savePlatform(PlatformRequest("BINANCE"))
+            platformService.savePlatform(PlatformRequest("BINANCE", PlatformType.CEX))
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
@@ -48,7 +51,7 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
 
     @Test
     fun `findByNameIgnoreCase should match stored platform regardless of casing`() {
-        platformRepository.save(PlatformEntity("Binance"))
+        platformRepository.save(PlatformEntity("Binance", "CEX"))
 
         assertThat(platformRepository.findByNameIgnoreCase("binance")).isNotNull
         assertThat(platformRepository.findByNameIgnoreCase("BINANCE")).isNotNull
@@ -58,22 +61,24 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
 
     @Test
     fun `should save a different platform without conflict`() {
-        platformRepository.save(PlatformEntity("Binance"))
+        platformRepository.save(PlatformEntity("Binance", "CEX"))
 
-        val result = platformService.savePlatform(PlatformRequest("Coinbase"))
+        val result = platformService.savePlatform(PlatformRequest("Coinbase", PlatformType.CEX))
 
         assertThat(result.name).isEqualTo("COINBASE")
+        assertThat(result.type).isEqualTo("CEX")
         assertThat(platformRepository.count()).isEqualTo(2)
     }
 
     @Test
     fun `should return platform when id exists`() {
-        val platform = platformRepository.save(PlatformEntity("BINANCE"))
+        val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
 
         val result = platformService.getPlatformEntityById(platform.id!!)
 
         assertThat(result.id).isEqualTo(platform.id)
         assertThat(result.name).isEqualTo("BINANCE")
+        assertThat(result.type).isEqualTo("CEX")
     }
 
     @Test

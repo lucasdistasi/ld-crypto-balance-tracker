@@ -26,7 +26,7 @@ class PlatformService(
             throw ResponseStatusException(HttpStatus.CONFLICT, "Platform with name '${platform.name}' already exists")
         }
 
-        val platformEntity = platformRepository.save(PlatformEntity(name))
+        val platformEntity = platformRepository.save(PlatformEntity(name, platformRequest.type.name))
         log.debug { "Platform with name '${platformEntity.name}' saved successfully" }
 
         return platformEntity

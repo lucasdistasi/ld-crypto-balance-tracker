@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.model.response.PlatformResponse
 import com.distasilucas.cryptobalancetracker.service.PlatformService
@@ -21,9 +22,9 @@ class PlatformControllerTest {
 
     @Test
     fun `should save platform with status 201`() {
-        val platformRequest = PlatformRequest("BINANCE")
-        val platformEntity = PlatformEntity(platformUUID, "BINANCE")
-        val platformResponse = PlatformResponse(platformUUID, "BINANCE")
+        val platformRequest = PlatformRequest("BINANCE", PlatformType.CEX)
+        val platformEntity = PlatformEntity(platformUUID, "BINANCE", "CEX")
+        val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX")
 
         every { platformServiceMock.savePlatform(platformRequest) } returns platformEntity
 

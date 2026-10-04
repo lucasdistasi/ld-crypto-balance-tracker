@@ -75,7 +75,7 @@ class CryptoHoldingControllerMvcTest {
             coinGeckoId = "tether",
             coinMarketCapId = 825L,
             holding = BigDecimal("100.0"),
-            platform = PlatformEntity(UUID.fromString(PLATFORM_ID), "BINANCE"),
+            platform = PlatformEntity(UUID.fromString(PLATFORM_ID), "BINANCE", "CEX"),
         )
 
         every { cryptoHoldingServiceMock.upsertStablecoinHolding(request) } returns entity

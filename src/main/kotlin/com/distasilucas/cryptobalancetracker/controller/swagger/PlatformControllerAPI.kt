@@ -26,7 +26,8 @@ interface PlatformControllerAPI {
                 value = """
                 {
                   "id": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
-                  "name": "Binance"
+                  "name": "Binance",
+                  "type": "CEX"
                 }
                 """
             )]
