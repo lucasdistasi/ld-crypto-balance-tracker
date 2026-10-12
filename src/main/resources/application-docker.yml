@@ -21,6 +21,9 @@ server:
   shutdown: graceful
 
 logging:
+  level:
+    root: ${LOGGING_LEVEL_ROOT:INFO}
+    com.distasilucas: ${LOGGING_LEVEL_APP:INFO}
   structured:
     format:
       console: logstash
@@ -38,7 +41,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: "health,info,metrics,prometheus"
+        include: "health,info,metrics,prometheus,loggers"
   opentelemetry:
     resource-attributes:
       deployment.environment: ${spring.profiles.active}

@@ -28,6 +28,11 @@ spring:
   kafka:
     bootstrap-servers: ${KAFKA_HOST:localhost:9092}
 
+logging:
+  level:
+    root: INFO
+    com.distasilucas: INFO
+
 info:
   app:
     name: ${spring.application.name}
