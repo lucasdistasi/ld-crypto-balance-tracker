@@ -2,6 +2,10 @@ package com.distasilucas.cryptobalancetracker.constants
 
 const val PLATFORM_BY_ID_CACHE = "PLATFORM_BY_ID_CACHE"
 const val CEX_PLATFORM_BY_ID_CACHE = "CEX_PLATFORM_BY_ID_CACHE"
+const val CRYPTO_BY_ID_CACHE = "CRYPTO_BY_ID_CACHE"
+const val CRYPTO_BY_IDS_CACHE = "CRYPTO_BY_IDS_CACHE"
+const val CRYPTOS_BY_IDS_CACHE = "CRYPTOS_BY_IDS_CACHE"
+const val TOP_24H_GAINER_CACHE = "TOP_24H_GAINER_CACHE"
 
 const val UNKNOWN_ERROR = "An unknown error occurred"
 

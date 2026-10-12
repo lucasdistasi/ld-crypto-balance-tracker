@@ -1,8 +1,13 @@
 package com.distasilucas.cryptobalancetracker.service.external
 
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_IDS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRequest
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -27,6 +32,7 @@ class CryptoServiceClient(
      * GET `/v1/cryptos/{id}`. `ld-crypto-service` reads stored crypto data by CoinGecko ID;
      * returns `null` for a 404 or an empty response body.
      */
+    @Cacheable(cacheNames = [CRYPTO_BY_ID_CACHE], key = "#id", unless = "#result == null")
     fun retrieveCrypto(id: String): CryptoResponse? {
         log.debug { "Retrieving crypto from ld-crypto-service with id=$id" }
 
@@ -51,6 +57,11 @@ class CryptoServiceClient(
      * becomes `ResponseStatusException(NOT_FOUND)`, and an empty response body becomes
      * `ResponseStatusException(BAD_GATEWAY)`.
      */
+    @Cacheable(
+        cacheNames = [CRYPTO_BY_IDS_CACHE],
+        key = "#coingeckoId + ':' + #coinMarketCapId",
+        sync = true,
+    )
     fun retrieveCryptoByIds(coingeckoId: String, coinMarketCapId: Long): CryptoResponse {
         log.debug { "Retrieving crypto from ld-crypto-service for coingeckoId=$coingeckoId coinMarketCapId=$coinMarketCapId" }
 
@@ -83,6 +94,11 @@ class CryptoServiceClient(
      * not fetched from aggregators. An empty ID set returns immediately without a request; an empty
      * response body returns an empty list.
      */
+    @Cacheable(
+        cacheNames = [CRYPTOS_BY_IDS_CACHE],
+        key = "#ids.stream().sorted().toList().toString()",
+        sync = true,
+    )
     fun retrieveAllByIds(ids: Set<String>): List<CryptoResponse> {
         log.debug { "Retrieving cryptos from ld-crypto-service for ids=$ids" }
 
@@ -128,6 +144,11 @@ class CryptoServiceClient(
      * GET `/v1/cryptos/top-gainer-24h?ids=...`. Finds the greatest 24-hour percentage gain among
      * the stored CoinGecko IDs. Returns `null` for an empty set or when no match is available.
      */
+    @Cacheable(
+        cacheNames = [TOP_24H_GAINER_CACHE],
+        key = "#ids.stream().sorted().toList().toString()",
+        unless = "#result == null",
+    )
     fun retrieveTop24hGainer(ids: Set<String>): CryptoResponse? {
         log.debug { "Retrieving top 24h gainer from ld-crypto-service for ids=$ids" }
 

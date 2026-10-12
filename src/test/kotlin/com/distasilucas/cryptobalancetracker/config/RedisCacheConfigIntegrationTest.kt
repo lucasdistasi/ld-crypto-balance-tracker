@@ -2,7 +2,11 @@ package com.distasilucas.cryptobalancetracker.config
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_IDS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
@@ -16,7 +20,14 @@ class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
 
     @Test
     fun `spring Redis cache manager exists and all expected caches are registered`() {
-        val expected = setOf(PLATFORM_BY_ID_CACHE, CEX_PLATFORM_BY_ID_CACHE)
+        val expected = setOf(
+            PLATFORM_BY_ID_CACHE,
+            CEX_PLATFORM_BY_ID_CACHE,
+            CRYPTO_BY_ID_CACHE,
+            CRYPTO_BY_IDS_CACHE,
+            CRYPTOS_BY_IDS_CACHE,
+            TOP_24H_GAINER_CACHE,
+        )
 
         assertThat(cacheManager).isNotNull
         assertEquals(expected, cacheManager.cacheNames)
