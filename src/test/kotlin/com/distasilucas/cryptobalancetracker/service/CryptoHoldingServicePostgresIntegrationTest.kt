@@ -4,6 +4,7 @@ import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.PostgresContainerSupport
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.CryptoHolding
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
@@ -227,6 +228,40 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(cryptoHoldingRepository.count()).isEqualTo(0)
     }
+
+    @Test
+    fun `should retrieve sellable and stablecoin holdings for the platform`() {
+        cryptoHoldingRepository.upsertHolding(UUID.randomUUID(), "bitcoin", 1L, BigDecimal("0.5"), platformId)
+        cryptoHoldingRepository.upsertHolding(UUID.randomUUID(), "tether", 825L, BigDecimal("100"), platformId)
+
+        every {
+            cryptoServiceClientMock.retrieveAllByIds(setOf("bitcoin", "tether"))
+        } returns listOf(
+            cryptoResponse("bitcoin", "Bitcoin", "BTC", isStablecoin = false),
+            stablecoinResponse(),
+        )
+
+        val sellableHoldings = cryptoHoldingService.getSellableHoldings(platformId)
+        val stablecoinHoldings = cryptoHoldingService.getStablecoinHoldings(platformId)
+
+        assertThat(sellableHoldings).containsExactly(CryptoHolding("Bitcoin", "BTC"))
+        assertThat(stablecoinHoldings).containsExactly(CryptoHolding("Tether", "USDT"))
+    }
+
+    private fun cryptoResponse(
+        coingeckoId: String,
+        name: String,
+        symbol: String,
+        isStablecoin: Boolean
+    ) = CryptoResponse(
+        name = name,
+        coingeckoId = coingeckoId,
+        symbol = symbol,
+        image = null,
+        price = "1.00",
+        priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
+        isStablecoin = isStablecoin,
+    )
 
     private fun stablecoinResponse() = CryptoResponse(
         name = "Tether",
