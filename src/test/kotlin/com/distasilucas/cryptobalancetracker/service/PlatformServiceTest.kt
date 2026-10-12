@@ -55,20 +55,20 @@ class PlatformServiceTest {
     }
 
     @Test
-    fun `should return entity when platform exists`() {
+    fun `should return platform entity when id exists`() {
         val platform = PlatformEntity(platformId, "BINANCE", "CEX")
         every { platformRepositoryMock.findById(platformId) } returns Optional.of(platform)
 
-        assertThat(platformService.getPlatformEntityById(platformId)).isSameAs(platform)
+        assertThat(platformService.getPlatformEntityByIdOrThrow(platformId)).isSameAs(platform)
         verify(exactly = 1) { platformRepositoryMock.findById(platformId) }
     }
 
     @Test
-    fun `should throw NOT_FOUND when platform is missing`() {
+    fun `should throw NOT_FOUND when platform id does not exist`() {
         every { platformRepositoryMock.findById(platformId) } returns Optional.empty()
 
         val exception = assertThrows<ResponseStatusException> {
-            platformService.getPlatformEntityById(platformId)
+            platformService.getPlatformEntityByIdOrThrow(platformId)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)

@@ -26,7 +26,7 @@ class CryptoHoldingService(
         val coinGeckoId = request.coinGeckoId!!
         val coinMarketCapId = request.coinMarketCapId!!
         val quantity = request.quantity!!
-        val platform = platformService.getPlatformEntityById(request.platformId!!)
+        val platform = platformService.getPlatformEntityByIdOrThrow(request.platformId!!)
         val crypto = cryptoServiceClient.retrieveCryptoByIds(coinGeckoId, coinMarketCapId)
 
         if (!crypto.isStablecoin) {

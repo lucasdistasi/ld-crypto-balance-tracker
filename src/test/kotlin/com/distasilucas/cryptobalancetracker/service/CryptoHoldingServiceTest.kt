@@ -39,7 +39,7 @@ class CryptoHoldingServiceTest {
     fun `should upsert stablecoin holding`() {
         val entity = CryptoHoldingEntity(holdingId, "tether", 825L, BigDecimal("100.0"), platform)
 
-        every { platformServiceMock.getPlatformEntityById(platformId) } returns platform
+        every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {
             cryptoServiceClientMock.retrieveCryptoByIds("tether", 825L)
         } returns cryptoResponse(isStablecoin = true)
@@ -55,7 +55,7 @@ class CryptoHoldingServiceTest {
 
         assertThat(result).isSameAs(entity)
         verifyOrder {
-            platformServiceMock.getPlatformEntityById(platformId)
+            platformServiceMock.getPlatformEntityByIdOrThrow(platformId)
             cryptoServiceClientMock.retrieveCryptoByIds("tether", 825L)
             cryptoHoldingRepositoryMock.upsertHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
             cryptoServiceClientMock.saveCrypto(match { it.coingeckoId == "tether" && it.coinMarketCapId == 825 })
@@ -66,7 +66,7 @@ class CryptoHoldingServiceTest {
     @Test
     fun `should throw 404 when platform is not found and skip downstream calls`() {
         every {
-            platformServiceMock.getPlatformEntityById(platformId)
+            platformServiceMock.getPlatformEntityByIdOrThrow(platformId)
         } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $platformId not found")
 
         val exception = assertThrows<ResponseStatusException> {
@@ -81,7 +81,7 @@ class CryptoHoldingServiceTest {
 
     @Test
     fun `should throw 404 when crypto not found downstream and skip saveCrypto and upsert`() {
-        every { platformServiceMock.getPlatformEntityById(platformId) } returns platform
+        every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {
             cryptoServiceClientMock.retrieveCryptoByIds("tether", 825L)
         } throws ResponseStatusException(
@@ -101,7 +101,7 @@ class CryptoHoldingServiceTest {
 
     @Test
     fun `should throw 400 and skip saveCrypto and upsert when crypto is not stablecoin`() {
-        every { platformServiceMock.getPlatformEntityById(platformId) } returns platform
+        every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {
             cryptoServiceClientMock.retrieveCryptoByIds("bitcoin", 1L)
         } returns cryptoResponse(isStablecoin = false)
@@ -120,7 +120,7 @@ class CryptoHoldingServiceTest {
 
     @Test
     fun `should propagate saveCrypto failure as ResponseStatusException`() {
-        every { platformServiceMock.getPlatformEntityById(platformId) } returns platform
+        every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {
             cryptoServiceClientMock.retrieveCryptoByIds("tether", 825L)
         } returns cryptoResponse(isStablecoin = true)
@@ -141,7 +141,7 @@ class CryptoHoldingServiceTest {
 
     @Test
     fun `should not call saveCrypto when upsertHolding fails`() {
-        every { platformServiceMock.getPlatformEntityById(platformId) } returns platform
+        every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {
             cryptoServiceClientMock.retrieveCryptoByIds("tether", 825L)
         } returns cryptoResponse(isStablecoin = true)

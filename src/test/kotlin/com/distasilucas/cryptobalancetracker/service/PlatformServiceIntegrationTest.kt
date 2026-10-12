@@ -71,10 +71,10 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
     }
 
     @Test
-    fun `should return platform when id exists`() {
+    fun `should return platform entity when id exists`() {
         val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
 
-        val result = platformService.getPlatformEntityById(platform.id!!)
+        val result = platformService.getPlatformEntityByIdOrThrow(platform.id!!)
 
         assertThat(result.id).isEqualTo(platform.id)
         assertThat(result.name).isEqualTo("BINANCE")
@@ -86,7 +86,7 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
         val platformId = UUID.randomUUID()
 
         val exception = assertThrows<ResponseStatusException> {
-            platformService.getPlatformEntityById(platformId)
+            platformService.getPlatformEntityByIdOrThrow(platformId)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
