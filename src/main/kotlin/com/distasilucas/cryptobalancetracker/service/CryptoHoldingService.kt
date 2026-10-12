@@ -2,11 +2,9 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.model.CryptoHolding
-import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRequest
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
-import com.distasilucas.cryptobalancetracker.service.external.CryptoServiceClient
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -18,7 +16,7 @@ import java.util.UUID
 @Service
 class CryptoHoldingService(
     private val platformService: PlatformService,
-    private val cryptoServiceClient: CryptoServiceClient,
+    private val cryptoService: CryptoService,
     private val cryptoHoldingRepository: CryptoHoldingRepository,
 ) {
 
@@ -30,7 +28,7 @@ class CryptoHoldingService(
         val coinMarketCapId = request.coinMarketCapId!!
         val quantity = request.quantity!!
         val platform = platformService.getPlatformEntityByIdOrThrow(request.platformId!!)
-        val crypto = cryptoServiceClient.retrieveCryptoByIds(coinGeckoId, coinMarketCapId)
+        val crypto = cryptoService.retrieveCryptoByIds(coinGeckoId, coinMarketCapId)
 
         if (!crypto.isStablecoin) {
             log.debug {
@@ -44,7 +42,7 @@ class CryptoHoldingService(
         }
 
         cryptoHoldingRepository.upsertHolding(UUID.randomUUID(), coinGeckoId, coinMarketCapId, quantity, platform.id!!)
-        cryptoServiceClient.saveCrypto(CryptoRequest(coinGeckoId, coinMarketCapId.toInt()))
+        cryptoService.saveCrypto(coinGeckoId, coinMarketCapId)
 
         log.debug {
             "Upserted stablecoin holding: coinGeckoId=$coinGeckoId coinMarketCapId=$coinMarketCapId platform=${platform.name} +$quantity"
@@ -70,7 +68,7 @@ class CryptoHoldingService(
             return emptyList()
         }
 
-        val cryptosById = cryptoServiceClient.retrieveAllByIds(holdings.mapTo(mutableSetOf()) { it.coinGeckoId })
+        val cryptosById = cryptoService.retrieveAllByIds(holdings.mapTo(mutableSetOf()) { it.coinGeckoId })
             .associateBy { it.coingeckoId }
 
         return holdings.mapNotNull { holding ->

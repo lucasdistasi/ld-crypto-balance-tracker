@@ -1,0 +1,44 @@
+package com.distasilucas.cryptobalancetracker.service
+
+import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRequest
+import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.service.external.CryptoServiceClient
+import org.springframework.http.HttpStatus
+import org.springframework.stereotype.Service
+import org.springframework.web.server.ResponseStatusException
+
+@Service
+class CryptoService(
+    private val cryptoServiceClient: CryptoServiceClient,
+) {
+
+    fun retrieveCryptoByIds(coingeckoId: String, coinMarketCapId: Long): CryptoResponse =
+        cryptoServiceClient.retrieveCryptoByIds(coingeckoId, coinMarketCapId)
+
+    fun retrieveAllByIds(ids: Set<String>): List<CryptoResponse> =
+        cryptoServiceClient.retrieveAllByIds(ids)
+
+    fun saveCrypto(coingeckoId: String, coinMarketCapId: Long) {
+        cryptoServiceClient.saveCrypto(CryptoRequest(coingeckoId, coinMarketCapId.toInt()))
+    }
+
+    fun validateIsStablecoin(coingeckoId: String) {
+        val crypto = retrieveStoredCryptoOrThrow(coingeckoId)
+
+        if (!crypto.isStablecoin) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Crypto with id '$coingeckoId' is not a stablecoin")
+        }
+    }
+
+    fun validateIsNotStablecoin(coingeckoId: String) {
+        val crypto = retrieveStoredCryptoOrThrow(coingeckoId)
+
+        if (crypto.isStablecoin) {
+            throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Crypto with id '$coingeckoId' is a stablecoin")
+        }
+    }
+
+    private fun retrieveStoredCryptoOrThrow(coingeckoId: String): CryptoResponse =
+        cryptoServiceClient.retrieveCrypto(coingeckoId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Crypto with id '$coingeckoId' not found")
+}
