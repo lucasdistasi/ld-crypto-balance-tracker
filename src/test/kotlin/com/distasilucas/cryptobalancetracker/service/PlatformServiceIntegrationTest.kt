@@ -92,4 +92,39 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         assertThat(exception.reason).isEqualTo("Platform with id $platformId not found")
     }
+
+    @Test
+    fun `should return CEX platform when id exists`() {
+        val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
+
+        val result = platformService.getCEXPlatformOrThrow(platform.id!!)
+
+        assertThat(result.id).isEqualTo(platform.id)
+        assertThat(result.name).isEqualTo("BINANCE")
+        assertThat(result.type).isEqualTo("CEX")
+    }
+
+    @Test
+    fun `should throw not found when CEX platform id does not exist`() {
+        val platformId = UUID.randomUUID()
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.getCEXPlatformOrThrow(platformId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(exception.reason).isEqualTo("Platform with id $platformId not found")
+    }
+
+    @Test
+    fun `should throw not found when platform is not CEX`() {
+        val platform = platformRepository.save(PlatformEntity("LEDGER", "COLD_WALLET"))
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.getCEXPlatformOrThrow(platform.id!!)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(exception.reason).isEqualTo("CEX Platform with id ${platform.id} not found")
+    }
 }

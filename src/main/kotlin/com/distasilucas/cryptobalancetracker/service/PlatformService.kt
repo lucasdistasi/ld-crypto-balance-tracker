@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -37,5 +38,16 @@ class PlatformService(
 
         return platformRepository.findById(id)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $id not found") }
+    }
+
+    fun getCEXPlatformOrThrow(id: UUID): PlatformEntity {
+        val platform = platformRepository.findById(id)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $id not found") }
+
+        if (platform.type != PlatformType.CEX.name) {
+            throw ResponseStatusException(HttpStatus.NOT_FOUND, "CEX Platform with id $id not found")
+        }
+
+        return platform
     }
 }
