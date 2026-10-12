@@ -1,4 +1,8 @@
 spring:
+  data:
+    redis:
+      host: ${REDIS_HOST}
+      port: ${REDIS_PORT}
   datasource:
     url: jdbc:postgresql://${POSTGRES_HOST}:${POSTGRES_PORT}/${CRYPTO_BALANCE_TRACKER_DB}
     username: ${POSTGRES_USER}
@@ -63,3 +67,7 @@ management:
 external:
   ld-crypto-service:
     url: ${LD_CRYPTO_SERVICE_URL:http://ld-crypto-service:8080}
+
+app:
+  redis:
+    enabled: ${REDIS_ENABLED:true}
