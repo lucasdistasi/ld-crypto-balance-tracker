@@ -1,5 +1,8 @@
 package com.distasilucas.cryptobalancetracker.constants
 
+const val PLATFORM_BY_ID_CACHE = "PLATFORM_BY_ID_CACHE"
+const val CEX_PLATFORM_BY_ID_CACHE = "CEX_PLATFORM_BY_ID_CACHE"
+
 const val UNKNOWN_ERROR = "An unknown error occurred"
 
 const val COINGECKO_ID_NOT_BLANK = "CoinGecko ID cannot be null or blank"

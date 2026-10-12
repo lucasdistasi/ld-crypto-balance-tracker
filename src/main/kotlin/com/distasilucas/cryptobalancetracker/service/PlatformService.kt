@@ -1,10 +1,13 @@
 package com.distasilucas.cryptobalancetracker.service
 
+import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -33,6 +36,7 @@ class PlatformService(
         return platformEntity
     }
 
+    @Cacheable(cacheNames = [PLATFORM_BY_ID_CACHE], key = "#id.toString()", sync = true)
     fun getPlatformEntityByIdOrThrow(id: UUID): PlatformEntity {
         log.debug { "Retrieving platform with id $id" }
 
@@ -40,6 +44,7 @@ class PlatformService(
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $id not found") }
     }
 
+    @Cacheable(cacheNames = [CEX_PLATFORM_BY_ID_CACHE], key = "#id.toString()", sync = true)
     fun getCEXPlatformOrThrow(id: UUID): PlatformEntity {
         val platform = platformRepository.findById(id)
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $id not found") }

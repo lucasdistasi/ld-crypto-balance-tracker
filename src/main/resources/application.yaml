@@ -2,6 +2,20 @@ spring:
   application:
     name: ld-crypto-balance-tracker
     version: 1.0.0
+  cache:
+    type: redis
+  data:
+    redis:
+      connect-timeout: 10s
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      repositories:
+        enabled: false
+      lettuce:
+        pool:
+          max-active: 8
+          max-wait: 1s
+      timeout: 3s
   jpa:
     open-in-view: false
     hibernate:
@@ -13,6 +27,11 @@ spring:
     active: ${ENV_PROFILE:local}
   kafka:
     bootstrap-servers: ${KAFKA_HOST:localhost:9092}
+
+logging:
+  level:
+    root: INFO
+    com.distasilucas: INFO
 
 info:
   app:
@@ -33,4 +52,6 @@ management:
       application: ${spring.application.name}
 
 app:
+  redis:
+    enabled: ${REDIS_ENABLED:false}
   timezone: ${APP_TIMEZONE:UTC}
