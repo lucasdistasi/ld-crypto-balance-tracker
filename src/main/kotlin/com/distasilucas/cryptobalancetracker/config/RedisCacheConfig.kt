@@ -1,8 +1,13 @@
 package com.distasilucas.cryptobalancetracker.config
 
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_IDS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.cache.CacheManager
 import org.springframework.cache.annotation.EnableCaching
@@ -42,18 +47,25 @@ class RedisCacheConfig {
             .build()
 
     private fun cachesConfig(objectMapper: ObjectMapper): Map<String, RedisCacheConfiguration> = mapOf(
-        PLATFORM_BY_ID_CACHE to cacheConfig(objectMapper),
-        CEX_PLATFORM_BY_ID_CACHE to cacheConfig(objectMapper),
+        PLATFORM_BY_ID_CACHE to cacheConfig<PlatformEntity>(objectMapper, Duration.ofMinutes(30)),
+        CEX_PLATFORM_BY_ID_CACHE to cacheConfig<PlatformEntity>(objectMapper, Duration.ofMinutes(30)),
+        CRYPTO_BY_ID_CACHE to cacheConfig<CryptoResponse>(objectMapper),
+        CRYPTO_BY_IDS_CACHE to cacheConfig<CryptoResponse>(objectMapper),
+        CRYPTOS_BY_IDS_CACHE to cacheConfig<List<CryptoResponse>>(objectMapper),
+        TOP_24H_GAINER_CACHE to cacheConfig<CryptoResponse>(objectMapper),
     )
 
-    private fun cacheConfig(objectMapper: ObjectMapper): RedisCacheConfiguration {
-        val javaType = objectMapper.typeFactory.constructType(object : TypeReference<PlatformEntity>() {})
-        val serializer = JacksonJsonRedisSerializer<PlatformEntity>(objectMapper, javaType)
+    private inline fun <reified T : Any> cacheConfig(
+        objectMapper: ObjectMapper,
+        ttl: Duration = Duration.ofMinutes(3),
+    ): RedisCacheConfiguration {
+        val javaType = objectMapper.typeFactory.constructType(object : TypeReference<T>() {})
+        val serializer = JacksonJsonRedisSerializer<T>(objectMapper, javaType)
 
         return RedisCacheConfiguration.defaultCacheConfig()
             .disableCachingNullValues()
             .serializeKeysWith(RedisSerializationContext.SerializationPair.fromSerializer(StringRedisSerializer()))
             .serializeValuesWith(RedisSerializationContext.SerializationPair.fromSerializer(serializer))
-            .entryTtl(Duration.ofMinutes(30))
+            .entryTtl(ttl)
     }
 }
