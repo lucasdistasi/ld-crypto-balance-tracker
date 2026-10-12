@@ -10,7 +10,6 @@ import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
-import com.distasilucas.cryptobalancetracker.service.external.CryptoServiceClient
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
 import jakarta.validation.ConstraintViolationException
@@ -51,7 +50,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
     private lateinit var jdbcTemplate: JdbcTemplate
 
     @MockkBean
-    private lateinit var cryptoServiceClientMock: CryptoServiceClient
+    private lateinit var cryptoServiceMock: CryptoService
 
     private lateinit var platformId: UUID
 
@@ -61,8 +60,8 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         platformRepository.deleteAll()
         platformId = platformRepository.save(PlatformEntity("BINANCE", "CEX")).id!!
 
-        every { cryptoServiceClientMock.retrieveCryptoByIds("tether", 825L) } returns stablecoinResponse()
-        every { cryptoServiceClientMock.saveCrypto(any()) } returns Unit
+        every { cryptoServiceMock.retrieveCryptoByIds("tether", 825L) } returns stablecoinResponse()
+        every { cryptoServiceMock.saveCrypto("tether", 825L) } returns Unit
     }
 
     @Test
@@ -215,7 +214,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
 
     @Test
     fun `should roll back upsertHolding when saveCrypto fails`() {
-        every { cryptoServiceClientMock.saveCrypto(any()) } throws ResponseStatusException(
+        every { cryptoServiceMock.saveCrypto(any(), any()) } throws ResponseStatusException(
             HttpStatus.BAD_REQUEST, "Symbol mismatch",
         )
 
@@ -235,7 +234,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         cryptoHoldingRepository.upsertHolding(UUID.randomUUID(), "tether", 825L, BigDecimal("100"), platformId)
 
         every {
-            cryptoServiceClientMock.retrieveAllByIds(setOf("bitcoin", "tether"))
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "tether"))
         } returns listOf(
             cryptoResponse("bitcoin", "Bitcoin", "BTC", isStablecoin = false),
             stablecoinResponse(),
