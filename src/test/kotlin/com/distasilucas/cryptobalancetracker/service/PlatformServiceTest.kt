@@ -4,7 +4,10 @@ import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
-import io.mockk.*
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -73,5 +76,41 @@ class PlatformServiceTest {
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         assertThat(exception.reason).isEqualTo("Platform with id $platformId not found")
+    }
+
+    @Test
+    fun `should return CEX platform when id exists`() {
+        val platform = PlatformEntity(platformId, "BINANCE", "CEX")
+
+        every { platformRepositoryMock.findById(platformId) } returns Optional.of(platform)
+
+        assertThat(platformService.getCEXPlatformOrThrow(platformId)).isSameAs(platform)
+        verify(exactly = 1) { platformRepositoryMock.findById(platformId) }
+    }
+
+    @Test
+    fun `should throw NOT_FOUND when CEX platform id does not exist`() {
+        every { platformRepositoryMock.findById(platformId) } returns Optional.empty()
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.getCEXPlatformOrThrow(platformId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(exception.reason).isEqualTo("Platform with id $platformId not found")
+    }
+
+    @Test
+    fun `should throw NOT_FOUND when platform is not CEX`() {
+        val platform = PlatformEntity(platformId, "LEDGER", "COLD_WALLET")
+
+        every { platformRepositoryMock.findById(platformId) } returns Optional.of(platform)
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.getCEXPlatformOrThrow(platformId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(exception.reason).isEqualTo("CEX Platform with id $platformId not found")
     }
 }
