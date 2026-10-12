@@ -1,7 +1,9 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
+import com.distasilucas.cryptobalancetracker.model.CryptoHolding
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRequest
+import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.service.external.CryptoServiceClient
@@ -10,6 +12,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
+import java.math.BigDecimal
 import java.util.UUID
 
 @Service
@@ -50,5 +53,44 @@ class CryptoHoldingService(
         return cryptoHoldingRepository.findByCoinGeckoIdAndCoinMarketCapIdAndPlatform(
             coinGeckoId, coinMarketCapId, platform
         )!!
+    }
+
+    fun getSellableHoldings(platformId: UUID) = getPlatformCryptos(platformId) { !it.isStablecoin }
+
+    fun getStablecoinHoldings(platformId: UUID) = getPlatformCryptos(platformId) { it.isStablecoin }
+
+    private fun getPlatformCryptos(
+        platformId: UUID,
+        cryptoFilter: (CryptoResponse) -> Boolean,
+    ): List<CryptoHolding> {
+        val platform = platformService.getPlatformEntityByIdOrThrow(platformId)
+        val holdings = cryptoHoldingRepository.findAllByPlatform(platform).filter { it.holding > BigDecimal.ZERO }
+
+        if (holdings.isEmpty()) {
+            return emptyList()
+        }
+
+        val cryptosById = cryptoServiceClient.retrieveAllByIds(holdings.mapTo(mutableSetOf()) { it.coinGeckoId })
+            .associateBy { it.coingeckoId }
+
+        return holdings.mapNotNull { holding ->
+            val crypto = cryptosById[holding.coinGeckoId]
+
+            if (crypto == null) {
+                log.warn {
+                    "Crypto with coingeckoId=${holding.coinGeckoId} and coinMarketCapId=${holding.coinMarketCapId} " +
+                            "not found in ld-crypto-service; excluding holding from platform=${platform.name}"
+                }
+                null
+            } else if (cryptoFilter(crypto)) {
+                CryptoHolding(name = crypto.name, ticker = crypto.symbol)
+            } else {
+                log.debug {
+                    "Excluding crypto=${crypto.name} (${crypto.symbol}) from platform=${platform.name}: " +
+                        "isStablecoin=${crypto.isStablecoin} does not match the requested holding filter"
+                }
+                null
+            }
+        }
     }
 }

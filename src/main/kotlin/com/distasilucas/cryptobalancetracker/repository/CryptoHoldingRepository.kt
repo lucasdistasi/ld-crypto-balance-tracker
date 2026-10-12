@@ -12,6 +12,8 @@ import java.util.UUID
 
 interface CryptoHoldingRepository : JpaRepository<CryptoHoldingEntity, UUID> {
 
+    fun findAllByPlatform(platform: PlatformEntity): List<CryptoHoldingEntity>
+
     fun findByCoinGeckoIdAndCoinMarketCapIdAndPlatform(
         coinGeckoId: String,
         coinMarketCapId: Long,
