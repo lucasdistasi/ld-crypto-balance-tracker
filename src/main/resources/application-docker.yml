@@ -36,6 +36,8 @@ management:
       exposure:
         include: "health,info,metrics,prometheus"
   opentelemetry:
+    resource-attributes:
+      deployment.environment: ${spring.profiles.active}
     tracing:
       export:
         otlp:
