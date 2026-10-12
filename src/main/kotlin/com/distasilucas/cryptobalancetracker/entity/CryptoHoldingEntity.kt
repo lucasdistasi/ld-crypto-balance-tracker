@@ -10,8 +10,9 @@ import jakarta.persistence.JoinColumn
 import jakarta.persistence.ManyToOne
 import jakarta.persistence.Table
 import jakarta.persistence.UniqueConstraint
+import jakarta.validation.constraints.Positive
 import java.math.BigDecimal
-import java.util.*
+import java.util.UUID
 
 @Entity
 @Table(
@@ -32,6 +33,7 @@ class CryptoHoldingEntity(
     @Column(name = "coinmarketcap_id", nullable = false)
     var coinMarketCapId: Long,
 
+    @field:Positive
     @Column(name = "holding", nullable = false, precision = 38, scale = 18)
     var holding: BigDecimal,
 

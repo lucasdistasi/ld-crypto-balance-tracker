@@ -32,7 +32,7 @@ class PlatformService(
         return platformEntity
     }
 
-    fun getPlatformEntityById(id: UUID): PlatformEntity {
+    fun getPlatformEntityByIdOrThrow(id: UUID): PlatformEntity {
         log.debug { "Retrieving platform with id $id" }
 
         return platformRepository.findById(id)

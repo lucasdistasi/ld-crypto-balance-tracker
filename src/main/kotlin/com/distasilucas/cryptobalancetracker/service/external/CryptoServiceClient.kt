@@ -14,6 +14,7 @@ import tools.jackson.databind.ObjectMapper
 
 private const val CRYPTO_SERVICE_URI = "/v1/cryptos"
 
+/** HTTP client for `ld-crypto-service`; all data access goes through its HTTP API. */
 @Service
 class CryptoServiceClient(
     private val cryptoServiceRestClient: RestClient,
@@ -22,6 +23,10 @@ class CryptoServiceClient(
 
     private val log = KotlinLogging.logger("CryptoServiceClient")
 
+    /**
+     * GET `/v1/cryptos/{id}`. `ld-crypto-service` reads stored crypto data by CoinGecko ID;
+     * returns `null` for a 404 or an empty response body.
+     */
     fun retrieveCrypto(id: String): CryptoResponse? {
         log.debug { "Retrieving crypto from ld-crypto-service with id=$id" }
 
@@ -40,6 +45,12 @@ class CryptoServiceClient(
         }
     }
 
+    /**
+     * GET `/v1/cryptos?coingeckoId=...&coinMarketCapId=...`. Checks stored data first, then fetches
+     * from `ld-crypto-service`'s aggregators if missing; the fetched crypto is not saved. A 404
+     * becomes `ResponseStatusException(NOT_FOUND)`, and an empty response body becomes
+     * `ResponseStatusException(BAD_GATEWAY)`.
+     */
     fun retrieveCryptoByIds(coingeckoId: String, coinMarketCapId: Long): CryptoResponse {
         log.debug { "Retrieving crypto from ld-crypto-service for coingeckoId=$coingeckoId coinMarketCapId=$coinMarketCapId" }
 
@@ -67,6 +78,11 @@ class CryptoServiceClient(
         }
     }
 
+    /**
+     * GET `/v1/cryptos?ids=...`. Reads stored cryptos matching the CoinGecko IDs; missing IDs are
+     * not fetched from aggregators. An empty ID set returns immediately without a request; an empty
+     * response body returns an empty list.
+     */
     fun retrieveAllByIds(ids: Set<String>): List<CryptoResponse> {
         log.debug { "Retrieving cryptos from ld-crypto-service for ids=$ids" }
 
@@ -85,8 +101,13 @@ class CryptoServiceClient(
             ?: emptyList()
     }
 
+    /**
+     * POST `/v1/cryptos`. `ld-crypto-service` fetches and stores the crypto if it is not already
+     * stored, and does nothing if it exists. Downstream 400 and 404 errors become
+     * `ResponseStatusException`s.
+     */
     fun saveCrypto(cryptoRequest: CryptoRequest) {
-        log.info { "Saving crypto to ld-crypto-service with coingeckoId=${cryptoRequest.coingeckoId}" }
+        log.info { "Saving crypto to ld-crypto-service with CryptoRequest=$cryptoRequest" }
 
         try {
             cryptoServiceRestClient.post()
@@ -103,6 +124,10 @@ class CryptoServiceClient(
         }
     }
 
+    /**
+     * GET `/v1/cryptos/top-gainer-24h?ids=...`. Finds the greatest 24-hour percentage gain among
+     * the stored CoinGecko IDs. Returns `null` for an empty set or when no match is available.
+     */
     fun retrieveTop24hGainer(ids: Set<String>): CryptoResponse? {
         log.debug { "Retrieving top 24h gainer from ld-crypto-service for ids=$ids" }
 
@@ -120,6 +145,7 @@ class CryptoServiceClient(
             .body<CryptoResponse>()
     }
 
+    /** Extracts the downstream error detail, falling back to its HTTP status text if unavailable. */
     private fun extractDetail(exception: HttpClientErrorException): String {
         val body = exception.responseBodyAsString
 
