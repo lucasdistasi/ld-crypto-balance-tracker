@@ -11,4 +11,4 @@ import org.springframework.test.context.ActiveProfiles
 @EnableConfigurationProperties
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-abstract class AbstractIntegrationTest
+abstract class AbstractIntegrationTest : RedisContainerSupport

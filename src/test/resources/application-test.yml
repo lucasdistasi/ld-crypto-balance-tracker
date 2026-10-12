@@ -26,3 +26,7 @@ management:
 external:
   ld-crypto-service:
     url: http://localhost:8081
+
+app:
+  redis:
+    enabled: true
