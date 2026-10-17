@@ -2,7 +2,10 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.PlatformType
+import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
@@ -14,9 +17,11 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
+import org.springframework.cache.interceptor.SimpleKey
 import org.springframework.web.server.ResponseStatusException
 import java.util.Optional
 import java.util.UUID
+import kotlin.test.assertEquals
 
 class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
 
@@ -33,6 +38,54 @@ class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
     fun clearAllCaches() {
         cacheManager.cacheNames.forEach { name ->
             cacheManager.getCache(name)?.invalidate()
+        }
+    }
+
+    @Test
+    fun `should cache all platforms when lookup is repeated`() {
+        val platform = PlatformEntity(UUID.randomUUID(), "BINANCE", "CEX")
+
+        every { platformRepositoryMock.findAll() } returns listOf(platform)
+
+        val firstResult = platformService.getAllPlatforms()
+        val secondResult = platformService.getAllPlatforms()
+
+        assertThat(firstResult).extracting<String> { it.name }.containsExactly("BINANCE")
+        assertThat(firstResult).extracting<String> { it.type }.containsExactly("CEX")
+        assertThat(secondResult).extracting<String> { it.name }.containsExactly("BINANCE")
+        assertThat(secondResult).extracting<String> { it.type }.containsExactly("CEX")
+        verify(exactly = 1) { platformRepositoryMock.findAll() }
+        assertThat(cacheManager.getCache(PLATFORMS_CACHE)?.get(SimpleKey.EMPTY)?.get()).isNotNull
+    }
+
+    @Test
+    fun `should evict cached platforms after saving a platform`() {
+        val existingPlatform = PlatformEntity(UUID.randomUUID(), "BINANCE", "CEX")
+        val savedPlatform = PlatformEntity(UUID.randomUUID(), "COINBASE", "CEX")
+
+        every {
+            platformRepositoryMock.findAll()
+        } returnsMany listOf(listOf(existingPlatform), listOf(existingPlatform, savedPlatform))
+        every { platformRepositoryMock.findByNameIgnoreCase("COINBASE") } returns null
+        every { platformRepositoryMock.save(any()) } returns savedPlatform
+
+        assertEquals(1, platformService.getAllPlatforms().size)
+        assertThat(platformService.getAllPlatforms())
+            .extracting<String> { it.name }
+            .containsExactly("BINANCE")
+
+        platformService.savePlatform(PlatformRequest("COINBASE", PlatformType.CEX))
+
+        assertEquals(2, platformService.getAllPlatforms().size)
+        assertThat(platformService.getAllPlatforms())
+            .extracting<String> { it.name }
+            .containsExactly("BINANCE", "COINBASE")
+
+        verifySequence {
+            platformRepositoryMock.findAll()
+            platformRepositoryMock.findByNameIgnoreCase("COINBASE")
+            platformRepositoryMock.save(any())
+            platformRepositoryMock.findAll()
         }
     }
 

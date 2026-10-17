@@ -22,6 +22,7 @@ import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import java.util.UUID
 
@@ -42,6 +43,52 @@ class PlatformControllerMvcTest {
     fun enforceStrictMocking() {
         confirmVerified(platformServiceMock)
         checkUnnecessaryStub(platformServiceMock)
+    }
+
+    @Test
+    fun `should get all platforms with status 200`() {
+        val expectedJson = """
+            [
+              {
+                "id":"$PLATFORM_ID",
+                "name":"BINANCE",
+                "type":"CEX"
+              },
+              {
+                "id":"223e4567-e89b-12d3-a456-426614174000",
+                "name":"LEDGER",
+                "type":"COLD_WALLET"
+              }
+            ]
+        """
+
+        every {
+            platformServiceMock.getAllPlatforms()
+        } returns listOf(
+            PlatformEntity(UUID.fromString(PLATFORM_ID), "BINANCE", "CEX"),
+            PlatformEntity(UUID.fromString("223e4567-e89b-12d3-a456-426614174000"), "LEDGER", "COLD_WALLET")
+        )
+
+        mockMvc.get(PLATFORMS_ENDPOINT).andExpect {
+            status { isOk() }
+            content {
+                json(expectedJson, JsonCompareMode.STRICT)
+            }
+        }
+
+        verify { platformServiceMock.getAllPlatforms() }
+    }
+
+    @Test
+    fun `should return no content when there are no platforms`() {
+        every { platformServiceMock.getAllPlatforms() } returns emptyList()
+
+        mockMvc.get(PLATFORMS_ENDPOINT).andExpect {
+            status { isNoContent() }
+            content { string("") }
+        }
+
+        verify { platformServiceMock.getAllPlatforms() }
     }
 
     @ParameterizedTest
@@ -73,6 +120,7 @@ class PlatformControllerMvcTest {
             status { isCreated() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
         verify { platformServiceMock.savePlatform(platformRequest) }
     }
 

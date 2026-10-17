@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
@@ -49,6 +50,7 @@ class RedisCacheConfig {
     private fun cachesConfig(objectMapper: ObjectMapper): Map<String, RedisCacheConfiguration> = mapOf(
         PLATFORM_BY_ID_CACHE to cacheConfig<PlatformEntity>(objectMapper, Duration.ofMinutes(30)),
         CEX_PLATFORM_BY_ID_CACHE to cacheConfig<PlatformEntity>(objectMapper, Duration.ofMinutes(30)),
+        PLATFORMS_CACHE to cacheConfig<List<PlatformEntity>>(objectMapper, Duration.ofHours(3)),
         CRYPTO_BY_ID_CACHE to cacheConfig<CryptoResponse>(objectMapper),
         CRYPTO_BY_IDS_CACHE to cacheConfig<CryptoResponse>(objectMapper),
         CRYPTOS_BY_IDS_CACHE to cacheConfig<List<CryptoResponse>>(objectMapper),

@@ -21,6 +21,31 @@ class PlatformControllerTest {
     private val platformUUID = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
 
     @Test
+    fun `should return all platforms with status 200`() {
+        val platform = PlatformEntity(platformUUID, "BINANCE", "CEX")
+        val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX")
+
+        every { platformServiceMock.getAllPlatforms() } returns listOf(platform)
+
+        val responseEntity = platformController.getAllPlatforms()
+
+        assertThat(responseEntity)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.ok(listOf(platformResponse)))
+    }
+
+    @Test
+    fun `should return no content when there are no platforms`() {
+        every { platformServiceMock.getAllPlatforms() } returns emptyList()
+
+        val responseEntity = platformController.getAllPlatforms()
+
+        assertThat(responseEntity)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.noContent().build<List<PlatformResponse>>())
+    }
+
+    @Test
     fun `should save platform with status 201`() {
         val platformRequest = PlatformRequest("BINANCE", PlatformType.CEX)
         val platformEntity = PlatformEntity(platformUUID, "BINANCE", "CEX")
