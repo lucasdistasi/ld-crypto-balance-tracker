@@ -2,11 +2,13 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -20,6 +22,7 @@ class PlatformService(
 
     private val log = KotlinLogging.logger("PlatformService")
 
+    @CacheEvict(cacheNames = [PLATFORMS_CACHE], allEntries = true)
     fun savePlatform(platformRequest: PlatformRequest): PlatformEntity {
         log.debug { "Saving platform $platformRequest" }
 
@@ -34,6 +37,12 @@ class PlatformService(
         log.debug { "Platform with name '${platformEntity.name}' saved successfully" }
 
         return platformEntity
+    }
+
+    @Cacheable(cacheNames = [PLATFORMS_CACHE], sync = true)
+    fun getAllPlatforms(): List<PlatformEntity> {
+        log.debug { "Retrieving all platforms" }
+        return platformRepository.findAll()
     }
 
     @Cacheable(cacheNames = [PLATFORM_BY_ID_CACHE], key = "#id.toString()", sync = true)
