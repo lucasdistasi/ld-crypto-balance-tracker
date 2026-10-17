@@ -24,6 +24,21 @@ class PlatformServiceTest {
     private val platformId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
 
     @Test
+    fun `should return all platforms`() {
+        val savedPlatforms = listOf(
+            PlatformEntity(UUID.randomUUID(), "BINANCE", "CEX"),
+            PlatformEntity(UUID.randomUUID(), "LEDGER", "COLD_WALLET")
+        )
+
+        every { platformRepositoryMock.findAll() } returns savedPlatforms
+
+        val platforms = platformService.getAllPlatforms()
+
+        assertThat(platforms).isEqualTo(savedPlatforms)
+        verify(exactly = 1) { platformRepositoryMock.findAll() }
+    }
+
+    @Test
     fun `should save platform when it does not exist`() {
         val platformRequest = PlatformRequest("BINANCE", PlatformType.CEX)
         val platformEntity = PlatformEntity("BINANCE", "CEX")

@@ -4,6 +4,7 @@ import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformResponse
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
@@ -14,6 +15,48 @@ import org.springframework.http.ResponseEntity
 
 @Tag(name = "Platform Controller", description = "API endpoints for platform management")
 interface PlatformControllerAPI {
+
+    @Operation(summary = "Get all platforms")
+    @ApiResponse(
+        responseCode = "200",
+        description = "All platforms returned successfully",
+        content = [Content(
+            mediaType = "application/json",
+            array = ArraySchema(schema = Schema(implementation = PlatformResponse::class)),
+            examples = [ExampleObject(
+                value = """
+                [
+                  {
+                    "id": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                    "name": "Binance",
+                    "type": "CEX"
+                  }
+                ]
+                """
+            )]
+        )]
+    )
+    @ApiResponse(responseCode = "204", description = "No platforms exist")
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "detail": "An unexpected error occurred.",
+                  "instance": "/v1/platforms",
+                  "errors": ["An unexpected error occurred."]
+                }
+                """
+            )]
+        )]
+    )
+    fun getAllPlatforms(): ResponseEntity<List<PlatformResponse>>
 
     @Operation(summary = "Save platform")
     @ApiResponse(

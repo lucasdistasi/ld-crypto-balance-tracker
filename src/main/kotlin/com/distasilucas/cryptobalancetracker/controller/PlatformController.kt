@@ -8,6 +8,7 @@ import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.validation.annotation.Validated
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -19,6 +20,18 @@ import org.springframework.web.bind.annotation.RestController
 class PlatformController(
     private val platformService: PlatformService
 ) : PlatformControllerAPI {
+
+    @GetMapping
+    override fun getAllPlatforms(): ResponseEntity<List<PlatformResponse>> {
+        val platforms = platformService.getAllPlatforms()
+
+        return if (platforms.isEmpty()) {
+            ResponseEntity.noContent().build()
+        } else {
+            val response = platforms.map { PlatformResponse(it.id!!, it.name, it.type) }
+            ResponseEntity.ok(response)
+        }
+    }
 
     @PostMapping
     override fun savePlatform(@RequestBody @Valid platformRequest: PlatformRequest): ResponseEntity<PlatformResponse> {

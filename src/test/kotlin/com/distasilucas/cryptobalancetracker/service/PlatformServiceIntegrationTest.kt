@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
+import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
@@ -10,6 +11,7 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.cache.CacheManager
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
@@ -22,9 +24,28 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
     @Autowired
     private lateinit var platformRepository: PlatformRepository
 
+    @Autowired
+    private lateinit var cacheManager: CacheManager
+
     @BeforeEach
     fun setUp() {
         platformRepository.deleteAll()
+        cacheManager.getCache(PLATFORMS_CACHE)?.clear()
+    }
+
+    @Test
+    fun `should return all platforms`() {
+        platformRepository.saveAll(
+            listOf(
+                PlatformEntity("BINANCE", "CEX"),
+                PlatformEntity("LEDGER", "COLD_WALLET")
+            )
+        )
+
+        val result = platformService.getAllPlatforms()
+
+        assertThat(result).extracting<String> { it.name }.containsExactlyInAnyOrder("BINANCE", "LEDGER")
+        assertThat(result).extracting<String> { it.type }.containsExactlyInAnyOrder("CEX", "COLD_WALLET")
     }
 
     @Test
