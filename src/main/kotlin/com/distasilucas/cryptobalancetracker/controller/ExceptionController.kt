@@ -3,7 +3,10 @@ package com.distasilucas.cryptobalancetracker.controller
 import com.distasilucas.cryptobalancetracker.constants.UNKNOWN_ERROR
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.validation.ConstraintViolationException
+import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
+import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -47,7 +50,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(statusCode, message)
         problemDetail.setProperty(ERRORS, listOf(message))
 
-        return ResponseEntity(problemDetail, statusCode)
+        return problemResponse(problemDetail, statusCode)
     }
 
     @ExceptionHandler(MethodArgumentNotValidException::class)
@@ -57,10 +60,11 @@ class ExceptionController {
         val messages = exception.allErrors
             .map { it.defaultMessage ?: UNKNOWN_ERROR }
             .sorted()
-        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Validation failed for request body")
+        val problemDetail =
+            ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Validation failed for request body")
         problemDetail.setProperty(ERRORS, messages)
 
-        return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
+        return problemResponse(problemDetail, HttpStatus.BAD_REQUEST)
     }
 
     @ExceptionHandler(ConstraintViolationException::class)
@@ -73,7 +77,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid fields.")
         problemDetail.setProperty(ERRORS, errors)
 
-        return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
+        return problemResponse(problemDetail, HttpStatus.BAD_REQUEST)
     }
 
     @ExceptionHandler(MissingServletRequestParameterException::class)
@@ -86,7 +90,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail)
         problemDetail.setProperty(ERRORS, listOf(detail))
 
-        return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
+        return problemResponse(problemDetail, HttpStatus.BAD_REQUEST)
     }
 
     @ExceptionHandler(MethodArgumentTypeMismatchException::class)
@@ -104,7 +108,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
         problemDetail.setProperty(ERRORS, listOf(message))
 
-        return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
+        return problemResponse(problemDetail, HttpStatus.BAD_REQUEST)
     }
 
     @ExceptionHandler(UnsatisfiedServletRequestParameterException::class)
@@ -119,7 +123,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
         problemDetail.setProperty(ERRORS, listOf(message))
 
-        return ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST)
+        return problemResponse(problemDetail, HttpStatus.BAD_REQUEST)
     }
 
     @ExceptionHandler(NoResourceFoundException::class)
@@ -130,7 +134,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, message)
         problemDetail.setProperty(ERRORS, listOf(message))
 
-        return ResponseEntity(problemDetail, HttpStatus.NOT_FOUND)
+        return problemResponse(problemDetail, HttpStatus.NOT_FOUND)
     }
 
     @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
@@ -143,7 +147,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.METHOD_NOT_ALLOWED, message)
         problemDetail.setProperty(ERRORS, listOf(message))
 
-        return ResponseEntity(problemDetail, exception.headers, exception.statusCode)
+        return problemResponse(problemDetail, exception.statusCode, exception.headers)
     }
 
     @ExceptionHandler(HttpMessageNotReadableException::class)
@@ -163,6 +167,7 @@ class ExceptionController {
                     "Value '${cause.value}' is not valid for field '$field'"
                 }
             }
+
             is DateTimeParseException -> "Invalid date format '${cause.parsedString}'. Expected format is 'yyyy-MM-dd'"
             is DateTimeException -> "Invalid date format. Expected format is 'yyyy-MM-dd'"
             is MismatchedInputException -> "JSON structure does not match expected type"
@@ -173,7 +178,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
         problemDetail.setProperty(ERRORS, listOf(message))
 
-        return ResponseEntity(problemDetail, statusCode)
+        return problemResponse(problemDetail, statusCode)
     }
 
     @ExceptionHandler(HttpClientErrorException::class)
@@ -184,7 +189,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, message)
         problemDetail.setProperty(ERRORS, listOf(message))
 
-        return ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY)
+        return problemResponse(problemDetail, HttpStatus.BAD_GATEWAY)
     }
 
     @ExceptionHandler(RestClientException::class)
@@ -195,7 +200,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, message)
         problemDetail.setProperty(ERRORS, listOf(message))
 
-        return ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY)
+        return problemResponse(problemDetail, HttpStatus.BAD_GATEWAY)
     }
 
     @ExceptionHandler(HttpServerErrorException::class)
@@ -206,7 +211,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, message)
         problemDetail.setProperty(ERRORS, listOf(message))
 
-        return ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY)
+        return problemResponse(problemDetail, HttpStatus.BAD_GATEWAY)
     }
 
     @ExceptionHandler(ResourceAccessException::class)
@@ -217,7 +222,7 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_GATEWAY, message)
         problemDetail.setProperty(ERRORS, listOf(message))
 
-        return ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY)
+        return problemResponse(problemDetail, HttpStatus.BAD_GATEWAY)
     }
 
     @ExceptionHandler(Exception::class)
@@ -228,6 +233,19 @@ class ExceptionController {
         val problemDetail = ProblemDetail.forStatusAndDetail(statusCode, UNKNOWN_ERROR)
         problemDetail.setProperty(ERRORS, listOf(UNKNOWN_ERROR))
 
-        return ResponseEntity(problemDetail, statusCode)
+        return problemResponse(problemDetail, statusCode)
+    }
+
+    private fun problemResponse(
+        problemDetail: ProblemDetail,
+        statusCode: HttpStatusCode,
+        headers: HttpHeaders = HttpHeaders()
+    ): ResponseEntity<ProblemDetail> {
+        val responseHeaders = HttpHeaders().apply {
+            addAll(headers)
+            contentType = MediaType.APPLICATION_PROBLEM_JSON
+        }
+
+        return ResponseEntity(problemDetail, responseHeaders, statusCode)
     }
 }

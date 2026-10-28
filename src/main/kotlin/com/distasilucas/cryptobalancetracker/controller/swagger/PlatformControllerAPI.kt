@@ -41,11 +41,12 @@ interface PlatformControllerAPI {
         responseCode = "500",
         description = "Unknown error",
         content = [Content(
-            mediaType = "application/json",
+            mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
                 value = """
                 {
+                  "type": "about:blank",
                   "title": "Internal Server Error",
                   "status": 500,
                   "detail": "An unexpected error occurred.",
@@ -80,11 +81,12 @@ interface PlatformControllerAPI {
         responseCode = "400",
         description = "Invalid platform request",
         content = [Content(
-            mediaType = "application/json",
+            mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
                 value = """
                 {
+                  "type": "about:blank",
                   "title": "Bad Request",
                   "status": 400,
                   "detail": "Invalid fields.",
@@ -99,11 +101,12 @@ interface PlatformControllerAPI {
         responseCode = "409",
         description = "Platform already exists",
         content = [Content(
-            mediaType = "application/json",
+            mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
                 value = """
                 {
+                  "type": "about:blank",
                   "title": "Conflict",
                   "status": 409,
                   "detail": "Platform already exists.",
@@ -118,11 +121,12 @@ interface PlatformControllerAPI {
         responseCode = "500",
         description = "Unknown error",
         content = [Content(
-            mediaType = "application/json",
+            mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
                 value = """
                 {
+                  "type": "about:blank",
                   "title": "Internal Server Error",
                   "status": 500,
                   "detail": "An unexpected error occurred.",
