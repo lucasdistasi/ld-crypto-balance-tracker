@@ -12,6 +12,8 @@ import org.springframework.core.MethodParameter
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
+import org.springframework.http.HttpStatusCode
+import org.springframework.http.MediaType
 import org.springframework.http.ProblemDetail
 import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
@@ -36,7 +38,7 @@ import tools.jackson.databind.exc.MismatchedInputException
 import java.io.IOException
 import java.time.DateTimeException
 import java.time.format.DateTimeParseException
-import java.util.UUID
+import java.util.*
 
 class ExceptionControllerTest {
 
@@ -52,7 +54,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.NOT_FOUND))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.NOT_FOUND))
     }
 
     @Test
@@ -65,7 +67,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.INTERNAL_SERVER_ERROR))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.INTERNAL_SERVER_ERROR))
     }
 
     @Test
@@ -78,7 +80,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.NOT_FOUND))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.NOT_FOUND))
     }
 
     @Test
@@ -99,7 +101,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -119,7 +121,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -139,7 +141,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -156,7 +158,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -171,7 +173,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -185,7 +187,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -203,7 +205,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -213,7 +215,8 @@ class ExceptionControllerTest {
         every { exception.value } returns "INVALID"
         every { exception.name } returns "type"
         assertThat(exception.requiredType).isEqualTo(PlatformType::class.java)
-        val message = "Invalid value 'INVALID' for parameter 'type'. Expected one of: [HOT_WALLET, COLD_WALLET, CEX, DEX]"
+        val message =
+            "Invalid value 'INVALID' for parameter 'type'. Expected one of: [HOT_WALLET, COLD_WALLET, CEX, DEX]"
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
         problemDetail.setProperty("errors", listOf(message))
 
@@ -221,7 +224,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -242,7 +245,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -259,7 +262,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -273,7 +276,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.NOT_FOUND))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.NOT_FOUND))
     }
 
     @Test
@@ -287,7 +290,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, exception.headers, HttpStatus.METHOD_NOT_ALLOWED))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.METHOD_NOT_ALLOWED, exception.headers))
     }
 
     @Test
@@ -304,7 +307,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -320,7 +323,8 @@ class ExceptionControllerTest {
         every { exception.mostSpecificCause } returns cause
         assertThat(exception.mostSpecificCause).isSameAs(cause)
         assertThat(cause.targetType).isEqualTo(PlatformType::class.java)
-        val expectedMessage = "Value 'INVALID' is not valid for field 'type'. Allowed values: HOT_WALLET, COLD_WALLET, CEX, DEX"
+        val expectedMessage =
+            "Value 'INVALID' is not valid for field 'type'. Allowed values: HOT_WALLET, COLD_WALLET, CEX, DEX"
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, expectedMessage)
         problemDetail.setProperty("errors", listOf(expectedMessage))
 
@@ -328,7 +332,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_REQUEST))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
     }
 
     @Test
@@ -443,7 +447,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_GATEWAY))
     }
 
     @Test
@@ -457,7 +461,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_GATEWAY))
     }
 
     @Test
@@ -477,7 +481,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_GATEWAY))
     }
 
     @Test
@@ -491,7 +495,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_GATEWAY))
     }
 
     @Test
@@ -505,7 +509,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.BAD_GATEWAY))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_GATEWAY))
     }
 
     @Test
@@ -518,7 +522,7 @@ class ExceptionControllerTest {
 
         assertThat(response)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity(problemDetail, HttpStatus.INTERNAL_SERVER_ERROR))
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.INTERNAL_SERVER_ERROR))
     }
 
     private fun unreadableRequestException(cause: Throwable) = HttpMessageNotReadableException(
@@ -526,4 +530,17 @@ class ExceptionControllerTest {
         cause,
         MockHttpInputMessage(ByteArray(0))
     )
+
+    private fun expectedProblemResponse(
+        problemDetail: ProblemDetail,
+        statusCode: HttpStatusCode,
+        headers: HttpHeaders = HttpHeaders()
+    ): ResponseEntity<ProblemDetail> {
+        val responseHeaders = HttpHeaders().apply {
+            addAll(headers)
+            contentType = MediaType.APPLICATION_PROBLEM_JSON
+        }
+
+        return ResponseEntity(problemDetail, responseHeaders, statusCode)
+    }
 }

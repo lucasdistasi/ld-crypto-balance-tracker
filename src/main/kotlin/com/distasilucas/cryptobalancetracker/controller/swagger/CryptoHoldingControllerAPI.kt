@@ -39,12 +39,13 @@ interface CryptoHoldingControllerAPI {
         responseCode = "400",
         description = "Invalid request or crypto is not a stablecoin",
         content = [Content(
-            mediaType = "application/json",
+            mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
                 name = "Validation failed",
                 value = """
                     {
+                      "type": "about:blank",
                       "title": "Bad Request",
                       "status": 400,
                       "detail": "Validation failed for request body",
@@ -56,6 +57,7 @@ interface CryptoHoldingControllerAPI {
                 name = "Not a stablecoin",
                 value = """
                     {
+                      "type": "about:blank",
                       "title": "Bad Request",
                       "status": 400,
                       "detail": "Crypto with coingeckoId 'bitcoin' and coinMarketCapId '1' is not a stablecoin",
@@ -67,6 +69,7 @@ interface CryptoHoldingControllerAPI {
                 name = "Symbol mismatch",
                 value = """
                     {
+                      "type": "about:blank",
                       "title": "Bad Request",
                       "status": 400,
                       "detail": "Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'",
@@ -81,12 +84,13 @@ interface CryptoHoldingControllerAPI {
         responseCode = "404",
         description = "Platform or crypto not found",
         content = [Content(
-            mediaType = "application/json",
+            mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
                 name = "Platform not found",
                 value = """
                     {
+                      "type": "about:blank",
                       "title": "Not Found",
                       "status": 404,
                       "detail": "Platform with id 8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d not found",
@@ -98,6 +102,7 @@ interface CryptoHoldingControllerAPI {
                 name = "Crypto not found",
                 value = """
                     {
+                      "type": "about:blank",
                       "title": "Not Found",
                       "status": 404,
                       "detail": "Crypto with coingeckoId 'unknown' and coinMarketCapId '999' not found",
@@ -112,11 +117,12 @@ interface CryptoHoldingControllerAPI {
         responseCode = "500",
         description = "Unknown error",
         content = [Content(
-            mediaType = "application/json",
+            mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
                 value = """
                     {
+                      "type": "about:blank",
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unknown error occurred",
@@ -131,11 +137,12 @@ interface CryptoHoldingControllerAPI {
         responseCode = "502",
         description = "Downstream crypto service unavailable",
         content = [Content(
-            mediaType = "application/json",
+            mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
                 value = """
                     {
+                      "type": "about:blank",
                       "title": "Bad Gateway",
                       "status": 502,
                       "detail": "Downstream service is currently unavailable",

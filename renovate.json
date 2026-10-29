@@ -7,7 +7,8 @@
   "enabledManagers": [
     "gradle",
     "gradle-wrapper",
-    "dockerfile"
+    "dockerfile",
+    "github-actions"
   ],
   "minimumReleaseAge": "7 days",
   "schedule": [
