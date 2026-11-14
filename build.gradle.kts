@@ -1,6 +1,6 @@
 import com.adarshr.gradle.testlogger.theme.ThemeType
 
-val ioGithubOshaiVersion = "8.0.4"
+val ioGithubOshaiVersion = "8.0.6"
 val ioMockkVersion = "1.14.11"
 val jacocoVersion = "0.8.16"
 val ninjaSquadVersion = "5.0.1"
@@ -12,7 +12,7 @@ plugins {
 	id("io.spring.dependency-management") version "1.1.7"
 	id("jacoco")
 	id("org.graalvm.buildtools.native") version "1.1.18"
-	id("org.hibernate.orm") version "7.4.10.Final"
+	id("org.hibernate.orm") version "7.4.15.Final"
 	id("org.springframework.boot") version "4.1.2"
 	kotlin("jvm") version "2.4.21"
 	kotlin("plugin.jpa") version "2.4.21"
