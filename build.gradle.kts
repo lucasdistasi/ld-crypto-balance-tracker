@@ -1,10 +1,10 @@
 import com.adarshr.gradle.testlogger.theme.ThemeType
 
-val ioGithubOshaiVersion = "8.0.6"
-val ioMockkVersion = "1.14.11"
+val ioGithubOshaiVersion = "8.0.7"
+val ioMockkVersion = "1.14.12"
 val jacocoVersion = "0.8.16"
 val ninjaSquadVersion = "5.0.1"
-val shedlockVersion = "7.10.1"
+val shedlockVersion = "7.11.0"
 val springDocVersion = "3.2.0"
 
 plugins {
