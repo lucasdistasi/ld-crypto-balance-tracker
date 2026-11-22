@@ -55,3 +55,8 @@ app:
   redis:
     enabled: ${REDIS_ENABLED:false}
   timezone: ${APP_TIMEZONE:UTC}
+  kafka:
+    topics:
+      save-crypto-transaction: ${SAVE_CRYPTO_TRANSACTION_TOPIC:save-crypto-transaction-topic}
+      delete-crypto: ${DELETE_CRYPTO_TOPIC:delete-crypto-topic}
+      delete-cryptos: ${DELETE_CRYPTOS_TOPIC:delete-cryptos-topic}

@@ -7,5 +7,6 @@ import org.springframework.context.annotation.Configuration
 @EnableConfigurationProperties(
     ExternalServicesProperties::class,
     KafkaConfigurationProperties::class,
+    KafkaTopicsProperties::class,
 )
 class AppConfig
