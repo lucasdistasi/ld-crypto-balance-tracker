@@ -1,7 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller
 
-import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
-import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
+import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
 import com.distasilucas.cryptobalancetracker.model.response.CryptoHoldingResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoHoldingService
@@ -21,7 +21,6 @@ class CryptoHoldingControllerTest {
 
     private val platformId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
     private val holdingId = UUID.fromString("223e4567-e89b-12d3-a456-426614174000")
-    private val platform = PlatformEntity(platformId, "BINANCE", "CEX")
 
     @Test
     fun `should upsert stablecoin holding and return 201 with body`() {
@@ -31,12 +30,18 @@ class CryptoHoldingControllerTest {
             quantity = BigDecimal("100.0"),
             platformId = platformId,
         )
-        val entity = CryptoHoldingEntity(
+        val command = UpsertStablecoinHoldingCommand(
+            coinGeckoId = "tether",
+            coinMarketCapId = 825L,
+            quantity = BigDecimal("100.0"),
+            platformId = platformId,
+        )
+        val holding = StablecoinHolding(
             id = holdingId,
             coinGeckoId = "tether",
             coinMarketCapId = 825L,
             holding = BigDecimal("100.0"),
-            platform = platform,
+            platformId = platformId,
         )
         val expectedResponse = CryptoHoldingResponse(
             id = holdingId,
@@ -46,7 +51,7 @@ class CryptoHoldingControllerTest {
             platformId = platformId,
         )
 
-        every { cryptoHoldingServiceMock.upsertStablecoinHolding(request) } returns entity
+        every { cryptoHoldingServiceMock.upsertStablecoinHolding(command) } returns holding
 
         val responseEntity = cryptoHoldingController.upsertStablecoinHolding(request)
 

@@ -1,9 +1,9 @@
 package com.distasilucas.cryptobalancetracker.service
 
-import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.model.CryptoHolding
+import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
+import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
-import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpStatus
@@ -23,11 +23,11 @@ class CryptoHoldingService(
     private val log = KotlinLogging.logger("CryptoHoldingService")
 
     @Transactional
-    fun upsertStablecoinHolding(request: StablecoinHoldingRequest): CryptoHoldingEntity {
-        val coinGeckoId = request.coinGeckoId!!
-        val coinMarketCapId = request.coinMarketCapId!!
-        val quantity = request.quantity!!
-        val platform = platformService.getPlatformEntityByIdOrThrow(request.platformId!!)
+    fun upsertStablecoinHolding(command: UpsertStablecoinHoldingCommand): StablecoinHolding {
+        val coinGeckoId = command.coinGeckoId
+        val coinMarketCapId = command.coinMarketCapId
+        val quantity = command.quantity
+        val platform = platformService.getPlatformEntityByIdOrThrow(command.platformId)
         val crypto = cryptoService.retrieveCryptoByIds(coinGeckoId, coinMarketCapId)
 
         if (!crypto.isStablecoin) {
@@ -48,9 +48,17 @@ class CryptoHoldingService(
             "Upserted stablecoin holding: coinGeckoId=$coinGeckoId coinMarketCapId=$coinMarketCapId platform=${platform.name} +$quantity"
         }
 
-        return cryptoHoldingRepository.findByCoinGeckoIdAndCoinMarketCapIdAndPlatform(
+        val holding = cryptoHoldingRepository.findByCoinGeckoIdAndCoinMarketCapIdAndPlatform(
             coinGeckoId, coinMarketCapId, platform
         )!!
+
+        return StablecoinHolding(
+            id = holding.id!!,
+            coinGeckoId = holding.coinGeckoId,
+            coinMarketCapId = holding.coinMarketCapId,
+            holding = holding.holding,
+            platformId = holding.platform.id!!,
+        )
     }
 
     fun getSellableHoldings(platformId: UUID) = getPlatformCryptos(platformId) { !it.isStablecoin }

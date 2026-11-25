@@ -3,9 +3,10 @@ package com.distasilucas.cryptobalancetracker.service
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.CryptoHolding
+import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
+import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
-import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.mockk.every
 import io.mockk.mockk
@@ -33,7 +34,7 @@ class CryptoHoldingServiceTest {
     private val platformId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
     private val holdingId = UUID.fromString("223e4567-e89b-12d3-a456-426614174000")
     private val platform = PlatformEntity(platformId, "BINANCE", "CEX")
-    private val request = StablecoinHoldingRequest("tether", 825L, BigDecimal("100.0"), platformId)
+    private val command = UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("100.0"), platformId)
 
     @Test
     fun `should upsert stablecoin holding`() {
@@ -51,9 +52,11 @@ class CryptoHoldingServiceTest {
             cryptoHoldingRepositoryMock.findByCoinGeckoIdAndCoinMarketCapIdAndPlatform("tether", 825L, platform)
         } returns entity
 
-        val result = cryptoHoldingService.upsertStablecoinHolding(request)
+        val result = cryptoHoldingService.upsertStablecoinHolding(command)
 
-        assertThat(result).isSameAs(entity)
+        assertThat(result)
+            .usingRecursiveAssertion()
+            .isEqualTo(StablecoinHolding(holdingId, "tether", 825L, BigDecimal("100.0"), platformId))
         verifyOrder {
             platformServiceMock.getPlatformEntityByIdOrThrow(platformId)
             cryptoServiceMock.retrieveCryptoByIds("tether", 825L)
@@ -70,7 +73,7 @@ class CryptoHoldingServiceTest {
         } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $platformId not found")
 
         val exception = assertThrows<ResponseStatusException> {
-            cryptoHoldingService.upsertStablecoinHolding(request)
+            cryptoHoldingService.upsertStablecoinHolding(command)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
@@ -90,7 +93,7 @@ class CryptoHoldingServiceTest {
         )
 
         val exception = assertThrows<ResponseStatusException> {
-            cryptoHoldingService.upsertStablecoinHolding(request)
+            cryptoHoldingService.upsertStablecoinHolding(command)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
@@ -106,10 +109,10 @@ class CryptoHoldingServiceTest {
             cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
         } returns cryptoResponse(isStablecoin = false)
 
-        val btcRequest = request.copy(coinGeckoId = "bitcoin", coinMarketCapId = 1L)
+        val btcCommand = command.copy(coinGeckoId = "bitcoin", coinMarketCapId = 1L)
 
         val exception = assertThrows<ResponseStatusException> {
-            cryptoHoldingService.upsertStablecoinHolding(btcRequest)
+            cryptoHoldingService.upsertStablecoinHolding(btcCommand)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
@@ -133,7 +136,7 @@ class CryptoHoldingServiceTest {
         )
 
         val exception = assertThrows<ResponseStatusException> {
-            cryptoHoldingService.upsertStablecoinHolding(request)
+            cryptoHoldingService.upsertStablecoinHolding(command)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
@@ -150,7 +153,7 @@ class CryptoHoldingServiceTest {
         } throws RuntimeException("DB failure")
 
         assertThrows<RuntimeException> {
-            cryptoHoldingService.upsertStablecoinHolding(request)
+            cryptoHoldingService.upsertStablecoinHolding(command)
         }
 
         verify(exactly = 0) { cryptoServiceMock.saveCrypto(any(), any()) }

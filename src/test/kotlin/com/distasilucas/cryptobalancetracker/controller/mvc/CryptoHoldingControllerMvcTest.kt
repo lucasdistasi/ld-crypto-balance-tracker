@@ -1,8 +1,9 @@
 package com.distasilucas.cryptobalancetracker.controller.mvc
 
 import com.distasilucas.cryptobalancetracker.controller.CryptoHoldingController
-import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
-import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.mapper.toCommand
+import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
+import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
 import com.distasilucas.cryptobalancetracker.service.CryptoHoldingService
 import com.ninjasquad.springmockk.MockkBean
@@ -64,21 +65,21 @@ class CryptoHoldingControllerMvcTest {
               "platformId": "$PLATFORM_ID"
             }
         """
-        val request = StablecoinHoldingRequest(
+        val command = UpsertStablecoinHoldingCommand(
             coinGeckoId = "tether",
             coinMarketCapId = 825L,
             quantity = BigDecimal("100.0"),
             platformId = UUID.fromString(PLATFORM_ID),
         )
-        val entity = CryptoHoldingEntity(
+        val holding = StablecoinHolding(
             id = UUID.fromString(HOLDING_ID),
             coinGeckoId = "tether",
             coinMarketCapId = 825L,
             holding = BigDecimal("100.0"),
-            platform = PlatformEntity(UUID.fromString(PLATFORM_ID), "BINANCE", "CEX"),
+            platformId = UUID.fromString(PLATFORM_ID),
         )
 
-        every { cryptoHoldingServiceMock.upsertStablecoinHolding(request) } returns entity
+        every { cryptoHoldingServiceMock.upsertStablecoinHolding(command) } returns holding
 
         mockMvc.post(ENDPOINT) {
             contentType = APPLICATION_JSON
@@ -87,7 +88,7 @@ class CryptoHoldingControllerMvcTest {
             status { isCreated() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
-        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(request) }
+        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
     }
 
     @Test
@@ -510,9 +511,10 @@ class CryptoHoldingControllerMvcTest {
             quantity = BigDecimal("1.0"),
             platformId = UUID.fromString(PLATFORM_ID),
         )
+        val command = request.toCommand()
 
         every {
-            cryptoHoldingServiceMock.upsertStablecoinHolding(request)
+            cryptoHoldingServiceMock.upsertStablecoinHolding(command)
         } throws ResponseStatusException(HttpStatus.BAD_REQUEST, "Crypto with coingeckoId 'bitcoin' and coinMarketCapId '1' is not a stablecoin")
 
         val expectedJson = """
@@ -532,7 +534,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
-        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(request) }
+        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
     }
 
     @Test
@@ -551,9 +553,10 @@ class CryptoHoldingControllerMvcTest {
             quantity = BigDecimal("100.0"),
             platformId = UUID.fromString(PLATFORM_ID),
         )
+        val command = request.toCommand()
 
         every {
-            cryptoHoldingServiceMock.upsertStablecoinHolding(request)
+            cryptoHoldingServiceMock.upsertStablecoinHolding(command)
         } throws ResponseStatusException(HttpStatus.BAD_REQUEST, "Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'")
 
         val expectedJson = """
@@ -573,7 +576,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
-        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(request) }
+        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
     }
 
     @Test
@@ -592,9 +595,10 @@ class CryptoHoldingControllerMvcTest {
             quantity = BigDecimal("100.0"),
             platformId = UUID.fromString(PLATFORM_ID),
         )
+        val command = request.toCommand()
 
         every {
-            cryptoHoldingServiceMock.upsertStablecoinHolding(request)
+            cryptoHoldingServiceMock.upsertStablecoinHolding(command)
         } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $PLATFORM_ID not found")
 
         val expectedJson = """
@@ -614,7 +618,7 @@ class CryptoHoldingControllerMvcTest {
             status { isNotFound() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
-        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(request) }
+        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
     }
 
     @Test
@@ -633,9 +637,10 @@ class CryptoHoldingControllerMvcTest {
             quantity = BigDecimal("1.0"),
             platformId = UUID.fromString(PLATFORM_ID),
         )
+        val command = request.toCommand()
 
         every {
-            cryptoHoldingServiceMock.upsertStablecoinHolding(request)
+            cryptoHoldingServiceMock.upsertStablecoinHolding(command)
         } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Crypto with coingeckoId 'unknown' and coinMarketCapId '999' not found")
 
         val expectedJson = """
@@ -655,6 +660,6 @@ class CryptoHoldingControllerMvcTest {
             status { isNotFound() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
-        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(request) }
+        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
     }
 }
