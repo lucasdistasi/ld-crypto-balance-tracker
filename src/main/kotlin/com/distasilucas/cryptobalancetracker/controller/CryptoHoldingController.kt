@@ -1,6 +1,8 @@
 package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.controller.swagger.CryptoHoldingControllerAPI
+import com.distasilucas.cryptobalancetracker.mapper.toCommand
+import com.distasilucas.cryptobalancetracker.mapper.toResponse
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
 import com.distasilucas.cryptobalancetracker.model.response.CryptoHoldingResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoHoldingService
@@ -24,15 +26,8 @@ class CryptoHoldingController(
     override fun upsertStablecoinHolding(
         @Valid @RequestBody request: StablecoinHoldingRequest,
     ): ResponseEntity<CryptoHoldingResponse> {
-        val holding = cryptoHoldingService.upsertStablecoinHolding(request)
-        val response = CryptoHoldingResponse(
-            id = holding.id!!,
-            coinGeckoId = holding.coinGeckoId,
-            coinMarketCapId = holding.coinMarketCapId,
-            holding = holding.holding,
-            platformId = holding.platform.id!!,
-        )
+        val holding = cryptoHoldingService.upsertStablecoinHolding(request.toCommand())
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(response)
+        return ResponseEntity.status(HttpStatus.CREATED).body(holding.toResponse())
     }
 }

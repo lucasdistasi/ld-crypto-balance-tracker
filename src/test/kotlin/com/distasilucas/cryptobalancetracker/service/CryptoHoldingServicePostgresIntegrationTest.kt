@@ -5,9 +5,9 @@ import com.distasilucas.cryptobalancetracker.PostgresContainerSupport
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.CryptoHolding
+import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
-import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import com.ninjasquad.springmockk.MockkBean
@@ -67,10 +67,10 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
     @Test
     fun `should insert holding on first upsert and accumulate on second`() {
         val first = cryptoHoldingService.upsertStablecoinHolding(
-            StablecoinHoldingRequest("tether", 825L, BigDecimal("100.0"), platformId),
+            UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("100.0"), platformId),
         )
         val second = cryptoHoldingService.upsertStablecoinHolding(
-            StablecoinHoldingRequest("tether", 825L, BigDecimal("50.0"), platformId),
+            UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("50.0"), platformId),
         )
 
         assertThat(first.id).isNotNull
@@ -159,7 +159,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
                 try {
                     startLatch.await()
                     cryptoHoldingService.upsertStablecoinHolding(
-                        StablecoinHoldingRequest("tether", 825L, BigDecimal(i + 1), platformId),
+                        UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal(i + 1), platformId),
                     )
                 } finally {
                     doneLatch.countDown()
@@ -181,7 +181,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
     @Timeout(value = 30, unit = TimeUnit.SECONDS)
     fun `should serialize concurrent incremental upserts on existing row`() {
         cryptoHoldingService.upsertStablecoinHolding(
-            StablecoinHoldingRequest("tether", 825L, BigDecimal("100.0"), platformId),
+            UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("100.0"), platformId),
         )
 
         val threadCount = 16
@@ -194,7 +194,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
                 try {
                     startLatch.await()
                     cryptoHoldingService.upsertStablecoinHolding(
-                        StablecoinHoldingRequest("tether", 825L, BigDecimal("10.0"), platformId),
+                        UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("10.0"), platformId),
                     )
                 } finally {
                     doneLatch.countDown()
@@ -220,7 +220,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoHoldingService.upsertStablecoinHolding(
-                StablecoinHoldingRequest("tether", 825L, BigDecimal("100.0"), platformId),
+                UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("100.0"), platformId),
             )
         }
 
