@@ -65,19 +65,30 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
     }
 
     @Test
-    fun `should insert holding on first upsert and accumulate on second`() {
+    fun `should create holding on first upsert and replace its balance on second`() {
         val first = cryptoHoldingService.upsertStablecoinHolding(
-            UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("100.0"), platformId),
+            UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("500.0"), platformId),
         )
         val second = cryptoHoldingService.upsertStablecoinHolding(
-            UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("50.0"), platformId),
+            UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("400.0"), platformId),
         )
 
         assertThat(first.id).isNotNull
-        assertThat(first.holding).isEqualByComparingTo(BigDecimal("100.0"))
+        assertThat(first.holding).isEqualByComparingTo(BigDecimal("500.0"))
         assertThat(second.id).isEqualTo(first.id)
-        assertThat(second.holding).isEqualByComparingTo(BigDecimal("150.0"))
+        assertThat(second.holding).isEqualByComparingTo(BigDecimal("400.0"))
         assertThat(cryptoHoldingRepository.count()).isEqualTo(1)
+    }
+
+    @Test
+    fun `should keep balance unchanged when the same balance is set repeatedly`() {
+        val command = UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("400.0"), platformId)
+
+        val first = cryptoHoldingService.upsertStablecoinHolding(command)
+        val repeated = cryptoHoldingService.upsertStablecoinHolding(command)
+
+        assertThat(repeated).isEqualTo(first)
+        assertThat(cryptoHoldingRepository.findAll().single().holding).isEqualByComparingTo(BigDecimal("400.0"))
     }
 
     @Test
@@ -148,7 +159,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
 
     @Test
     @Timeout(value = 30, unit = TimeUnit.SECONDS)
-    fun `should merge concurrent first-time upserts into one row`() {
+    fun `should create one row for concurrent first-time balance sets`() {
         val threadCount = 16
         val startLatch = CountDownLatch(1)
         val doneLatch = CountDownLatch(threadCount)
@@ -174,12 +185,14 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
 
         val rows = cryptoHoldingRepository.findAll()
         assertThat(rows).hasSize(1)
-        assertThat(rows.first().holding).isEqualByComparingTo(BigDecimal("136"))
+        assertThat(rows.first().holding)
+            .isGreaterThanOrEqualTo(BigDecimal.ONE)
+            .isLessThanOrEqualTo(BigDecimal("16"))
     }
 
     @Test
     @Timeout(value = 30, unit = TimeUnit.SECONDS)
-    fun `should serialize concurrent incremental upserts on existing row`() {
+    fun `should serialize concurrent balance replacements on existing row`() {
         cryptoHoldingService.upsertStablecoinHolding(
             UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("100.0"), platformId),
         )
@@ -209,11 +222,11 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
 
         val rows = cryptoHoldingRepository.findAll()
         assertThat(rows).hasSize(1)
-        assertThat(rows.first().holding).isEqualByComparingTo(BigDecimal("260"))
+        assertThat(rows.first().holding).isEqualByComparingTo(BigDecimal("10.0"))
     }
 
     @Test
-    fun `should roll back upsertHolding when saveCrypto fails`() {
+    fun `should roll back balance set when saveCrypto fails`() {
         every { cryptoServiceMock.saveCrypto(any(), any()) } throws ResponseStatusException(
             HttpStatus.BAD_REQUEST, "Symbol mismatch",
         )

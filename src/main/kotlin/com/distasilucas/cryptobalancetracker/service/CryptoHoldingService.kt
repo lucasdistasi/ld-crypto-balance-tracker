@@ -41,11 +41,12 @@ class CryptoHoldingService(
             )
         }
 
-        cryptoHoldingRepository.upsertHolding(UUID.randomUUID(), coinGeckoId, coinMarketCapId, quantity, platform.id!!)
+        cryptoHoldingRepository.setHolding(UUID.randomUUID(), coinGeckoId, coinMarketCapId, quantity, platform.id!!)
         cryptoService.saveCrypto(coinGeckoId, coinMarketCapId)
 
         log.debug {
-            "Upserted stablecoin holding: coinGeckoId=$coinGeckoId coinMarketCapId=$coinMarketCapId platform=${platform.name} +$quantity"
+            "Set stablecoin holding: coinGeckoId=$coinGeckoId coinMarketCapId=$coinMarketCapId " +
+                    "platform=${platform.name} holding=$quantity"
         }
 
         val holding = cryptoHoldingRepository.findByCoinGeckoIdAndCoinMarketCapIdAndPlatform(

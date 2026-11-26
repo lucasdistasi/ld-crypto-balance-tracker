@@ -37,7 +37,7 @@ class CryptoHoldingServiceTest {
     private val command = UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("100.0"), platformId)
 
     @Test
-    fun `should upsert stablecoin holding`() {
+    fun `should set stablecoin holding balance`() {
         val entity = CryptoHoldingEntity(holdingId, "tether", 825L, BigDecimal("100.0"), platform)
 
         every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
@@ -46,7 +46,7 @@ class CryptoHoldingServiceTest {
         } returns cryptoResponse(isStablecoin = true)
         every { cryptoServiceMock.saveCrypto("tether", 825L) } returns Unit
         every {
-            cryptoHoldingRepositoryMock.upsertHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
+            cryptoHoldingRepositoryMock.setHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
         } returns Unit
         every {
             cryptoHoldingRepositoryMock.findByCoinGeckoIdAndCoinMarketCapIdAndPlatform("tether", 825L, platform)
@@ -60,7 +60,7 @@ class CryptoHoldingServiceTest {
         verifyOrder {
             platformServiceMock.getPlatformEntityByIdOrThrow(platformId)
             cryptoServiceMock.retrieveCryptoByIds("tether", 825L)
-            cryptoHoldingRepositoryMock.upsertHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
+            cryptoHoldingRepositoryMock.setHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
             cryptoServiceMock.saveCrypto("tether", 825L)
             cryptoHoldingRepositoryMock.findByCoinGeckoIdAndCoinMarketCapIdAndPlatform("tether", 825L, platform)
         }
@@ -79,7 +79,7 @@ class CryptoHoldingServiceTest {
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         verify(exactly = 0) { cryptoServiceMock.retrieveCryptoByIds(any(), any()) }
         verify(exactly = 0) { cryptoServiceMock.saveCrypto(any(), any()) }
-        verify(exactly = 0) { cryptoHoldingRepositoryMock.upsertHolding(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.setHolding(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -99,7 +99,7 @@ class CryptoHoldingServiceTest {
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         assertThat(exception.reason).contains("not found")
         verify(exactly = 0) { cryptoServiceMock.saveCrypto(any(), any()) }
-        verify(exactly = 0) { cryptoHoldingRepositoryMock.upsertHolding(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.setHolding(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -118,7 +118,7 @@ class CryptoHoldingServiceTest {
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(exception.reason).contains("is not a stablecoin")
         verify(exactly = 0) { cryptoServiceMock.saveCrypto(any(), any()) }
-        verify(exactly = 0) { cryptoHoldingRepositoryMock.upsertHolding(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.setHolding(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -128,7 +128,7 @@ class CryptoHoldingServiceTest {
             cryptoServiceMock.retrieveCryptoByIds("tether", 825L)
         } returns cryptoResponse(isStablecoin = true)
         every {
-            cryptoHoldingRepositoryMock.upsertHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
+            cryptoHoldingRepositoryMock.setHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
         } returns Unit
         every { cryptoServiceMock.saveCrypto(any(), any()) } throws ResponseStatusException(
             HttpStatus.BAD_REQUEST,
@@ -143,13 +143,13 @@ class CryptoHoldingServiceTest {
     }
 
     @Test
-    fun `should not call saveCrypto when upsertHolding fails`() {
+    fun `should not call saveCrypto when setHolding fails`() {
         every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {
             cryptoServiceMock.retrieveCryptoByIds("tether", 825L)
         } returns cryptoResponse(isStablecoin = true)
         every {
-            cryptoHoldingRepositoryMock.upsertHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
+            cryptoHoldingRepositoryMock.setHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
         } throws RuntimeException("DB failure")
 
         assertThrows<RuntimeException> {

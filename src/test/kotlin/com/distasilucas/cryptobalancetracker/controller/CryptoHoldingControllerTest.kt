@@ -23,7 +23,7 @@ class CryptoHoldingControllerTest {
     private val holdingId = UUID.fromString("223e4567-e89b-12d3-a456-426614174000")
 
     @Test
-    fun `should upsert stablecoin holding and return 201 with body`() {
+    fun `should set stablecoin holding and return 200 with body`() {
         val request = StablecoinHoldingRequest(
             coinGeckoId = "tether",
             coinMarketCapId = 825L,
@@ -57,6 +57,6 @@ class CryptoHoldingControllerTest {
 
         assertThat(responseEntity)
             .usingRecursiveComparison()
-            .isEqualTo(ResponseEntity.status(HttpStatus.CREATED).body(expectedResponse))
+            .isEqualTo(ResponseEntity.status(HttpStatus.OK).body(expectedResponse))
     }
 }

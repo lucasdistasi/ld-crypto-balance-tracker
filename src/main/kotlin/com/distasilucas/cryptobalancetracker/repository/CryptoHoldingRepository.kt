@@ -46,4 +46,27 @@ interface CryptoHoldingRepository : JpaRepository<CryptoHoldingEntity, UUID> {
         @Param("quantity") quantity: BigDecimal,
         @Param("platformId") platformId: UUID,
     )
+
+    /**
+     * Atomically replaces a holding balance, creating the row if absent.
+     * Use for absolute balance edits; transaction quantity changes use [upsertHolding].
+     */
+    @Modifying
+    @Transactional
+    @Query(
+        value = """
+            INSERT INTO holdings (id, coingecko_id, coinmarketcap_id, holding, platform_id)
+            VALUES (:id, :coinGeckoId, :coinMarketCapId, :quantity, :platformId)
+            ON CONFLICT (coingecko_id, coinmarketcap_id, platform_id)
+            DO UPDATE SET holding = EXCLUDED.holding
+        """,
+        nativeQuery = true,
+    )
+    fun setHolding(
+        @Param("id") id: UUID,
+        @Param("coinGeckoId") coinGeckoId: String,
+        @Param("coinMarketCapId") coinMarketCapId: Long,
+        @Param("quantity") quantity: BigDecimal,
+        @Param("platformId") platformId: UUID,
+    )
 }
