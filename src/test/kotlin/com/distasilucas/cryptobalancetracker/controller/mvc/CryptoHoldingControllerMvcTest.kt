@@ -21,7 +21,7 @@ import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
-import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.util.UUID
@@ -47,7 +47,7 @@ class CryptoHoldingControllerMvcTest {
     }
 
     @Test
-    fun `should upsert stablecoin holding and return 201 with body`() {
+    fun `should set stablecoin holding and return 200 with body`() {
         val payload = """
             {
               "coinGeckoId": "tether",
@@ -81,11 +81,11 @@ class CryptoHoldingControllerMvcTest {
 
         every { cryptoHoldingServiceMock.upsertStablecoinHolding(command) } returns holding
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
-            status { isCreated() }
+            status { isOk() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
         verify { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
@@ -111,7 +111,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -139,7 +139,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -168,7 +168,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -197,7 +197,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -226,7 +226,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -254,7 +254,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -283,7 +283,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -312,7 +312,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -341,7 +341,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -368,7 +368,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -398,7 +398,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -428,7 +428,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -458,7 +458,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -486,7 +486,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -527,7 +527,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -569,7 +569,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -611,7 +611,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
@@ -653,7 +653,7 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        mockMvc.post(ENDPOINT) {
+        mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {

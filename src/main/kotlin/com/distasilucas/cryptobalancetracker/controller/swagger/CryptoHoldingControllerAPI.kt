@@ -15,10 +15,10 @@ import org.springframework.http.ResponseEntity
 @Tag(name = "Crypto Holding Controller", description = "Endpoints for managing crypto holdings")
 interface CryptoHoldingControllerAPI {
 
-    @Operation(summary = "Upsert stablecoin holding")
+    @Operation(summary = "Set stablecoin holding balance")
     @ApiResponse(
-        responseCode = "201",
-        description = "Stablecoin holding upserted successfully",
+        responseCode = "200",
+        description = "Stablecoin holding balance set successfully",
         content = [Content(
             mediaType = "application/json",
             schema = Schema(implementation = CryptoHoldingResponse::class),

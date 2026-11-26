@@ -10,7 +10,7 @@ import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.validation.annotation.Validated
-import org.springframework.web.bind.annotation.PostMapping
+import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
@@ -22,12 +22,12 @@ class CryptoHoldingController(
     private val cryptoHoldingService: CryptoHoldingService,
 ) : CryptoHoldingControllerAPI {
 
-    @PostMapping("/stablecoins")
+    @PutMapping("/stablecoins")
     override fun upsertStablecoinHolding(
         @Valid @RequestBody request: StablecoinHoldingRequest,
     ): ResponseEntity<CryptoHoldingResponse> {
         val holding = cryptoHoldingService.upsertStablecoinHolding(request.toCommand())
 
-        return ResponseEntity.status(HttpStatus.CREATED).body(holding.toResponse())
+        return ResponseEntity.status(HttpStatus.OK).body(holding.toResponse())
     }
 }
