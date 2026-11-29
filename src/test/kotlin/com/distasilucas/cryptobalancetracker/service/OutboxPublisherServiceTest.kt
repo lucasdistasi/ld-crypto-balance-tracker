@@ -58,12 +58,10 @@ class OutboxPublisherServiceTest {
               "cryptoFee": {
                 "quantity": 0.01,
                 "coinGeckoId": "ethereum",
-                "coinMarketCapId": 1027,
-                "feeValueInUSDT": 30.00
+                "coinMarketCapId": 1027
               },
               "transactionType": "BUY",
               "exchange": "BINANCE",
-              "orderNumber": "order-123",
               "date": "2026-10-12T10:30:00"
             }
         """
@@ -113,7 +111,7 @@ class OutboxPublisherServiceTest {
             coinMarketCapId = 1L,
             ticker = "BTC",
             name = "Bitcoin",
-            image = "https://example.com/bitcoin.png"
+            image = "https://example.com/bitcoin.png",
         ),
         unitPrice = BigDecimal("50000"),
         quantity = BigDecimal("0.5"),
@@ -122,11 +120,9 @@ class OutboxPublisherServiceTest {
             quantity = BigDecimal("0.01"),
             coinGeckoId = "ethereum",
             coinMarketCapId = 1027L,
-            feeValueInUSDT = BigDecimal("30.00")
         ),
         transactionType = TransactionType.BUY,
         exchange = "BINANCE",
-        orderNumber = "order-123",
-        date = LocalDateTime.of(2026, 10, 12, 10, 30)
+        date = LocalDateTime.of(2026, 10, 12, 10, 30),
     )
 }
