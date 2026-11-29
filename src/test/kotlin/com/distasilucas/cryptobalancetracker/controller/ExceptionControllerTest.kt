@@ -9,6 +9,7 @@ import jakarta.validation.ConstraintViolationException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.core.MethodParameter
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpMethod
 import org.springframework.http.HttpStatus
@@ -36,6 +37,7 @@ import tools.jackson.core.exc.StreamReadException
 import tools.jackson.databind.exc.InvalidFormatException
 import tools.jackson.databind.exc.MismatchedInputException
 import java.io.IOException
+import java.sql.SQLException
 import java.time.DateTimeException
 import java.time.format.DateTimeParseException
 import java.util.*
@@ -90,7 +92,6 @@ class ExceptionControllerTest {
         bindingResult.addError(FieldError("target", "name", "Name must not be blank"))
         bindingResult.addError(FieldError("target", "ticker", "Ticker is invalid"))
         val exception = MethodArgumentNotValidException(methodParameter, bindingResult)
-
         val problemDetail = ProblemDetail.forStatusAndDetail(
             HttpStatus.BAD_REQUEST,
             "Validation failed for request body"
@@ -110,7 +111,6 @@ class ExceptionControllerTest {
         val bindingResult = BeanPropertyBindingResult(null, "target")
         bindingResult.addError(FieldError("target", "name", "Name must not be blank"))
         val exception = MethodArgumentNotValidException(methodParameter, bindingResult)
-
         val problemDetail = ProblemDetail.forStatusAndDetail(
             HttpStatus.BAD_REQUEST,
             "Validation failed for request body"
@@ -130,7 +130,6 @@ class ExceptionControllerTest {
         val bindingResult = BeanPropertyBindingResult(null, "target")
         bindingResult.addError(FieldError("target", "name", null, false, null, null, null))
         val exception = MethodArgumentNotValidException(methodParameter, bindingResult)
-
         val problemDetail = ProblemDetail.forStatusAndDetail(
             HttpStatus.BAD_REQUEST,
             "Validation failed for request body"
@@ -148,8 +147,10 @@ class ExceptionControllerTest {
     fun `should handle ConstraintViolationException with sorted messages`() {
         val nameViolation = mockk<ConstraintViolation<Any>>()
         val tickerViolation = mockk<ConstraintViolation<Any>>()
+
         every { nameViolation.message } returns "Name must not be blank"
         every { tickerViolation.message } returns "Ticker is invalid"
+
         val exception = ConstraintViolationException("Invalid fields", setOf(tickerViolation, nameViolation))
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid fields.")
         problemDetail.setProperty("errors", listOf("Name must not be blank", "Ticker is invalid"))
@@ -164,7 +165,9 @@ class ExceptionControllerTest {
     @Test
     fun `should use UNKNOWN_ERROR when a constraint violation message is null`() {
         val violation = mockk<ConstraintViolation<Any>>()
+
         every { violation.message } returns null
+
         val exception = ConstraintViolationException("Invalid fields", setOf(violation))
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid fields.")
         problemDetail.setProperty("errors", listOf(UNKNOWN_ERROR))
@@ -174,6 +177,39 @@ class ExceptionControllerTest {
         assertThat(response)
             .usingRecursiveComparison()
             .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
+    }
+
+    @Test
+    fun `should return CONFLICT for a database unique constraint violation`() {
+        val exception = DataIntegrityViolationException(
+            "Duplicate key",
+            SQLException("duplicate key value violates unique constraint", "23505"),
+        )
+        val message = "A record with the same identifying values already exists"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, message)
+        problemDetail.setProperty("errors", listOf(message))
+
+        val response = exceptionController.handleDataIntegrityViolationException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.CONFLICT))
+    }
+
+    @Test
+    fun `should keep non-unique database integrity violations as INTERNAL_SERVER_ERROR`() {
+        val exception = DataIntegrityViolationException(
+            "Check constraint violation",
+            SQLException("check constraint violation", "23514"),
+        )
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, UNKNOWN_ERROR)
+        problemDetail.setProperty("errors", listOf(UNKNOWN_ERROR))
+
+        val response = exceptionController.handleDataIntegrityViolationException(exception)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.INTERNAL_SERVER_ERROR))
     }
 
     @Test
@@ -211,10 +247,11 @@ class ExceptionControllerTest {
     @Test
     fun `should handle MethodArgumentTypeMismatchException for enum parameter`() {
         val exception = mockk<MethodArgumentTypeMismatchException>()
+
         every { exception.requiredType } returns PlatformType::class.java
         every { exception.value } returns "INVALID"
         every { exception.name } returns "type"
-        assertThat(exception.requiredType).isEqualTo(PlatformType::class.java)
+
         val message =
             "Invalid value 'INVALID' for parameter 'type'. Expected one of: [HOT_WALLET, COLD_WALLET, CEX, DEX]"
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
@@ -222,6 +259,7 @@ class ExceptionControllerTest {
 
         val response = exceptionController.handleMethodArgumentTypeMismatchException(exception)
 
+        assertThat(exception.requiredType).isEqualTo(PlatformType::class.java)
         assertThat(response)
             .usingRecursiveComparison()
             .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
@@ -236,13 +274,13 @@ class ExceptionControllerTest {
             mockk<MethodParameter>(relaxed = true),
             IllegalArgumentException("Invalid UUID")
         )
-        assertThat(exception.requiredType).isEqualTo(UUID::class.java)
         val message = "Invalid value not-a-uuid for id"
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
         problemDetail.setProperty("errors", listOf(message))
 
         val response = exceptionController.handleMethodArgumentTypeMismatchException(exception)
 
+        assertThat(exception.requiredType).isEqualTo(UUID::class.java)
         assertThat(response)
             .usingRecursiveComparison()
             .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
@@ -320,9 +358,9 @@ class ExceptionControllerTest {
         )
         cause.prependPath(PlatformType::class.java, "type")
         val exception = mockk<HttpMessageNotReadableException>()
+
         every { exception.mostSpecificCause } returns cause
-        assertThat(exception.mostSpecificCause).isSameAs(cause)
-        assertThat(cause.targetType).isEqualTo(PlatformType::class.java)
+
         val expectedMessage =
             "Value 'INVALID' is not valid for field 'type'. Allowed values: HOT_WALLET, COLD_WALLET, CEX, DEX"
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, expectedMessage)
@@ -330,6 +368,8 @@ class ExceptionControllerTest {
 
         val response = exceptionController.handleHttpMessageNotReadableException(exception)
 
+        assertThat(exception.mostSpecificCause).isSameAs(cause)
+        assertThat(cause.targetType).isEqualTo(PlatformType::class.java)
         assertThat(response)
             .usingRecursiveComparison()
             .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))

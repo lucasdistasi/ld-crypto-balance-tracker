@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.controller
 import com.distasilucas.cryptobalancetracker.constants.UNKNOWN_ERROR
 import io.github.oshai.kotlinlogging.KotlinLogging
 import jakarta.validation.ConstraintViolationException
+import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.http.HttpHeaders
 import org.springframework.http.HttpStatus
 import org.springframework.http.HttpStatusCode
@@ -12,6 +13,7 @@ import org.springframework.http.ResponseEntity
 import org.springframework.http.converter.HttpMessageNotReadableException
 import org.springframework.web.HttpRequestMethodNotSupportedException
 import org.springframework.web.bind.MethodArgumentNotValidException
+import org.springframework.web.bind.MissingRequestHeaderException
 import org.springframework.web.bind.MissingServletRequestParameterException
 import org.springframework.web.bind.UnsatisfiedServletRequestParameterException
 import org.springframework.web.bind.annotation.ExceptionHandler
@@ -26,10 +28,12 @@ import org.springframework.web.servlet.resource.NoResourceFoundException
 import tools.jackson.core.exc.StreamReadException
 import tools.jackson.databind.exc.InvalidFormatException
 import tools.jackson.databind.exc.MismatchedInputException
+import java.sql.SQLException
 import java.time.DateTimeException
 import java.time.format.DateTimeParseException
 
 private const val ERRORS = "errors"
+private const val POSTGRES_UNIQUE_VIOLATION_SQL_STATE = "23505"
 
 @RestControllerAdvice
 class ExceptionController {
@@ -74,10 +78,31 @@ class ExceptionController {
         val errors = exception.constraintViolations
             .map { it.message ?: UNKNOWN_ERROR }
             .sorted()
-        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid fields.")
+        val detail = exception.constraintViolations.singleOrNull()?.message ?: "Invalid fields."
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail)
         problemDetail.setProperty(ERRORS, errors)
 
         return problemResponse(problemDetail, HttpStatus.BAD_REQUEST)
+    }
+
+    @ExceptionHandler(DataIntegrityViolationException::class)
+    fun handleDataIntegrityViolationException(
+        exception: DataIntegrityViolationException
+    ): ResponseEntity<ProblemDetail> {
+        val isUniqueViolation = generateSequence(exception as Throwable?) { it.cause }
+            .filterIsInstance<SQLException>()
+            .any { it.sqlState == POSTGRES_UNIQUE_VIOLATION_SQL_STATE }
+
+        if (!isUniqueViolation) {
+            return handleException(exception)
+        }
+
+        val message = "A record with the same identifying values already exists"
+        log.info(exception) { "A database unique constraint violation occurred" }
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
+
+        return problemResponse(problemDetail, HttpStatus.CONFLICT)
     }
 
     @ExceptionHandler(MissingServletRequestParameterException::class)
@@ -89,6 +114,19 @@ class ExceptionController {
         val detail = exception.body.detail ?: exception.message
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail)
         problemDetail.setProperty(ERRORS, listOf(detail))
+
+        return problemResponse(problemDetail, HttpStatus.BAD_REQUEST)
+    }
+
+    @ExceptionHandler(MissingRequestHeaderException::class)
+    fun handleMissingRequestHeaderException(
+        exception: MissingRequestHeaderException
+    ): ResponseEntity<ProblemDetail> {
+        log.debug(exception) { "A MissingRequestHeaderException occurred" }
+
+        val message = "Required request header '${exception.headerName}' is missing"
+        val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
+        problemDetail.setProperty(ERRORS, listOf(message))
 
         return problemResponse(problemDetail, HttpStatus.BAD_REQUEST)
     }
