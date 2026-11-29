@@ -1,0 +1,6 @@
+package com.distasilucas.cryptobalancetracker.repository
+
+import com.distasilucas.cryptobalancetracker.entity.CryptoTransactionIdempotencyEntity
+import org.springframework.data.jpa.repository.JpaRepository
+
+interface CryptoTransactionIdempotencyRepository : JpaRepository<CryptoTransactionIdempotencyEntity, String>
