@@ -1,5 +1,6 @@
 package com.distasilucas.cryptobalancetracker.service
 
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_CREATED_TYPE
 import com.distasilucas.cryptobalancetracker.entity.OutboxEntity
 import com.distasilucas.cryptobalancetracker.model.TransactionType
 import com.distasilucas.cryptobalancetracker.model.external.kafka.CryptoFee
@@ -21,8 +22,7 @@ import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
 import java.time.LocalDateTime
 
-private const val SAVE_CRYPTO_TRANSACTION_TOPIC = "crypto-transactions"
-private const val CRYPTO_TRANSACTION_CREATED_TYPE = "CryptoTransactionCreated"
+private const val SAVE_CRYPTO_TRANSACTION_TOPIC = "save-crypto-transaction-topic"
 
 class OutboxPublisherServiceTest {
 

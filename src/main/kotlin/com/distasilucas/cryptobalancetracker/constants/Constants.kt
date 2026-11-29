@@ -23,6 +23,8 @@ const val IDEMPOTENCY_KEY_NOT_BLANK = "Header $IDEMPOTENCY_KEY_HEADER cannot be 
 const val IDEMPOTENCY_KEY_MAX_LENGTH = 255
 const val IDEMPOTENCY_KEY_SIZE = "Header $IDEMPOTENCY_KEY_HEADER must be at most {max} characters"
 
+const val CRYPTO_TRANSACTION_CREATED_TYPE = "CryptoTransactionCreated"
+
 const val SIDE_NOT_NULL = "Side cannot be null"
 const val OCCURRED_AT_NOT_NULL = "Occurred at cannot be null"
 const val OCCURRED_AT_PAST_OR_PRESENT = "Occurred at must be in the past or present"
