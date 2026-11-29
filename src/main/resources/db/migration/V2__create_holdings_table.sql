@@ -10,3 +10,5 @@ CREATE TABLE holdings
 );
 
 CREATE UNIQUE INDEX idx_holdings_unique ON holdings (coingecko_id, coinmarketcap_id, platform_id);
+CREATE UNIQUE INDEX idx_holdings_coingecko_platform ON holdings (coingecko_id, platform_id);
+CREATE UNIQUE INDEX idx_holdings_coinmarketcap_platform ON holdings (coinmarketcap_id, platform_id);
