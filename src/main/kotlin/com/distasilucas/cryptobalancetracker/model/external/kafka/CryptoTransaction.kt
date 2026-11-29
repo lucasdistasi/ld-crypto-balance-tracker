@@ -13,8 +13,7 @@ data class CryptoTransaction(
     val cryptoFee: CryptoFee?,
     val transactionType: TransactionType,
     val exchange: String,
-    val orderNumber: String?,
-    val date: LocalDateTime
+    val date: LocalDateTime,
 )
 
 data class CryptoInfo(
@@ -22,12 +21,11 @@ data class CryptoInfo(
     val coinMarketCapId: Long,
     val ticker: String,
     val name: String,
-    val image: String
+    val image: String,
 )
 
 data class CryptoFee(
     val quantity: BigDecimal,
     val coinGeckoId: String,
     val coinMarketCapId: Long,
-    val feeValueInUSDT: BigDecimal
 )

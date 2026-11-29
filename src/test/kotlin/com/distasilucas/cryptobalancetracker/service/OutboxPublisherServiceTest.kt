@@ -1,5 +1,6 @@
 package com.distasilucas.cryptobalancetracker.service
 
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_CREATED_TYPE
 import com.distasilucas.cryptobalancetracker.entity.OutboxEntity
 import com.distasilucas.cryptobalancetracker.model.TransactionType
 import com.distasilucas.cryptobalancetracker.model.external.kafka.CryptoFee
@@ -21,8 +22,7 @@ import tools.jackson.databind.ObjectMapper
 import java.math.BigDecimal
 import java.time.LocalDateTime
 
-private const val SAVE_CRYPTO_TRANSACTION_TOPIC = "crypto-transactions"
-private const val CRYPTO_TRANSACTION_CREATED_TYPE = "CryptoTransactionCreated"
+private const val SAVE_CRYPTO_TRANSACTION_TOPIC = "save-crypto-transaction-topic"
 
 class OutboxPublisherServiceTest {
 
@@ -58,12 +58,10 @@ class OutboxPublisherServiceTest {
               "cryptoFee": {
                 "quantity": 0.01,
                 "coinGeckoId": "ethereum",
-                "coinMarketCapId": 1027,
-                "feeValueInUSDT": 30.00
+                "coinMarketCapId": 1027
               },
               "transactionType": "BUY",
               "exchange": "BINANCE",
-              "orderNumber": "order-123",
               "date": "2026-10-12T10:30:00"
             }
         """
@@ -113,7 +111,7 @@ class OutboxPublisherServiceTest {
             coinMarketCapId = 1L,
             ticker = "BTC",
             name = "Bitcoin",
-            image = "https://example.com/bitcoin.png"
+            image = "https://example.com/bitcoin.png",
         ),
         unitPrice = BigDecimal("50000"),
         quantity = BigDecimal("0.5"),
@@ -122,11 +120,9 @@ class OutboxPublisherServiceTest {
             quantity = BigDecimal("0.01"),
             coinGeckoId = "ethereum",
             coinMarketCapId = 1027L,
-            feeValueInUSDT = BigDecimal("30.00")
         ),
         transactionType = TransactionType.BUY,
         exchange = "BINANCE",
-        orderNumber = "order-123",
-        date = LocalDateTime.of(2026, 10, 12, 10, 30)
+        date = LocalDateTime.of(2026, 10, 12, 10, 30),
     )
 }
