@@ -17,10 +17,20 @@ import java.util.UUID
 @Entity
 @Table(
     name = "holdings",
-    uniqueConstraints = [UniqueConstraint(
-        name = "uq_holdings_crypto_platform",
-        columnNames = ["coingecko_id", "coinmarketcap_id", "platform_id"]
-    )]
+    uniqueConstraints = [
+        UniqueConstraint(
+            name = "uq_holdings_coingecko_coinmarketcap_platform",
+            columnNames = ["coingecko_id", "coinmarketcap_id", "platform_id"]
+        ),
+        UniqueConstraint(
+            name = "uq_holdings_coingecko_platform",
+            columnNames = ["coingecko_id", "platform_id"]
+        ),
+        UniqueConstraint(
+            name = "uq_holdings_coinmarketcap_platform",
+            columnNames = ["coinmarketcap_id", "platform_id"]
+        ),
+    ]
 )
 class CryptoHoldingEntity(
     @Id
