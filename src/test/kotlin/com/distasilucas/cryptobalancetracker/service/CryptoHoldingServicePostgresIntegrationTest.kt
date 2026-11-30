@@ -19,6 +19,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.Timeout
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.Arguments
+import org.junit.jupiter.params.provider.MethodSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
@@ -33,6 +35,7 @@ import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.stream.Stream
 
 @ActiveProfiles("postgres-test")
 class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), PostgresContainerSupport {
@@ -241,6 +244,53 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         assertThat(cryptoHoldingRepository.count()).isEqualTo(0)
     }
 
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("duplicateHoldings")
+    fun `should reject a holding that duplicates a crypto on the same platform`(
+        scenario: String,
+        coingeckoId: String,
+        coinMarketCapId: Long,
+        expectedIndex: String,
+    ) {
+        insertHolding("tether", 825L, platformId)
+
+        val exception = assertThrows<DataIntegrityViolationException> {
+            insertHolding(coingeckoId, coinMarketCapId, platformId)
+        }
+
+        val sqlException = generateSequence(exception.cause) { it.cause }
+            .filterIsInstance<SQLException>()
+            .first()
+
+        assertThat(sqlException.sqlState).isEqualTo("23505")
+        assertThat(sqlException.message).contains(expectedIndex)
+    }
+
+    @Test
+    fun `should reject a holding that duplicates both ids on the same platform`() {
+        insertHolding("tether", 825L, platformId)
+
+        val exception = assertThrows<DataIntegrityViolationException> {
+            insertHolding("tether", 825L, platformId)
+        }
+
+        val sqlException = generateSequence(exception.cause) { it.cause }
+            .filterIsInstance<SQLException>()
+            .first()
+
+        assertThat(sqlException.sqlState).isEqualTo("23505")
+    }
+
+    @Test
+    fun `should allow the same crypto on different platforms`() {
+        val otherPlatformId = platformRepository.save(PlatformEntity("COINBASE", "CEX")).id!!
+
+        insertHolding("tether", 825L, platformId)
+        insertHolding("tether", 825L, otherPlatformId)
+
+        assertThat(cryptoHoldingRepository.findAll()).hasSize(2)
+    }
+
     @Test
     fun `should retrieve sellable and stablecoin holdings for the platform`() {
         cryptoHoldingRepository.upsertHolding(UUID.randomUUID(), "bitcoin", 1L, BigDecimal("0.5"), platformId)
@@ -258,6 +308,39 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
 
         assertThat(sellableHoldings).containsExactly(CryptoHolding("Bitcoin", "BTC"))
         assertThat(stablecoinHoldings).containsExactly(CryptoHolding("Tether", "USDT"))
+    }
+
+    private fun insertHolding(coinGeckoId: String, coinMarketCapId: Long, platformId: UUID) {
+        jdbcTemplate.update(
+            """
+                INSERT INTO holdings (id, coingecko_id, coinmarketcap_id, holding, platform_id)
+                VALUES (?, ?, ?, ?, ?)
+            """,
+            UUID.randomUUID(),
+            coinGeckoId,
+            coinMarketCapId,
+            BigDecimal("1"),
+            platformId,
+        )
+    }
+
+    companion object {
+
+        @JvmStatic
+        fun duplicateHoldings(): Stream<Arguments> = Stream.of(
+            Arguments.of(
+                "same coingecko id with a different coinmarketcap id",
+                "tether",
+                3408L,
+                "idx_holdings_coingecko_platform",
+            ),
+            Arguments.of(
+                "same coinmarketcap id with a different coingecko id",
+                "usd-coin",
+                825L,
+                "idx_holdings_coinmarketcap_platform",
+            ),
+        )
     }
 
     private fun cryptoResponse(
