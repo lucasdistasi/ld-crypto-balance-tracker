@@ -4,7 +4,7 @@ import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.PostgresContainerSupport
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
-import com.distasilucas.cryptobalancetracker.model.CryptoHolding
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
@@ -31,7 +31,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.sql.SQLException
-import java.util.UUID
+import java.util.*
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -306,8 +306,10 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         val sellableHoldings = cryptoHoldingService.getSellableHoldings(platformId)
         val stablecoinHoldings = cryptoHoldingService.getStablecoinHoldings(platformId)
 
-        assertThat(sellableHoldings).containsExactly(CryptoHolding("Bitcoin", "BTC"))
-        assertThat(stablecoinHoldings).containsExactly(CryptoHolding("Tether", "USDT"))
+        assertThat(sellableHoldings)
+            .containsExactly(CryptoTransactionHolding("bitcoin", 1L, "Bitcoin", "BTC", BigDecimal("0.500000000000000000")))
+        assertThat(stablecoinHoldings)
+            .containsExactly(CryptoTransactionHolding("tether", 825L, "Tether", "USDT", BigDecimal("100.000000000000000000")))
     }
 
     private fun insertHolding(coinGeckoId: String, coinMarketCapId: Long, platformId: UUID) {

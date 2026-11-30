@@ -2,7 +2,7 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
-import com.distasilucas.cryptobalancetracker.model.CryptoHolding
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
@@ -18,7 +18,7 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
-import java.util.UUID
+import java.util.*
 
 class CryptoHoldingServiceTest {
 
@@ -173,13 +173,28 @@ class CryptoHoldingServiceTest {
         every {
             cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "tether"))
         } returns listOf(
-            cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC"),
+            cryptoResponse(
+                isStablecoin = false,
+                coingeckoId = "bitcoin",
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
             cryptoResponse(isStablecoin = true),
         )
 
         val result = cryptoHoldingService.getSellableHoldings(platformId)
 
-        assertThat(result).containsExactly(CryptoHolding("Bitcoin", "BTC"))
+        assertThat(result).containsExactly(
+            CryptoTransactionHolding(
+                "bitcoin",
+                1L,
+                "Bitcoin",
+                "BTC",
+                BigDecimal("0.5"),
+                image = "https://example.com/bitcoin.png",
+            )
+        )
         verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "tether")) }
     }
 
@@ -202,7 +217,8 @@ class CryptoHoldingServiceTest {
 
         val result = cryptoHoldingService.getStablecoinHoldings(platformId)
 
-        assertThat(result).containsExactly(CryptoHolding("Tether", "USDT"))
+        assertThat(result)
+            .containsExactly(CryptoTransactionHolding("tether", 825L, "Tether", "USDT", BigDecimal("100")))
         verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("tether", "bitcoin")) }
     }
 
@@ -223,7 +239,8 @@ class CryptoHoldingServiceTest {
 
         val result = cryptoHoldingService.getSellableHoldings(platformId)
 
-        assertThat(result).containsExactly(CryptoHolding("Bitcoin", "BTC"))
+        assertThat(result)
+            .containsExactly(CryptoTransactionHolding("bitcoin", 1L, "Bitcoin", "BTC", BigDecimal("0.5")))
         verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum")) }
     }
 
@@ -268,11 +285,12 @@ class CryptoHoldingServiceTest {
         coingeckoId: String = "tether",
         name: String = "Tether",
         symbol: String = "USDT",
+        image: String? = null,
     ) = CryptoResponse(
         name = name,
         coingeckoId = coingeckoId,
         symbol = symbol,
-        image = null,
+        image = image,
         price = "1.00",
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         isStablecoin = isStablecoin,

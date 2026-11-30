@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.controller.mvc
 
 import com.distasilucas.cryptobalancetracker.controller.CryptoHoldingController
 import com.distasilucas.cryptobalancetracker.mapper.toCommand
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
@@ -11,6 +12,7 @@ import io.mockk.checkUnnecessaryStub
 import io.mockk.confirmVerified
 import io.mockk.every
 import io.mockk.verify
+import io.mockk.verifySequence
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
@@ -21,12 +23,14 @@ import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
-import java.util.UUID
+import java.util.*
 
 private const val ENDPOINT = "/v1/cryptos/stablecoins"
+private const val HOLDINGS_ENDPOINT = "/v1/cryptos/transaction-holdings"
 private const val PLATFORM_ID = "123e4567-e89b-12d3-a456-426614174000"
 private const val HOLDING_ID = "223e4567-e89b-12d3-a456-426614174000"
 
@@ -88,7 +92,129 @@ class CryptoHoldingControllerMvcTest {
             status { isOk() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
-        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
+    }
+
+    @Test
+    fun `should return sellable and stablecoin holdings in separate lists`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        val expectedJson = """
+            {
+              "sellableHoldings": [
+                {
+                  "coinGeckoId": "bitcoin",
+                  "coinMarketCapId": 1,
+                  "name": "Bitcoin",
+                  "ticker": "BTC",
+                  "image": "https://example.com/bitcoin.png",
+                  "holding": 0.5
+                }
+              ],
+              "stablecoinHoldings": [
+                {
+                  "coinGeckoId": "tether",
+                  "coinMarketCapId": 825,
+                  "name": "Tether",
+                  "ticker": "USDT",
+                  "image": "https://example.com/tether.png",
+                  "holding": 100
+                }
+              ]
+            }
+        """
+
+        every { cryptoHoldingServiceMock.getSellableHoldings(platformId) } returns listOf(
+            CryptoTransactionHolding(
+                "bitcoin",
+                1L,
+                "Bitcoin",
+                "BTC",
+                BigDecimal("0.5"),
+                image = "https://example.com/bitcoin.png",
+            )
+        )
+        every { cryptoHoldingServiceMock.getStablecoinHoldings(platformId) } returns listOf(
+            CryptoTransactionHolding(
+                "tether",
+                825L,
+                "Tether",
+                "USDT",
+                BigDecimal("100"),
+                image = "https://example.com/tether.png",
+            )
+        )
+
+        mockMvc.get(HOLDINGS_ENDPOINT) {
+            param("platformId", PLATFORM_ID)
+        }.andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verifySequence {
+            cryptoHoldingServiceMock.getSellableHoldings(platformId)
+            cryptoHoldingServiceMock.getStablecoinHoldings(platformId)
+        }
+    }
+
+    @Test
+    fun `should return empty lists when platform has no holdings`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+
+        every { cryptoHoldingServiceMock.getSellableHoldings(platformId) } returns emptyList()
+        every { cryptoHoldingServiceMock.getStablecoinHoldings(platformId) } returns emptyList()
+
+        mockMvc.get(HOLDINGS_ENDPOINT) {
+            param("platformId", PLATFORM_ID)
+        }.andExpect {
+            status { isOk() }
+            content {
+                json(
+                    """{"sellableHoldings":[],"stablecoinHoldings":[]}""",
+                    JsonCompareMode.STRICT,
+                )
+            }
+        }
+
+        verifySequence {
+            cryptoHoldingServiceMock.getSellableHoldings(platformId)
+            cryptoHoldingServiceMock.getStablecoinHoldings(platformId)
+        }
+    }
+
+    @Test
+    fun `should reject holdings request without platformId`() {
+        mockMvc.get(HOLDINGS_ENDPOINT).andExpect {
+            status { isBadRequest() }
+        }
+
+    }
+
+    @Test
+    fun `should return 404 when the platform does not exist`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        every {
+            cryptoHoldingServiceMock.getSellableHoldings(platformId)
+        } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $PLATFORM_ID not found")
+        val expectedJson = """
+            {
+              "title": "Not Found",
+              "status": 404,
+              "detail": "Platform with id $PLATFORM_ID not found",
+              "instance": "$HOLDINGS_ENDPOINT",
+              "errors": ["Platform with id $PLATFORM_ID not found"]
+            }
+        """
+
+        mockMvc.get(HOLDINGS_ENDPOINT) {
+            param("platformId", PLATFORM_ID)
+        }.andExpect {
+            status { isNotFound() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getSellableHoldings(platformId) }
     }
 
     @Test
@@ -118,6 +244,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -146,6 +273,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -175,6 +303,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -204,6 +333,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -233,6 +363,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -261,6 +392,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -290,6 +422,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -319,6 +452,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -348,6 +482,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -375,6 +510,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -405,6 +541,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -435,6 +572,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -465,6 +603,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -493,6 +632,7 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
+
     }
 
     @Test
@@ -515,7 +655,10 @@ class CryptoHoldingControllerMvcTest {
 
         every {
             cryptoHoldingServiceMock.upsertStablecoinHolding(command)
-        } throws ResponseStatusException(HttpStatus.BAD_REQUEST, "Crypto with coingeckoId 'bitcoin' and coinMarketCapId '1' is not a stablecoin")
+        } throws ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "Crypto with coingeckoId 'bitcoin' and coinMarketCapId '1' is not a stablecoin"
+        )
 
         val expectedJson = """
             {
@@ -534,7 +677,8 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
-        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
     }
 
     @Test
@@ -557,7 +701,10 @@ class CryptoHoldingControllerMvcTest {
 
         every {
             cryptoHoldingServiceMock.upsertStablecoinHolding(command)
-        } throws ResponseStatusException(HttpStatus.BAD_REQUEST, "Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'")
+        } throws ResponseStatusException(
+            HttpStatus.BAD_REQUEST,
+            "Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'"
+        )
 
         val expectedJson = """
             {
@@ -576,7 +723,8 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
-        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
     }
 
     @Test
@@ -618,7 +766,8 @@ class CryptoHoldingControllerMvcTest {
             status { isNotFound() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
-        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
     }
 
     @Test
@@ -638,11 +787,6 @@ class CryptoHoldingControllerMvcTest {
             platformId = UUID.fromString(PLATFORM_ID),
         )
         val command = request.toCommand()
-
-        every {
-            cryptoHoldingServiceMock.upsertStablecoinHolding(command)
-        } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Crypto with coingeckoId 'unknown' and coinMarketCapId '999' not found")
-
         val expectedJson = """
             {
               "title": "Not Found",
@@ -653,6 +797,13 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
+        every {
+            cryptoHoldingServiceMock.upsertStablecoinHolding(command)
+        } throws ResponseStatusException(
+            HttpStatus.NOT_FOUND,
+            "Crypto with coingeckoId 'unknown' and coinMarketCapId '999' not found"
+        )
+
         mockMvc.put(ENDPOINT) {
             contentType = APPLICATION_JSON
             content = payload
@@ -660,6 +811,7 @@ class CryptoHoldingControllerMvcTest {
             status { isNotFound() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
-        verify { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
     }
 }

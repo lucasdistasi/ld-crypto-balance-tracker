@@ -1,6 +1,6 @@
 package com.distasilucas.cryptobalancetracker.service
 
-import com.distasilucas.cryptobalancetracker.model.CryptoHolding
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
@@ -69,7 +69,7 @@ class CryptoHoldingService(
     private fun getPlatformCryptos(
         platformId: UUID,
         cryptoFilter: (CryptoResponse) -> Boolean,
-    ): List<CryptoHolding> {
+    ): List<CryptoTransactionHolding> {
         val platform = platformService.getPlatformEntityByIdOrThrow(platformId)
         val holdings = cryptoHoldingRepository.findAllByPlatform(platform).filter { it.holding > BigDecimal.ZERO }
 
@@ -90,11 +90,18 @@ class CryptoHoldingService(
                 }
                 null
             } else if (cryptoFilter(crypto)) {
-                CryptoHolding(name = crypto.name, ticker = crypto.symbol)
+                CryptoTransactionHolding(
+                    coinGeckoId = holding.coinGeckoId,
+                    coinMarketCapId = holding.coinMarketCapId,
+                    name = crypto.name,
+                    ticker = crypto.symbol,
+                    holding = holding.holding,
+                    image = crypto.image,
+                )
             } else {
                 log.debug {
                     "Excluding crypto=${crypto.name} (${crypto.symbol}) from platform=${platform.name}: " +
-                        "isStablecoin=${crypto.isStablecoin} does not match the requested holding filter"
+                            "isStablecoin=${crypto.isStablecoin} does not match the requested holding filter"
                 }
                 null
             }
