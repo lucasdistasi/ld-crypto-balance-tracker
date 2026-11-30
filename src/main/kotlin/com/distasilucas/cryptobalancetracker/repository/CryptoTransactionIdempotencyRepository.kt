@@ -5,8 +5,15 @@ import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Modifying
 import org.springframework.data.jpa.repository.Query
 import org.springframework.data.repository.query.Param
+import org.springframework.transaction.annotation.Transactional
+import java.time.Instant
 
 interface CryptoTransactionIdempotencyRepository : JpaRepository<CryptoTransactionIdempotencyEntity, String> {
+
+    @Modifying
+    @Transactional
+    @Query("DELETE FROM CryptoTransactionIdempotencyEntity entity WHERE entity.createdAt <= :cutoff")
+    fun deleteCreatedAtOrBefore(@Param("cutoff") cutoff: Instant): Int
 
     /**
      * Attempts to register the idempotency key with this request's fingerprint.

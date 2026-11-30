@@ -7,3 +7,5 @@ CREATE TABLE outbox
     payload      JSONB        NOT NULL,
     created_at   TIMESTAMP    NOT NULL
 );
+
+CREATE INDEX idx_outbox_created_at ON outbox (created_at);
