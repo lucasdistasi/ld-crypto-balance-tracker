@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
@@ -10,7 +11,7 @@ import com.distasilucas.cryptobalancetracker.model.response.TransactionHoldingsR
 import com.distasilucas.cryptobalancetracker.service.CryptoHoldingService
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.verifyOrder
+import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
@@ -67,18 +68,16 @@ class CryptoHoldingControllerTest {
             ),
         )
 
-        every { cryptoHoldingServiceMock.getSellableHoldings(platformId) } returns listOf(sellableHolding)
-        every { cryptoHoldingServiceMock.getStablecoinHoldings(platformId) } returns listOf(stablecoinHolding)
+        every {
+            cryptoHoldingServiceMock.getTransactionHoldings(platformId)
+        } returns CryptoTransactionHoldings(listOf(sellableHolding), listOf(stablecoinHolding))
 
-        val responseEntity = cryptoHoldingController.getPlatformHoldings(platformId)
+        val responseEntity = cryptoHoldingController.getTransactionHoldings(platformId)
 
         assertThat(responseEntity)
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity.ok(expectedResponse))
-        verifyOrder {
-            cryptoHoldingServiceMock.getSellableHoldings(platformId)
-            cryptoHoldingServiceMock.getStablecoinHoldings(platformId)
-        }
+        verify(exactly = 1) { cryptoHoldingServiceMock.getTransactionHoldings(platformId) }
     }
 
     @Test

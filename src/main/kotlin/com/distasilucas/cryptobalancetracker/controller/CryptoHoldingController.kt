@@ -28,14 +28,14 @@ class CryptoHoldingController(
 ) : CryptoHoldingControllerAPI {
 
     @GetMapping("/transaction-holdings")
-    override fun getPlatformHoldings(
+    override fun getTransactionHoldings(
         @RequestParam("platformId") platformId: UUID,
     ): ResponseEntity<TransactionHoldingsResponse> {
-        val sellableHoldings =
-            cryptoHoldingService.getSellableHoldings(platformId).map { it.toTransactionHoldingResponse() }
-        val stablecoinHoldings =
-            cryptoHoldingService.getStablecoinHoldings(platformId).map { it.toTransactionHoldingResponse() }
-        val response = TransactionHoldingsResponse(sellableHoldings, stablecoinHoldings)
+        val holdings = cryptoHoldingService.getTransactionHoldings(platformId)
+        val response = TransactionHoldingsResponse(
+            sellableHoldings = holdings.sellableHoldings.map { it.toTransactionHoldingResponse() },
+            stablecoinHoldings = holdings.stablecoinHoldings.map { it.toTransactionHoldingResponse() },
+        )
 
         return ResponseEntity.ok(response)
     }

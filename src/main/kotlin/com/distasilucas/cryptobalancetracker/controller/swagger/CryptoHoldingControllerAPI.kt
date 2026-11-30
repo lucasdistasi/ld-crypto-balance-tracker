@@ -134,7 +134,7 @@ interface CryptoHoldingControllerAPI {
             )]
         )]
     )
-    fun getPlatformHoldings(
+    fun getTransactionHoldings(
         @Parameter(
             description = "Platform UUID",
             example = "8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d",

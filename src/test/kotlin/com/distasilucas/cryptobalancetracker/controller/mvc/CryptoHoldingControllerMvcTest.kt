@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.controller.mvc
 import com.distasilucas.cryptobalancetracker.controller.CryptoHoldingController
 import com.distasilucas.cryptobalancetracker.mapper.toCommand
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
@@ -124,25 +125,29 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        every { cryptoHoldingServiceMock.getSellableHoldings(platformId) } returns listOf(
-            CryptoTransactionHolding(
-                "bitcoin",
-                1L,
-                "Bitcoin",
-                "BTC",
-                BigDecimal("0.5"),
-                image = "https://example.com/bitcoin.png",
-            )
-        )
-        every { cryptoHoldingServiceMock.getStablecoinHoldings(platformId) } returns listOf(
-            CryptoTransactionHolding(
-                "tether",
-                825L,
-                "Tether",
-                "USDT",
-                BigDecimal("100"),
-                image = "https://example.com/tether.png",
-            )
+        every {
+            cryptoHoldingServiceMock.getTransactionHoldings(platformId)
+        } returns CryptoTransactionHoldings(
+            listOf(
+                CryptoTransactionHolding(
+                    "bitcoin",
+                    1L,
+                    "Bitcoin",
+                    "BTC",
+                    BigDecimal("0.5"),
+                    image = "https://example.com/bitcoin.png",
+                )
+            ),
+            listOf(
+                CryptoTransactionHolding(
+                    "tether",
+                    825L,
+                    "Tether",
+                    "USDT",
+                    BigDecimal("100"),
+                    image = "https://example.com/tether.png",
+                )
+            ),
         )
 
         mockMvc.get(HOLDINGS_ENDPOINT) {
@@ -153,8 +158,7 @@ class CryptoHoldingControllerMvcTest {
         }
 
         verifySequence {
-            cryptoHoldingServiceMock.getSellableHoldings(platformId)
-            cryptoHoldingServiceMock.getStablecoinHoldings(platformId)
+            cryptoHoldingServiceMock.getTransactionHoldings(platformId)
         }
     }
 
@@ -162,8 +166,9 @@ class CryptoHoldingControllerMvcTest {
     fun `should return empty lists when platform has no holdings`() {
         val platformId = UUID.fromString(PLATFORM_ID)
 
-        every { cryptoHoldingServiceMock.getSellableHoldings(platformId) } returns emptyList()
-        every { cryptoHoldingServiceMock.getStablecoinHoldings(platformId) } returns emptyList()
+        every {
+            cryptoHoldingServiceMock.getTransactionHoldings(platformId)
+        } returns CryptoTransactionHoldings(emptyList(), emptyList())
 
         mockMvc.get(HOLDINGS_ENDPOINT) {
             param("platformId", PLATFORM_ID)
@@ -177,10 +182,7 @@ class CryptoHoldingControllerMvcTest {
             }
         }
 
-        verifySequence {
-            cryptoHoldingServiceMock.getSellableHoldings(platformId)
-            cryptoHoldingServiceMock.getStablecoinHoldings(platformId)
-        }
+        verify(exactly = 1) { cryptoHoldingServiceMock.getTransactionHoldings(platformId) }
     }
 
     @Test
@@ -194,9 +196,6 @@ class CryptoHoldingControllerMvcTest {
     @Test
     fun `should return 404 when the platform does not exist`() {
         val platformId = UUID.fromString(PLATFORM_ID)
-        every {
-            cryptoHoldingServiceMock.getSellableHoldings(platformId)
-        } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $PLATFORM_ID not found")
         val expectedJson = """
             {
               "title": "Not Found",
@@ -207,6 +206,10 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
+        every {
+            cryptoHoldingServiceMock.getTransactionHoldings(platformId)
+        } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $PLATFORM_ID not found")
+
         mockMvc.get(HOLDINGS_ENDPOINT) {
             param("platformId", PLATFORM_ID)
         }.andExpect {
@@ -214,7 +217,7 @@ class CryptoHoldingControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify(exactly = 1) { cryptoHoldingServiceMock.getSellableHoldings(platformId) }
+        verify(exactly = 1) { cryptoHoldingServiceMock.getTransactionHoldings(platformId) }
     }
 
     @Test

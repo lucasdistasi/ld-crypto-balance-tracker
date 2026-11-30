@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.service
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
@@ -160,7 +161,7 @@ class CryptoHoldingServiceTest {
     }
 
     @Test
-    fun `should return positive non-stablecoin holdings in one batch lookup`() {
+    fun `should return positive holdings grouped by stablecoin type in one batch lookup`() {
         every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {
             cryptoHoldingRepositoryMock.findAllByPlatform(platform)
@@ -183,19 +184,23 @@ class CryptoHoldingServiceTest {
             cryptoResponse(isStablecoin = true),
         )
 
-        val result = cryptoHoldingService.getSellableHoldings(platformId)
+        val result = cryptoHoldingService.getTransactionHoldings(platformId)
 
-        assertThat(result).containsExactly(
+        assertThat(result.sellableHoldings).containsExactly(
             CryptoTransactionHolding(
                 "bitcoin",
                 1L,
                 "Bitcoin",
                 "BTC",
                 BigDecimal("0.5"),
-                image = "https://example.com/bitcoin.png",
+                "https://example.com/bitcoin.png"
             )
         )
+        assertThat(result.stablecoinHoldings)
+            .containsExactly(CryptoTransactionHolding("tether", 825L, "Tether", "USDT", BigDecimal("100")))
         verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "tether")) }
+        verify(exactly = 1) { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) }
+        verify(exactly = 1) { cryptoHoldingRepositoryMock.findAllByPlatform(platform) }
     }
 
     @Test
@@ -215,10 +220,12 @@ class CryptoHoldingServiceTest {
             cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC"),
         )
 
-        val result = cryptoHoldingService.getStablecoinHoldings(platformId)
+        val result = cryptoHoldingService.getTransactionHoldings(platformId)
 
-        assertThat(result)
+        assertThat(result.stablecoinHoldings)
             .containsExactly(CryptoTransactionHolding("tether", 825L, "Tether", "USDT", BigDecimal("100")))
+        assertThat(result.sellableHoldings)
+            .containsExactly(CryptoTransactionHolding("bitcoin", 1L, "Bitcoin", "BTC", BigDecimal("0.5")))
         verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("tether", "bitcoin")) }
     }
 
@@ -237,10 +244,11 @@ class CryptoHoldingServiceTest {
             cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC"),
         )
 
-        val result = cryptoHoldingService.getSellableHoldings(platformId)
+        val result = cryptoHoldingService.getTransactionHoldings(platformId)
 
-        assertThat(result)
+        assertThat(result.sellableHoldings)
             .containsExactly(CryptoTransactionHolding("bitcoin", 1L, "Bitcoin", "BTC", BigDecimal("0.5")))
+        assertThat(result.stablecoinHoldings).isEmpty()
         verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum")) }
     }
 
@@ -249,9 +257,12 @@ class CryptoHoldingServiceTest {
         every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every { cryptoHoldingRepositoryMock.findAllByPlatform(platform) } returns emptyList()
 
-        assertThat(cryptoHoldingService.getSellableHoldings(platformId)).isEmpty()
+        assertThat(cryptoHoldingService.getTransactionHoldings(platformId))
+            .isEqualTo(CryptoTransactionHoldings(emptyList(), emptyList()))
 
         verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
+        verify(exactly = 1) { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) }
+        verify(exactly = 1) { cryptoHoldingRepositoryMock.findAllByPlatform(platform) }
     }
 
     @Test
@@ -261,7 +272,7 @@ class CryptoHoldingServiceTest {
         } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $platformId not found")
 
         val exception = assertThrows<ResponseStatusException> {
-            cryptoHoldingService.getStablecoinHoldings(platformId)
+            cryptoHoldingService.getTransactionHoldings(platformId)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
