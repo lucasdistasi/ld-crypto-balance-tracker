@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.entity
 import jakarta.persistence.Column
 import jakarta.persistence.Entity
 import jakarta.persistence.Id
+import jakarta.persistence.Index
 import jakarta.persistence.Table
 import org.hibernate.annotations.JdbcTypeCode
 import org.hibernate.type.SqlTypes
@@ -10,7 +11,10 @@ import java.time.Instant
 import java.util.UUID
 
 @Entity
-@Table(name = "outbox")
+@Table(
+    name = "outbox",
+    indexes = [Index(name = "idx_outbox_created_at", columnList = "created_at")],
+)
 class OutboxEntity(
 
     @Id
