@@ -10,6 +10,9 @@ import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.external.kafka.CryptoFee
 import com.distasilucas.cryptobalancetracker.model.external.kafka.CryptoInfo
 import com.distasilucas.cryptobalancetracker.model.external.kafka.CryptoTransaction
+import com.distasilucas.cryptobalancetracker.model.request.AssetRequest
+import com.distasilucas.cryptobalancetracker.model.request.CryptoTransactionRequest
+import com.distasilucas.cryptobalancetracker.model.request.FeeRequest
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -55,6 +58,17 @@ class CryptoMapperTest {
         occurredAt = occurredAt,
         side = transactionType,
         fee = null,
+    )
+
+    private val transactionRequest = CryptoTransactionRequest(
+        platformId = platformId,
+        side = transactionType,
+        occurredAt = occurredAt,
+        baseAsset = AssetRequest(coinGeckoId, coinMarketCapId),
+        quoteAsset = AssetRequest("tether", 825L),
+        baseQuantity = baseQuantity,
+        quoteAmount = quoteAmount,
+        unitPrice = unitPrice,
     )
 
     @Test
@@ -104,5 +118,33 @@ class CryptoMapperTest {
                     coinMarketCapId = 1L,
                 )
             )
+    }
+
+    @Test
+    fun `should map transaction request to command without fee`() {
+        val command = transactionRequest.toCommand("mapper-test-key")
+
+        assertThat(command).isEqualTo(baseCommand)
+    }
+
+    @Test
+    fun `should map transaction request and fee to command`() {
+        val feeRequest = FeeRequest(
+            amount = BigDecimal("0.01"),
+            asset = AssetRequest("bitcoin", 1L),
+            deductedFromReceivedAmount = true,
+        )
+
+        val command = transactionRequest.copy(fee = feeRequest).toCommand("mapper-test-key")
+
+        assertThat(command).isEqualTo(
+            baseCommand.copy(
+                fee = FeeCommand(
+                    amount = BigDecimal("0.01"),
+                    asset = CryptoReference("bitcoin", 1L),
+                    deductedFromReceivedAmount = true,
+                )
+            )
+        )
     }
 }
