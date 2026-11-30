@@ -1,9 +1,9 @@
 package com.distasilucas.cryptobalancetracker.service
 
-import com.distasilucas.cryptobalancetracker.model.CryptoHolding
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
-import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.http.HttpStatus
@@ -62,25 +62,22 @@ class CryptoHoldingService(
         )
     }
 
-    fun getSellableHoldings(platformId: UUID) = getPlatformCryptos(platformId) { !it.isStablecoin }
+    fun getTransactionHoldings(platformId: UUID): CryptoTransactionHoldings {
+        log.debug { "Retrieving transaction holdings for platformId=$platformId" }
 
-    fun getStablecoinHoldings(platformId: UUID) = getPlatformCryptos(platformId) { it.isStablecoin }
-
-    private fun getPlatformCryptos(
-        platformId: UUID,
-        cryptoFilter: (CryptoResponse) -> Boolean,
-    ): List<CryptoHolding> {
         val platform = platformService.getPlatformEntityByIdOrThrow(platformId)
         val holdings = cryptoHoldingRepository.findAllByPlatform(platform).filter { it.holding > BigDecimal.ZERO }
 
         if (holdings.isEmpty()) {
-            return emptyList()
+            return CryptoTransactionHoldings(emptyList(), emptyList())
         }
 
         val cryptosById = cryptoService.retrieveAllByIds(holdings.mapTo(mutableSetOf()) { it.coinGeckoId })
             .associateBy { it.coingeckoId }
+        val sellableHoldings = mutableListOf<CryptoTransactionHolding>()
+        val stablecoinHoldings = mutableListOf<CryptoTransactionHolding>()
 
-        return holdings.mapNotNull { holding ->
+        holdings.forEach { holding ->
             val crypto = cryptosById[holding.coinGeckoId]
 
             if (crypto == null) {
@@ -88,16 +85,24 @@ class CryptoHoldingService(
                     "Crypto with coingeckoId=${holding.coinGeckoId} and coinMarketCapId=${holding.coinMarketCapId} " +
                             "not found in ld-crypto-service; excluding holding from platform=${platform.name}"
                 }
-                null
-            } else if (cryptoFilter(crypto)) {
-                CryptoHolding(name = crypto.name, ticker = crypto.symbol)
             } else {
-                log.debug {
-                    "Excluding crypto=${crypto.name} (${crypto.symbol}) from platform=${platform.name}: " +
-                        "isStablecoin=${crypto.isStablecoin} does not match the requested holding filter"
+                val transactionHolding = CryptoTransactionHolding(
+                    coinGeckoId = holding.coinGeckoId,
+                    coinMarketCapId = holding.coinMarketCapId,
+                    name = crypto.name,
+                    ticker = crypto.symbol,
+                    holding = holding.holding,
+                    image = crypto.image,
+                )
+
+                if (crypto.isStablecoin) {
+                    stablecoinHoldings += transactionHolding
+                } else {
+                    sellableHoldings += transactionHolding
                 }
-                null
             }
         }
+
+        return CryptoTransactionHoldings(sellableHoldings, stablecoinHoldings)
     }
 }

@@ -1,18 +1,23 @@
 package com.distasilucas.cryptobalancetracker.controller
 
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
 import com.distasilucas.cryptobalancetracker.model.response.CryptoHoldingResponse
+import com.distasilucas.cryptobalancetracker.model.response.TransactionHoldingResponse
+import com.distasilucas.cryptobalancetracker.model.response.TransactionHoldingsResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoHoldingService
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import java.math.BigDecimal
-import java.util.UUID
+import java.util.*
 
 class CryptoHoldingControllerTest {
 
@@ -21,6 +26,59 @@ class CryptoHoldingControllerTest {
 
     private val platformId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
     private val holdingId = UUID.fromString("223e4567-e89b-12d3-a456-426614174000")
+
+    @Test
+    fun `should return sellable and stablecoin holdings in separate lists`() {
+        val sellableHolding = CryptoTransactionHolding(
+            coinGeckoId = "bitcoin",
+            coinMarketCapId = 1L,
+            name = "Bitcoin",
+            ticker = "BTC",
+            holding = BigDecimal("0.5"),
+            image = "https://example.com/bitcoin.png",
+        )
+        val stablecoinHolding = CryptoTransactionHolding(
+            coinGeckoId = "tether",
+            coinMarketCapId = 825L,
+            name = "Tether",
+            ticker = "USDT",
+            holding = BigDecimal("100"),
+            image = "https://example.com/tether.png",
+        )
+        val expectedResponse = TransactionHoldingsResponse(
+            sellableHoldings = listOf(
+                TransactionHoldingResponse(
+                    coinGeckoId = "bitcoin",
+                    coinMarketCapId = 1L,
+                    name = "Bitcoin",
+                    ticker = "BTC",
+                    image = "https://example.com/bitcoin.png",
+                    holding = BigDecimal("0.5"),
+                )
+            ),
+            stablecoinHoldings = listOf(
+                TransactionHoldingResponse(
+                    coinGeckoId = "tether",
+                    coinMarketCapId = 825L,
+                    name = "Tether",
+                    ticker = "USDT",
+                    image = "https://example.com/tether.png",
+                    holding = BigDecimal("100"),
+                )
+            ),
+        )
+
+        every {
+            cryptoHoldingServiceMock.getTransactionHoldings(platformId)
+        } returns CryptoTransactionHoldings(listOf(sellableHolding), listOf(stablecoinHolding))
+
+        val responseEntity = cryptoHoldingController.getTransactionHoldings(platformId)
+
+        assertThat(responseEntity)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.ok(expectedResponse))
+        verify(exactly = 1) { cryptoHoldingServiceMock.getTransactionHoldings(platformId) }
+    }
 
     @Test
     fun `should set stablecoin holding and return 200 with body`() {

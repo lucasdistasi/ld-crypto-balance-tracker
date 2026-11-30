@@ -4,7 +4,8 @@ import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.PostgresContainerSupport
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
-import com.distasilucas.cryptobalancetracker.model.CryptoHolding
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
@@ -12,6 +13,7 @@ import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
+import io.mockk.verify
 import jakarta.validation.ConstraintViolationException
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -31,7 +33,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.sql.SQLException
-import java.util.UUID
+import java.util.*
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -303,11 +305,33 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
             stablecoinResponse(),
         )
 
-        val sellableHoldings = cryptoHoldingService.getSellableHoldings(platformId)
-        val stablecoinHoldings = cryptoHoldingService.getStablecoinHoldings(platformId)
+        val holdings = cryptoHoldingService.getTransactionHoldings(platformId)
 
-        assertThat(sellableHoldings).containsExactly(CryptoHolding("Bitcoin", "BTC"))
-        assertThat(stablecoinHoldings).containsExactly(CryptoHolding("Tether", "USDT"))
+        assertThat(holdings)
+            .usingRecursiveAssertion()
+            .isEqualTo(
+                CryptoTransactionHoldings(
+                    listOf(
+                        CryptoTransactionHolding(
+                            "bitcoin",
+                            1L,
+                            "Bitcoin",
+                            "BTC",
+                            BigDecimal("0.500000000000000000")
+                        )
+                    ),
+                    listOf(
+                        CryptoTransactionHolding(
+                            "tether",
+                            825L,
+                            "Tether",
+                            "USDT",
+                            BigDecimal("100.000000000000000000")
+                        )
+                    )
+                )
+            )
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "tether")) }
     }
 
     private fun insertHolding(coinGeckoId: String, coinMarketCapId: Long, platformId: UUID) {
