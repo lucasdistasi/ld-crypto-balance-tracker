@@ -1,4 +1,4 @@
-FROM gradle:9.8.2-jdk25 AS builder
+FROM gradle:9.9.2-jdk25 AS builder
 
 WORKDIR /app
 
@@ -10,7 +10,7 @@ COPY src ./src
 RUN chmod +x ./gradlew
 RUN ./gradlew build --no-daemon
 
-FROM eclipse-temurin:25.0.5_8-jre
+FROM eclipse-temurin:25.0.5.1_2-jre
 
 RUN apt-get update && \
     apt-get install -y --no-install-recommends curl && \

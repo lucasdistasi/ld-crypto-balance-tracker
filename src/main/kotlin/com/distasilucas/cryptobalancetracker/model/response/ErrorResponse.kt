@@ -36,12 +36,6 @@ data class ErrorResponse(
     val detail: String,
 
     @field:Schema(
-        description = "A URI reference that identifies the specific occurrence of the problem.",
-        example = "/v1/platforms"
-    )
-    val instance: String,
-
-    @field:Schema(
         description = "List of specific validation or domain errors related to the request.",
         example = """["Platform name cannot be null or blank", "Platform name contains invalid characters"]"""
     )

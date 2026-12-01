@@ -67,7 +67,6 @@ interface PlatformControllerAPI {
                   "title": "Internal Server Error",
                   "status": 500,
                   "detail": "An unknown error occurred",
-                  "instance": "/v1/platforms/3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
                   "errors": ["An unknown error occurred"]
                 }
                 """
@@ -110,7 +109,6 @@ interface PlatformControllerAPI {
                   "title": "Internal Server Error",
                   "status": 500,
                   "detail": "An unknown error occurred",
-                  "instance": "/v1/platforms",
                   "errors": ["An unknown error occurred"]
                 }
                 """
@@ -150,7 +148,6 @@ interface PlatformControllerAPI {
                   "title": "Bad Request",
                   "status": 400,
                   "detail": "Invalid fields.",
-                  "instance": "/v1/platforms",
                   "errors": ["Platform name cannot be null or blank"]
                 }
                 """
@@ -170,7 +167,6 @@ interface PlatformControllerAPI {
                   "title": "Conflict",
                   "status": 409,
                   "detail": "Platform already exists.",
-                  "instance": "/v1/platforms",
                   "errors": ["Platform with name 'Binance' already exists"]
                 }
                 """
@@ -190,7 +186,6 @@ interface PlatformControllerAPI {
                   "title": "Internal Server Error",
                   "status": 500,
                   "detail": "An unknown error occurred",
-                  "instance": "/v1/platforms",
                   "errors": ["An unknown error occurred"]
                 }
                 """
@@ -291,7 +286,6 @@ interface PlatformControllerAPI {
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unknown error occurred",
-                      "instance": "/v1/platforms/3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
                       "errors": ["An unknown error occurred"]
                     }
                 """
@@ -342,7 +336,6 @@ interface PlatformControllerAPI {
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unknown error occurred",
-                      "instance": "/v1/platforms/3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
                       "errors": ["An unknown error occurred"]
                     }
                 """

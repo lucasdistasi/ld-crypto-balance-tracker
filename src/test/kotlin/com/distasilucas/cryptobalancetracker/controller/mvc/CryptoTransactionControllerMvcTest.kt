@@ -714,7 +714,6 @@ class CryptoTransactionControllerMvcTest(
               "title": "Bad Request",
               "status": 400,
               "detail": "$message",
-              "instance": "$ENDPOINT",
               "errors": ["$message"]
             }
         """
@@ -777,7 +776,6 @@ class CryptoTransactionControllerMvcTest(
                           "title": "Bad Request",
                           "status": 400,
                           "detail": "Required request header 'Idempotency-Key' is missing",
-                          "instance": "$ENDPOINT",
                           "errors": ["Required request header 'Idempotency-Key' is missing"]
                         }
                     """,
@@ -804,7 +802,6 @@ class CryptoTransactionControllerMvcTest(
                           "title": "Bad Request",
                           "status": 400,
                           "detail": "Header Idempotency-Key cannot be null or blank",
-                          "instance": "$ENDPOINT",
                           "errors": ["Header Idempotency-Key cannot be null or blank"]
                         }
                     """,
@@ -831,7 +828,6 @@ class CryptoTransactionControllerMvcTest(
                           "title": "Bad Request",
                           "status": 400,
                           "detail": "Header Idempotency-Key must be at most 255 characters",
-                          "instance": "$ENDPOINT",
                           "errors": ["Header Idempotency-Key must be at most 255 characters"]
                         }
                     """,
@@ -885,7 +881,6 @@ class CryptoTransactionControllerMvcTest(
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": $errorArray
             }
         """
