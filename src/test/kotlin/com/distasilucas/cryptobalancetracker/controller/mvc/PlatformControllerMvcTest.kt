@@ -22,6 +22,7 @@ import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import java.util.UUID
@@ -89,6 +90,18 @@ class PlatformControllerMvcTest {
         }
 
         verify { platformServiceMock.getAllPlatforms() }
+    }
+
+    @Test
+    fun `should delete platform with status 204`() {
+        every { platformServiceMock.deletePlatform(UUID.fromString(PLATFORM_ID)) } returns Unit
+
+        mockMvc.delete("$PLATFORMS_ENDPOINT/$PLATFORM_ID").andExpect {
+            status { isNoContent() }
+            content { string("") }
+        }
+
+        verify { platformServiceMock.deletePlatform(UUID.fromString(PLATFORM_ID)) }
     }
 
     @ParameterizedTest

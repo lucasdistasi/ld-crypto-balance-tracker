@@ -9,6 +9,7 @@ import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
+import io.mockk.justRun
 import io.mockk.verify
 import io.mockk.verifySequence
 import org.assertj.core.api.Assertions.assertThat
@@ -19,8 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
 import org.springframework.cache.interceptor.SimpleKey
 import org.springframework.web.server.ResponseStatusException
-import java.util.Optional
-import java.util.UUID
+import java.util.*
 import kotlin.test.assertEquals
 
 class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
@@ -142,6 +142,48 @@ class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
         assertThat(cacheManager.getCache(CEX_PLATFORM_BY_ID_CACHE)?.get(id.toString())).isNull()
         verify(exactly = 2) { platformRepositoryMock.findById(id) }
         verifySequence {
+            platformRepositoryMock.findById(id)
+            platformRepositoryMock.findById(id)
+        }
+    }
+
+    @Test
+    fun `should evict platform caches when deleting a platform`() {
+        val id = UUID.randomUUID()
+        val platform = PlatformEntity(id, "BINANCE", "CEX")
+
+        every { platformRepositoryMock.findAll() } returnsMany listOf(listOf(platform), emptyList())
+        every {
+            platformRepositoryMock.findById(id)
+        } returnsMany listOf(
+            Optional.of(platform),
+            Optional.of(platform),
+            Optional.empty(),
+            Optional.empty(),
+        )
+        every { platformRepositoryMock.findByIdForUpdate(id) } returns platform
+        every { platformRepositoryMock.hasAssociatedHoldings(id) } returns false
+        justRun { platformRepositoryMock.delete(platform) }
+
+        // Prime the list, general platform, and CEX platform caches.
+        platformService.getAllPlatforms()
+        platformService.getPlatformEntityByIdOrThrow(id)
+        platformService.getCEXPlatformOrThrow(id)
+        platformService.deletePlatform(id)
+
+        // All three cache entries must reload after deletion.
+        assertThat(platformService.getAllPlatforms()).isEmpty()
+        assertThrows<ResponseStatusException> { platformService.getPlatformEntityByIdOrThrow(id) }
+        assertThrows<ResponseStatusException> { platformService.getCEXPlatformOrThrow(id) }
+
+        verifySequence {
+            platformRepositoryMock.findAll()
+            platformRepositoryMock.findById(id)
+            platformRepositoryMock.findById(id)
+            platformRepositoryMock.findByIdForUpdate(id)
+            platformRepositoryMock.hasAssociatedHoldings(id)
+            platformRepositoryMock.delete(platform)
+            platformRepositoryMock.findAll()
             platformRepositoryMock.findById(id)
             platformRepositoryMock.findById(id)
         }

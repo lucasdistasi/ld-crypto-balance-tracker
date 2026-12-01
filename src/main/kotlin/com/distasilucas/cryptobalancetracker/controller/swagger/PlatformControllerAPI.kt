@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
+import java.util.UUID
 
 @Tag(name = "Platform Controller", description = "API endpoints for platform management")
 interface PlatformControllerAPI {
@@ -138,4 +139,43 @@ interface PlatformControllerAPI {
         )]
     )
     fun savePlatform(@Valid platformRequest: PlatformRequest): ResponseEntity<PlatformResponse>
+
+    @Operation(summary = "Delete platform")
+    @ApiResponse(responseCode = "204", description = "Platform deleted or already absent")
+    @ApiResponse(
+        responseCode = "400",
+        description = "Invalid platform ID",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+        )]
+    )
+    @ApiResponse(
+        responseCode = "409",
+        description = "Platform has crypto holdings and cannot be deleted",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Conflict",
+                      "status": 409,
+                      "detail": "Platform with id 3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60 has associated crypto holdings and cannot be deleted",
+                      "errors": ["Platform with id 3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60 has associated crypto holdings and cannot be deleted"]
+                    }
+                """
+            )]
+        )]
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+        )]
+    )
+    fun deletePlatform(id: UUID): ResponseEntity<Unit>
 }

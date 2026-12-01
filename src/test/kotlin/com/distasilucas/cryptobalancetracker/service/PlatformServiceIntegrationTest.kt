@@ -2,9 +2,11 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
+import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
+import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
@@ -14,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
+import java.math.BigDecimal
 import java.util.UUID
 
 class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
@@ -25,10 +28,14 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
     private lateinit var platformRepository: PlatformRepository
 
     @Autowired
+    private lateinit var cryptoHoldingRepository: CryptoHoldingRepository
+
+    @Autowired
     private lateinit var cacheManager: CacheManager
 
     @BeforeEach
     fun setUp() {
+        cryptoHoldingRepository.deleteAll()
         platformRepository.deleteAll()
         cacheManager.getCache(PLATFORMS_CACHE)?.clear()
     }
@@ -147,5 +154,40 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         assertThat(exception.reason).isEqualTo("CEX Platform with id ${platform.id} not found")
+    }
+
+    @Test
+    fun `should delete platform when it has no holdings`() {
+        val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
+
+        platformService.deletePlatform(platform.id!!)
+
+        assertThat(platformRepository.findById(platform.id!!)).isEmpty
+    }
+
+    @Test
+    fun `should not delete platform when it has holdings`() {
+        val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
+        cryptoHoldingRepository.save(
+            CryptoHoldingEntity(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                holding = BigDecimal("0.123"),
+                platform = platform,
+            )
+        )
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.deletePlatform(platform.id!!)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(platformRepository.findById(platform.id!!)).isPresent
+        assertThat(cryptoHoldingRepository.count()).isEqualTo(1)
+    }
+
+    @Test
+    fun `should allow deleting a platform that is already absent`() {
+        platformService.deletePlatform(UUID.randomUUID())
     }
 }

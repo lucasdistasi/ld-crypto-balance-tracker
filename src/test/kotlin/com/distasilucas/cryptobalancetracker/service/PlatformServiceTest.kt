@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import io.mockk.every
+import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -13,8 +14,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
-import java.util.Optional
-import java.util.UUID
+import java.util.*
 
 class PlatformServiceTest {
 
@@ -127,5 +127,49 @@ class PlatformServiceTest {
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         assertThat(exception.reason).isEqualTo("CEX Platform with id $platformId not found")
+    }
+
+    @Test
+    fun `should delete platform without associated holdings`() {
+        val platform = PlatformEntity(platformId, "BINANCE", "CEX")
+
+        every { platformRepositoryMock.findByIdForUpdate(platformId) } returns platform
+        every { platformRepositoryMock.hasAssociatedHoldings(platformId) } returns false
+        justRun { platformRepositoryMock.delete(platform) }
+
+        platformService.deletePlatform(platformId)
+
+        verify(exactly = 1) { platformRepositoryMock.findByIdForUpdate(platformId) }
+        verify(exactly = 1) { platformRepositoryMock.hasAssociatedHoldings(platformId) }
+        verify(exactly = 1) { platformRepositoryMock.delete(platform) }
+    }
+
+    @Test
+    fun `should not delete platform with associated holdings`() {
+        val platform = PlatformEntity(platformId, "BINANCE", "CEX")
+
+        every { platformRepositoryMock.findByIdForUpdate(platformId) } returns platform
+        every { platformRepositoryMock.hasAssociatedHoldings(platformId) } returns true
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.deletePlatform(platformId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(exception.reason).isEqualTo("Platform with id $platformId has associated crypto holdings and cannot be deleted")
+        verify(exactly = 1) { platformRepositoryMock.findByIdForUpdate(platformId) }
+        verify(exactly = 1) { platformRepositoryMock.hasAssociatedHoldings(platformId) }
+        verify(exactly = 0) { platformRepositoryMock.delete(any()) }
+    }
+
+    @Test
+    fun `should do nothing when deleting a platform that does not exist`() {
+        every { platformRepositoryMock.findByIdForUpdate(platformId) } returns null
+
+        platformService.deletePlatform(platformId)
+
+        verify(exactly = 1) { platformRepositoryMock.findByIdForUpdate(platformId) }
+        verify(exactly = 0) { platformRepositoryMock.hasAssociatedHoldings(any()) }
+        verify(exactly = 0) { platformRepositoryMock.delete(any()) }
     }
 }

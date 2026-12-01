@@ -10,8 +10,10 @@ import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
+import org.springframework.cache.annotation.Caching
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
+import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
 import java.util.*
 
@@ -63,5 +65,33 @@ class PlatformService(
         }
 
         return platform
+    }
+
+    @Caching(
+        evict = [
+            CacheEvict(cacheNames = [PLATFORMS_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [PLATFORM_BY_ID_CACHE], key = "#id.toString()"),
+            CacheEvict(cacheNames = [CEX_PLATFORM_BY_ID_CACHE], key = "#id.toString()"),
+        ]
+    )
+    @Transactional
+    fun deletePlatform(id: UUID) {
+        log.debug { "Deleting platform with id $id" }
+
+        val platform = platformRepository.findByIdForUpdate(id)
+        if (platform == null) {
+            log.debug { "Platform with id $id does not exist; nothing to delete" }
+            return
+        }
+
+        if (platformRepository.hasAssociatedHoldings(id)) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Platform with id $id has associated crypto holdings and cannot be deleted"
+            )
+        }
+
+        platformRepository.delete(platform)
+        log.debug { "Deleted platform with id $id" }
     }
 }
