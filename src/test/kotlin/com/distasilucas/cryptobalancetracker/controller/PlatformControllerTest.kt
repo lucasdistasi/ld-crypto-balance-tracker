@@ -6,6 +6,7 @@ import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.model.response.PlatformResponse
 import com.distasilucas.cryptobalancetracker.service.PlatformService
 import io.mockk.every
+import io.mockk.justRun
 import io.mockk.mockk
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
@@ -58,5 +59,31 @@ class PlatformControllerTest {
         assertThat(responseEntity)
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity.status(HttpStatus.CREATED).body(platformResponse))
+    }
+
+    @Test
+    fun `should update platform with status 200`() {
+        val platformRequest = PlatformRequest("COINBASE", PlatformType.DEX)
+        val platformEntity = PlatformEntity(platformUUID, "COINBASE", "DEX")
+        val platformResponse = PlatformResponse(platformUUID, "COINBASE", "DEX")
+
+        every { platformServiceMock.updatePlatform(platformUUID, platformRequest) } returns platformEntity
+
+        val responseEntity = platformController.updatePlatform(platformUUID, platformRequest)
+
+        assertThat(responseEntity)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.ok(platformResponse))
+    }
+
+    @Test
+    fun `should delete platform with status 204`() {
+        justRun { platformServiceMock.deletePlatform(platformUUID) }
+
+        val responseEntity = platformController.deletePlatform(platformUUID)
+
+        assertThat(responseEntity)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.noContent().build<Unit>())
     }
 }
