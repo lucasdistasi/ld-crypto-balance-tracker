@@ -95,6 +95,26 @@ class PlatformControllerMvcTest {
         verify { platformServiceMock.getPlatformEntityByIdOrThrow(UUID.fromString(PLATFORM_ID)) }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["not-a-uuid", "123"])
+    fun `should return 400 with the invalid UUID detail when getting a platform`(invalidId: String) {
+        val message = "Invalid value $invalidId for id"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$message",
+              "instance": "$PLATFORMS_ENDPOINT/$invalidId",
+              "errors": ["$message"]
+            }
+        """
+
+        mockMvc.get("$PLATFORMS_ENDPOINT/$invalidId").andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
     @Test
     fun `should get all platforms with status 200`() {
         val expectedJson = """
@@ -153,6 +173,26 @@ class PlatformControllerMvcTest {
         verify { platformServiceMock.deletePlatform(UUID.fromString(PLATFORM_ID)) }
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = ["not-a-uuid", "123"])
+    fun `should return 400 with the invalid UUID detail when deleting a platform`(invalidId: String) {
+        val message = "Invalid value $invalidId for id"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$message",
+              "instance": "$PLATFORMS_ENDPOINT/$invalidId",
+              "errors": ["$message"]
+            }
+        """
+
+        mockMvc.delete("$PLATFORMS_ENDPOINT/$invalidId").andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
     @Test
     fun `should update platform with status 200`() {
         val command = PlatformCommand("coinbase", PlatformType.DEX)
@@ -182,6 +222,29 @@ class PlatformControllerMvcTest {
         }
 
         verify { platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), command) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["not-a-uuid", "123"])
+    fun `should return 400 with the invalid UUID detail when updating a platform`(invalidId: String) {
+        val message = "Invalid value $invalidId for id"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$message",
+              "instance": "$PLATFORMS_ENDPOINT/$invalidId",
+              "errors": ["$message"]
+            }
+        """
+
+        mockMvc.put("$PLATFORMS_ENDPOINT/$invalidId") {
+            contentType = APPLICATION_JSON
+            content = """{"name":"coinbase","type":"DEX"}"""
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
     }
 
     @ParameterizedTest

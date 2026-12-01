@@ -13,6 +13,8 @@ import io.mockk.verify
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.http.MediaType.APPLICATION_JSON
@@ -703,17 +705,36 @@ class CryptoTransactionControllerMvcTest(
         )
     }
 
-    @Test
-    fun `should return 400 when platform ID is not a UUID`() {
-        assertUnreadableRequest(
-            payload = payloadWith(
+    @ParameterizedTest
+    @ValueSource(strings = ["not-a-uuid", "123"])
+    fun `should return 400 with the invalid UUID detail for transaction platformId`(invalidId: String) {
+        val message = "Value '$invalidId' is not valid for field 'platformId'"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$message",
+              "instance": "$ENDPOINT",
+              "errors": ["$message"]
+            }
+        """
+
+        mockMvc.post(ENDPOINT) {
+            header("Idempotency-Key", IDEMPOTENCY_KEY)
+            contentType = APPLICATION_JSON
+            content = payloadWith(
                 """
                     "platformId": "$PLATFORM_ID"
                 """ to """
-                    "platformId": "not-a-uuid"
+                    "platformId": "$invalidId"
                 """,
-            ),
-        )
+            )
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 0) { cryptoTransactionServiceMock.makeCEXTransaction(any()) }
     }
 
     @Test
