@@ -140,6 +140,95 @@ interface PlatformControllerAPI {
     )
     fun savePlatform(@Valid platformRequest: PlatformRequest): ResponseEntity<PlatformResponse>
 
+    @Operation(summary = "Update platform")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Platform updated successfully",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = PlatformResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "id": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                      "name": "COINBASE",
+                      "type": "DEX"
+                    }
+                """
+            )]
+        )]
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "Invalid platform ID or request",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+        )]
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "Platform not found",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "Platform with id 3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60 not found",
+                      "errors": ["Platform with id 3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60 not found"]
+                    }
+                """
+            )]
+        )]
+    )
+    @ApiResponse(
+        responseCode = "409",
+        description = "Platform has holdings or the requested name already exists",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "Platform has holdings",
+                    value = """
+                        {
+                          "type": "about:blank",
+                          "title": "Conflict",
+                          "status": 409,
+                          "detail": "Platform with id 3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60 has associated crypto holdings and cannot be updated",
+                          "errors": ["Platform with id 3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60 has associated crypto holdings and cannot be updated"]
+                        }
+                    """
+                ),
+                ExampleObject(
+                    name = "Duplicate platform name",
+                    value = """
+                        {
+                          "type": "about:blank",
+                          "title": "Conflict",
+                          "status": 409,
+                          "detail": "Platform with name 'COINBASE' already exists",
+                          "errors": ["Platform with name 'COINBASE' already exists"]
+                        }
+                    """
+                )
+            ]
+        )]
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+        )]
+    )
+    fun updatePlatform(id: UUID, @Valid platformRequest: PlatformRequest): ResponseEntity<PlatformResponse>
+
     @Operation(summary = "Delete platform")
     @ApiResponse(responseCode = "204", description = "Platform deleted or already absent")
     @ApiResponse(

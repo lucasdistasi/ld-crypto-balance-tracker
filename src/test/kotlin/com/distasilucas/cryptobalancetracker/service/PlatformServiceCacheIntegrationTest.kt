@@ -148,6 +148,53 @@ class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
     }
 
     @Test
+    fun `should evict platform caches when updating a platform`() {
+        val id = UUID.randomUUID()
+        val platform = PlatformEntity(id, "BINANCE", "CEX")
+        val updatedPlatform = PlatformEntity(id, "COINBASE", "DEX")
+
+        every { platformRepositoryMock.findAll() } returnsMany listOf(listOf(platform), listOf(updatedPlatform))
+        every {
+            platformRepositoryMock.findById(id)
+        } returnsMany listOf(
+            Optional.of(platform),
+            Optional.of(platform),
+            Optional.of(updatedPlatform),
+            Optional.of(updatedPlatform),
+        )
+        every { platformRepositoryMock.findByIdForUpdate(id) } returns platform
+        every { platformRepositoryMock.hasAssociatedHoldings(id) } returns false
+        every { platformRepositoryMock.findByNameIgnoreCaseAndIdNot("COINBASE", id) } returns null
+        every { platformRepositoryMock.save(any()) } returns updatedPlatform
+
+        // Prime the list, general platform, and CEX platform caches.
+        platformService.getAllPlatforms()
+        platformService.getPlatformEntityByIdOrThrow(id)
+        platformService.getCEXPlatformOrThrow(id)
+
+        val result = platformService.updatePlatform(id, PlatformRequest("COINBASE", PlatformType.DEX))
+
+        assertThat(result.name).isEqualTo("COINBASE")
+        assertThat(result.type).isEqualTo("DEX")
+        assertThat(platformService.getAllPlatforms()).extracting<String> { it.name }.containsExactly("COINBASE")
+        assertThat(platformService.getPlatformEntityByIdOrThrow(id).type).isEqualTo("DEX")
+        assertThrows<ResponseStatusException> { platformService.getCEXPlatformOrThrow(id) }
+
+        verifySequence {
+            platformRepositoryMock.findAll()
+            platformRepositoryMock.findById(id)
+            platformRepositoryMock.findById(id)
+            platformRepositoryMock.findByIdForUpdate(id)
+            platformRepositoryMock.hasAssociatedHoldings(id)
+            platformRepositoryMock.findByNameIgnoreCaseAndIdNot("COINBASE", id)
+            platformRepositoryMock.save(any())
+            platformRepositoryMock.findAll()
+            platformRepositoryMock.findById(id)
+            platformRepositoryMock.findById(id)
+        }
+    }
+
+    @Test
     fun `should evict platform caches when deleting a platform`() {
         val id = UUID.randomUUID()
         val platform = PlatformEntity(id, "BINANCE", "CEX")

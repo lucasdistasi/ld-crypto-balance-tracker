@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
+import org.springframework.test.web.servlet.put
 import java.util.UUID
 
 private const val PLATFORMS_ENDPOINT = "/v1/platforms"
@@ -102,6 +103,37 @@ class PlatformControllerMvcTest {
         }
 
         verify { platformServiceMock.deletePlatform(UUID.fromString(PLATFORM_ID)) }
+    }
+
+    @Test
+    fun `should update platform with status 200`() {
+        val request = PlatformRequest("coinbase", PlatformType.DEX)
+        val expectedJson = """
+            {
+              "id": "$PLATFORM_ID",
+              "name": "COINBASE",
+              "type": "DEX"
+            }
+        """
+
+        every {
+            platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), request)
+        } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "coinbase", "DEX")
+
+        mockMvc.put("$PLATFORMS_ENDPOINT/$PLATFORM_ID") {
+            contentType = APPLICATION_JSON
+            content = """
+                {
+                  "name": "coinbase",
+                  "type": "DEX"
+                }
+            """
+        }.andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify { platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), request) }
     }
 
     @ParameterizedTest

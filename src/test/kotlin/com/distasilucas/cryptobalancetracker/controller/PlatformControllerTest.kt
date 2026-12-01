@@ -62,6 +62,21 @@ class PlatformControllerTest {
     }
 
     @Test
+    fun `should update platform with status 200`() {
+        val platformRequest = PlatformRequest("COINBASE", PlatformType.DEX)
+        val platformEntity = PlatformEntity(platformUUID, "COINBASE", "DEX")
+        val platformResponse = PlatformResponse(platformUUID, "COINBASE", "DEX")
+
+        every { platformServiceMock.updatePlatform(platformUUID, platformRequest) } returns platformEntity
+
+        val responseEntity = platformController.updatePlatform(platformUUID, platformRequest)
+
+        assertThat(responseEntity)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.ok(platformResponse))
+    }
+
+    @Test
     fun `should delete platform with status 204`() {
         justRun { platformServiceMock.deletePlatform(platformUUID) }
 

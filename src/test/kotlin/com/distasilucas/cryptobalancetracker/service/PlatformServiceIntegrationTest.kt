@@ -157,6 +157,73 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
     }
 
     @Test
+    fun `should update platform name and type`() {
+        val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
+
+        val result = platformService.updatePlatform(
+            platform.id!!,
+            PlatformRequest("Coinbase", PlatformType.DEX)
+        )
+
+        assertThat(result.id).isEqualTo(platform.id)
+        assertThat(result.name).isEqualTo("COINBASE")
+        assertThat(result.type).isEqualTo("DEX")
+
+        val platformEntity = platformRepository.findById(platform.id!!).get()
+        assertThat(platformEntity.name).isEqualTo("COINBASE")
+        assertThat(platformEntity.type).isEqualTo("DEX")
+    }
+
+    @Test
+    fun `should throw not found when updating an absent platform`() {
+        val platformId = UUID.randomUUID()
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.updatePlatform(platformId, PlatformRequest("Coinbase", PlatformType.DEX))
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(exception.reason).isEqualTo("Platform with id $platformId not found")
+    }
+
+    @Test
+    fun `should throw conflict when updating platform to another platform's name`() {
+        val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
+        platformRepository.save(PlatformEntity("COINBASE", "DEX"))
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.updatePlatform(platform.id!!, PlatformRequest("Coinbase", PlatformType.CEX))
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(exception.reason).isEqualTo("Platform with name 'COINBASE' already exists")
+        assertThat(platformRepository.findById(platform.id!!).get().name).isEqualTo("BINANCE")
+    }
+
+    @Test
+    fun `should throw conflict when updating a platform with holdings`() {
+        val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
+        cryptoHoldingRepository.save(
+            CryptoHoldingEntity(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                holding = BigDecimal.ONE,
+                platform = platform,
+            )
+        )
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.updatePlatform(platform.id!!, PlatformRequest("Coinbase", PlatformType.DEX))
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(exception.reason)
+            .isEqualTo("Platform with id ${platform.id} has associated crypto holdings and cannot be updated")
+        assertThat(platformRepository.findById(platform.id!!).get().name).isEqualTo("BINANCE")
+        assertThat(platformRepository.findById(platform.id!!).get().type).isEqualTo("CEX")
+    }
+
+    @Test
     fun `should delete platform when it has no holdings`() {
         val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
 

@@ -75,6 +75,55 @@ class PlatformService(
         ]
     )
     @Transactional
+    fun updatePlatform(id: UUID, platformRequest: PlatformRequest): PlatformEntity {
+        log.debug { "Updating platform with id $id" }
+
+        val platform = platformRepository.findByIdForUpdate(id)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $id not found")
+
+        if (platformRepository.hasAssociatedHoldings(id)) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "Platform with id $id has associated crypto holdings and cannot be updated"
+            )
+        }
+
+        val name = platformRequest.name!!
+        val normalizedName = name.uppercase()
+        val type = platformRequest.type.name
+
+        if (normalizedName == platform.name && type == platform.type) {
+            log.debug { "Platform with id $id already has the requested values" }
+            return platform
+        }
+
+        if (normalizedName != platform.name) {
+            val existingPlatform = platformRepository.findByNameIgnoreCaseAndIdNot(name, id)
+            if (existingPlatform != null) {
+                throw ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Platform with name '${existingPlatform.name}' already exists"
+                )
+            }
+        }
+
+        platform.name = normalizedName
+        platform.type = type
+
+        val updatedPlatform = platformRepository.save(platform)
+        log.debug { "Updated platform with id $id" }
+
+        return updatedPlatform
+    }
+
+    @Caching(
+        evict = [
+            CacheEvict(cacheNames = [PLATFORMS_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [PLATFORM_BY_ID_CACHE], key = "#id.toString()"),
+            CacheEvict(cacheNames = [CEX_PLATFORM_BY_ID_CACHE], key = "#id.toString()"),
+        ]
+    )
+    @Transactional
     fun deletePlatform(id: UUID) {
         log.debug { "Deleting platform with id $id" }
 

@@ -11,6 +11,8 @@ import java.util.UUID
 interface PlatformRepository : JpaRepository<PlatformEntity, UUID> {
     fun findByNameIgnoreCase(name: String): PlatformEntity?
 
+    fun findByNameIgnoreCaseAndIdNot(name: String, id: UUID): PlatformEntity?
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query(
         """
