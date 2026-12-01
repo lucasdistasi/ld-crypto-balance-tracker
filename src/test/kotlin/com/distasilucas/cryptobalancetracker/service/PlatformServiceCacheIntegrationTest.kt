@@ -2,8 +2,10 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
@@ -217,12 +219,15 @@ class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
         platformService.getAllPlatforms()
         platformService.getPlatformEntityByIdOrThrow(id)
         platformService.getCEXPlatformOrThrow(id)
+        cacheManager.getCache(CRYPTO_TRANSACTION_HOLDINGS_CACHE)
+            ?.put(id.toString(), CryptoTransactionHoldings(emptyList(), emptyList()))
         platformService.deletePlatform(id)
 
-        // All three cache entries must reload after deletion.
+        // All cached platform data must be evicted after deletion.
         assertThat(platformService.getAllPlatforms()).isEmpty()
         assertThrows<ResponseStatusException> { platformService.getPlatformEntityByIdOrThrow(id) }
         assertThrows<ResponseStatusException> { platformService.getCEXPlatformOrThrow(id) }
+        assertThat(cacheManager.getCache(CRYPTO_TRANSACTION_HOLDINGS_CACHE)?.get(id.toString())).isNull()
 
         verifySequence {
             platformRepositoryMock.findAll()
