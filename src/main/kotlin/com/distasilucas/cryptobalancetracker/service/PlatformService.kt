@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
@@ -15,7 +16,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
 import org.springframework.web.server.ResponseStatusException
-import java.util.*
+import java.util.UUID
 
 @Service
 class PlatformService(
@@ -121,6 +122,7 @@ class PlatformService(
             CacheEvict(cacheNames = [PLATFORMS_CACHE], allEntries = true),
             CacheEvict(cacheNames = [PLATFORM_BY_ID_CACHE], key = "#id.toString()"),
             CacheEvict(cacheNames = [CEX_PLATFORM_BY_ID_CACHE], key = "#id.toString()"),
+            CacheEvict(cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE], key = "#id.toString()"),
         ]
     )
     @Transactional

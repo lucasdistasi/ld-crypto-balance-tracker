@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.config.KafkaTopicsProperties
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_CREATED_TYPE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_HEADER
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.mapper.toCryptoTransaction
@@ -10,6 +11,7 @@ import com.distasilucas.cryptobalancetracker.model.command.RecordCryptoTransacti
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.CryptoTransactionIdempotencyRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.cache.annotation.CacheEvict
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -33,6 +35,10 @@ class CryptoTransactionService(
 
     private val log = KotlinLogging.logger("CryptoTransactionService")
 
+    @CacheEvict(
+        cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE],
+        key = "#command.platformId.toString()",
+    )
     @Transactional
     fun makeCEXTransaction(command: RecordCryptoTransactionCommand) {
         if (isIdempotentRetry(command)) return

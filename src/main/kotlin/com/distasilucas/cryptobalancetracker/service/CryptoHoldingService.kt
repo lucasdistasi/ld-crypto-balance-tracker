@@ -1,11 +1,14 @@
 package com.distasilucas.cryptobalancetracker.service
 
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.cache.annotation.CacheEvict
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -22,6 +25,10 @@ class CryptoHoldingService(
 
     private val log = KotlinLogging.logger("CryptoHoldingService")
 
+    @CacheEvict(
+        cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE],
+        key = "#command.platformId.toString()",
+    )
     @Transactional
     fun upsertStablecoinHolding(command: UpsertStablecoinHoldingCommand): StablecoinHolding {
         val coinGeckoId = command.coinGeckoId
@@ -62,6 +69,11 @@ class CryptoHoldingService(
         )
     }
 
+    @Cacheable(
+        cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE],
+        key = "#platformId.toString()",
+        sync = true,
+    )
     fun getTransactionHoldings(platformId: UUID): CryptoTransactionHoldings {
         log.debug { "Retrieving transaction holdings for platformId=$platformId" }
 
