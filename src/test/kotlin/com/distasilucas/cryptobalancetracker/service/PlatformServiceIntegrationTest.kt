@@ -217,8 +217,7 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
-        assertThat(exception.reason)
-            .isEqualTo("Platform with id ${platform.id} has associated crypto holdings and cannot be updated")
+        assertThat(exception.reason).isEqualTo("Platform with id ${platform.id} has associated crypto holdings and cannot be updated")
         assertThat(platformRepository.findById(platform.id!!).get().name).isEqualTo("BINANCE")
         assertThat(platformRepository.findById(platform.id!!).get().type).isEqualTo("CEX")
     }

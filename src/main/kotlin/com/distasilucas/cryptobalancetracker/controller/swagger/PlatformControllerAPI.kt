@@ -50,9 +50,9 @@ interface PlatformControllerAPI {
                   "type": "about:blank",
                   "title": "Internal Server Error",
                   "status": 500,
-                  "detail": "An unexpected error occurred.",
+                  "detail": "An unknown error occurred",
                   "instance": "/v1/platforms",
-                  "errors": ["An unexpected error occurred."]
+                  "errors": ["An unknown error occurred"]
                 }
                 """
             )]
@@ -130,9 +130,9 @@ interface PlatformControllerAPI {
                   "type": "about:blank",
                   "title": "Internal Server Error",
                   "status": 500,
-                  "detail": "An unexpected error occurred.",
+                  "detail": "An unknown error occurred",
                   "instance": "/v1/platforms",
-                  "errors": ["An unexpected error occurred."]
+                  "errors": ["An unknown error occurred"]
                 }
                 """
             )]
@@ -225,6 +225,18 @@ interface PlatformControllerAPI {
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "instance": "/v1/platforms/3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
         )]
     )
     fun updatePlatform(id: UUID, @Valid platformRequest: PlatformRequest): ResponseEntity<PlatformResponse>
@@ -264,6 +276,18 @@ interface PlatformControllerAPI {
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "instance": "/v1/platforms/3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
         )]
     )
     fun deletePlatform(id: UUID): ResponseEntity<Unit>

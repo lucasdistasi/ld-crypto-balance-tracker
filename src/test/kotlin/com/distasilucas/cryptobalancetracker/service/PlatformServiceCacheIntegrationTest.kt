@@ -20,7 +20,8 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
 import org.springframework.cache.interceptor.SimpleKey
 import org.springframework.web.server.ResponseStatusException
-import java.util.*
+import java.util.Optional
+import java.util.UUID
 import kotlin.test.assertEquals
 
 class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {

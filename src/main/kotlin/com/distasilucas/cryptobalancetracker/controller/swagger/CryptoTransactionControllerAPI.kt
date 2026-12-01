@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.enums.ParameterIn
 import io.swagger.v3.oas.annotations.media.Content
+import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
@@ -37,7 +38,22 @@ interface CryptoTransactionControllerAPI {
     @ApiResponse(
         responseCode = "500",
         description = "Unknown error",
-        content = [Content(mediaType = "application/problem+json", schema = Schema(implementation = ErrorResponse::class))],
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "instance": "/v1/cryptos/transactions",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
+        )],
     )
     fun makeCEXTransaction(
         @Parameter(
