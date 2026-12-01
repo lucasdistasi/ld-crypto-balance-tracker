@@ -14,7 +14,7 @@ import com.distasilucas.cryptobalancetracker.constants.QUOTE_ASSET_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.SIDE_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.UNIT_PRICE_NOT_NULL
 import com.distasilucas.cryptobalancetracker.model.TransactionType
-import com.distasilucas.cryptobalancetracker.validation.CryptoInputRules
+import com.distasilucas.cryptobalancetracker.validation.crypto.CryptoInputRules
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID

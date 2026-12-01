@@ -2,7 +2,7 @@ package com.distasilucas.cryptobalancetracker.model.command
 
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_NAME_NOT_BLANK
 import com.distasilucas.cryptobalancetracker.model.PlatformType
-import com.distasilucas.cryptobalancetracker.validation.PlatformNameRules
+import com.distasilucas.cryptobalancetracker.validation.platform.PlatformNameRules
 
 data class PlatformCommand(
     val name: String,

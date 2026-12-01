@@ -1,4 +1,4 @@
-package com.distasilucas.cryptobalancetracker.validation
+package com.distasilucas.cryptobalancetracker.validation.crypto
 
 import com.distasilucas.cryptobalancetracker.constants.BASE_ASSET_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.BASE_QUANTITY_NOT_NULL

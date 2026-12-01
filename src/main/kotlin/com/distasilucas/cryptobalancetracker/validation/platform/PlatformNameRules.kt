@@ -1,4 +1,4 @@
-package com.distasilucas.cryptobalancetracker.validation
+package com.distasilucas.cryptobalancetracker.validation.platform
 
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_NAME_INVALID_CHARACTERS
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_NAME_MAX_LENGTH

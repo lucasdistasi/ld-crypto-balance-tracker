@@ -1,9 +1,9 @@
 package com.distasilucas.cryptobalancetracker.model.request
 
 import com.distasilucas.cryptobalancetracker.model.TransactionType
-import com.distasilucas.cryptobalancetracker.validation.ValidCryptoReferenceRequest
-import com.distasilucas.cryptobalancetracker.validation.ValidCryptoTransactionRequest
-import com.distasilucas.cryptobalancetracker.validation.ValidFeeRequest
+import com.distasilucas.cryptobalancetracker.validation.crypto.ValidCryptoReferenceRequest
+import com.distasilucas.cryptobalancetracker.validation.crypto.ValidCryptoTransactionRequest
+import com.distasilucas.cryptobalancetracker.validation.crypto.ValidFeeRequest
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
 import java.math.BigDecimal

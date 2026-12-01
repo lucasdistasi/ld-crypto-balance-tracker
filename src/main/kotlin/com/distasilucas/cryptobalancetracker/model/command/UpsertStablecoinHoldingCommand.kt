@@ -4,7 +4,7 @@ import com.distasilucas.cryptobalancetracker.constants.COIN_MARKET_CAP_ID_NOT_NU
 import com.distasilucas.cryptobalancetracker.constants.COINGECKO_ID_NOT_BLANK
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_ID_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.QUANTITY_NOT_NULL
-import com.distasilucas.cryptobalancetracker.validation.CryptoInputRules
+import com.distasilucas.cryptobalancetracker.validation.crypto.CryptoInputRules
 import java.math.BigDecimal
 import java.util.UUID
 

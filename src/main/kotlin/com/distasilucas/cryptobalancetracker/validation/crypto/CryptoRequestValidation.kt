@@ -1,9 +1,10 @@
-package com.distasilucas.cryptobalancetracker.validation
+package com.distasilucas.cryptobalancetracker.validation.crypto
 
 import com.distasilucas.cryptobalancetracker.model.request.AssetRequest
 import com.distasilucas.cryptobalancetracker.model.request.CryptoTransactionRequest
 import com.distasilucas.cryptobalancetracker.model.request.FeeRequest
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
+import com.distasilucas.cryptobalancetracker.validation.addViolations
 import jakarta.validation.Constraint
 import jakarta.validation.ConstraintValidator
 import jakarta.validation.ConstraintValidatorContext

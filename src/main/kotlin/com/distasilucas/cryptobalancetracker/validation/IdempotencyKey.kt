@@ -1,5 +1,6 @@
 package com.distasilucas.cryptobalancetracker.validation
 
+import com.distasilucas.cryptobalancetracker.validation.crypto.CryptoInputRules
 import jakarta.validation.Constraint
 import jakarta.validation.ConstraintValidator
 import jakarta.validation.ConstraintValidatorContext

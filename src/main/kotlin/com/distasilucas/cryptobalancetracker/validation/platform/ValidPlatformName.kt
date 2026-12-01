@@ -1,4 +1,4 @@
-package com.distasilucas.cryptobalancetracker.validation
+package com.distasilucas.cryptobalancetracker.validation.platform
 
 import jakarta.validation.Constraint
 import jakarta.validation.Payload

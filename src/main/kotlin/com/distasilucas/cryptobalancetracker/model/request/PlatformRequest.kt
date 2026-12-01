@@ -2,7 +2,7 @@ package com.distasilucas.cryptobalancetracker.model.request
 
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.validation.Trimmed
-import com.distasilucas.cryptobalancetracker.validation.ValidPlatformName
+import com.distasilucas.cryptobalancetracker.validation.platform.ValidPlatformName
 import io.swagger.v3.oas.annotations.media.Schema
 
 data class PlatformRequest(
