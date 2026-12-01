@@ -17,6 +17,8 @@ import io.mockk.verifySequence
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.http.HttpStatus
@@ -191,6 +193,28 @@ class CryptoHoldingControllerMvcTest {
             status { isBadRequest() }
         }
 
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["not-a-uuid", "123"])
+    fun `should return 400 with the invalid UUID detail for holdings platformId`(invalidId: String) {
+        val message = "Invalid value $invalidId for platformId"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$message",
+              "instance": "$HOLDINGS_ENDPOINT",
+              "errors": ["$message"]
+            }
+        """
+
+        mockMvc.get(HOLDINGS_ENDPOINT) {
+            param("platformId", invalidId)
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
     }
 
     @Test
@@ -636,6 +660,36 @@ class CryptoHoldingControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["not-a-uuid", "123"])
+    fun `should return 400 with the invalid UUID detail for stablecoin holding platformId`(invalidId: String) {
+        val message = "Value '$invalidId' is not valid for field 'platformId'"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$message",
+              "instance": "$ENDPOINT",
+              "errors": ["$message"]
+            }
+        """
+
+        mockMvc.put(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = """
+                {
+                  "coinGeckoId": "tether",
+                  "coinMarketCapId": 825,
+                  "quantity": 100.0,
+                  "platformId": "$invalidId"
+                }
+            """
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
     }
 
     @Test
