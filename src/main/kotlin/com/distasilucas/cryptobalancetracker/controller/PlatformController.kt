@@ -1,9 +1,11 @@
 package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.controller.swagger.PlatformControllerAPI
+import com.distasilucas.cryptobalancetracker.mapper.toCommand
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.model.response.PlatformResponse
 import com.distasilucas.cryptobalancetracker.service.PlatformService
+import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.validation.annotation.Validated
@@ -24,6 +26,14 @@ class PlatformController(
     private val platformService: PlatformService
 ) : PlatformControllerAPI {
 
+    @GetMapping("/{id}")
+    override fun getPlatformById(@PathVariable id: UUID): ResponseEntity<PlatformResponse> {
+        val platform = platformService.getPlatformEntityByIdOrThrow(id)
+        val response = PlatformResponse(platform.id!!, platform.name, platform.type)
+
+        return ResponseEntity.ok(response)
+    }
+
     @GetMapping
     override fun getAllPlatforms(): ResponseEntity<List<PlatformResponse>> {
         val platforms = platformService.getAllPlatforms()
@@ -37,8 +47,10 @@ class PlatformController(
     }
 
     @PostMapping
-    override fun savePlatform(@RequestBody platformRequest: PlatformRequest): ResponseEntity<PlatformResponse> {
-        val platform = platformService.savePlatform(platformRequest)
+    override fun savePlatform(
+        @Valid @RequestBody platformRequest: PlatformRequest
+    ): ResponseEntity<PlatformResponse> {
+        val platform = platformService.savePlatform(platformRequest.toCommand())
         val response = PlatformResponse(platform.id!!, platform.name, platform.type)
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response)
@@ -47,9 +59,9 @@ class PlatformController(
     @PutMapping("/{id}")
     override fun updatePlatform(
         @PathVariable id: UUID,
-        @RequestBody platformRequest: PlatformRequest
+        @Valid @RequestBody platformRequest: PlatformRequest
     ): ResponseEntity<PlatformResponse> {
-        val platform = platformService.updatePlatform(id, platformRequest)
+        val platform = platformService.updatePlatform(id, platformRequest.toCommand())
         val response = PlatformResponse(platform.id!!, platform.name, platform.type)
 
         return ResponseEntity.ok(response)

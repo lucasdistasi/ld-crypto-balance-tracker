@@ -10,6 +10,13 @@ const val TOP_24H_GAINER_CACHE = "TOP_24H_GAINER_CACHE"
 
 const val UNKNOWN_ERROR = "An unknown error occurred"
 
+const val PLATFORM_NAME_NOT_BLANK = "Platform name cannot be null or blank"
+const val PLATFORM_NAME_MIN_LENGTH = 1
+const val PLATFORM_NAME_MAX_LENGTH = 64
+const val PLATFORM_NAME_SIZE = "Platform name must be between {min} and {max} characters"
+const val PLATFORM_NAME_PATTERN = "^[A-Za-z0-9 ]+$"
+const val PLATFORM_NAME_INVALID_CHARACTERS = "Platform name contains invalid characters"
+
 const val COINGECKO_ID_NOT_BLANK = "CoinGecko ID cannot be null or blank"
 const val COINGECKO_ID_SIZE = "CoinGecko ID must be at most {max} characters"
 const val COIN_MARKET_CAP_ID_NOT_NULL = "CoinMarketCap ID cannot be null"

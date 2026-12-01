@@ -16,11 +16,11 @@ fun CryptoTransactionHolding.toTransactionHoldingResponse() = TransactionHolding
     holding = holding,
 )
 
-fun StablecoinHoldingRequest.toCommand() = UpsertStablecoinHoldingCommand(
-    coinGeckoId = requireNotNull(coinGeckoId),
-    coinMarketCapId = requireNotNull(coinMarketCapId),
-    quantity = requireNotNull(quantity),
-    platformId = requireNotNull(platformId),
+fun StablecoinHoldingRequest.toCommand() = UpsertStablecoinHoldingCommand.create(
+    coinGeckoId = coinGeckoId,
+    coinMarketCapId = coinMarketCapId,
+    quantity = quantity,
+    platformId = platformId,
 )
 
 fun StablecoinHolding.toResponse() = CryptoHoldingResponse(

@@ -1,0 +1,105 @@
+package com.distasilucas.cryptobalancetracker.validation.crypto
+
+import com.distasilucas.cryptobalancetracker.model.request.AssetRequest
+import com.distasilucas.cryptobalancetracker.model.request.CryptoTransactionRequest
+import com.distasilucas.cryptobalancetracker.model.request.FeeRequest
+import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
+import com.distasilucas.cryptobalancetracker.validation.addViolations
+import jakarta.validation.Constraint
+import jakarta.validation.ConstraintValidator
+import jakarta.validation.ConstraintValidatorContext
+import jakarta.validation.Payload
+import kotlin.reflect.KClass
+
+@Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+@MustBeDocumented
+@Constraint(validatedBy = [StablecoinHoldingRequestValidator::class])
+annotation class ValidStablecoinHoldingRequest(
+    val message: String = "Invalid stablecoin holding request",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = [],
+)
+
+class StablecoinHoldingRequestValidator : ConstraintValidator<ValidStablecoinHoldingRequest, StablecoinHoldingRequest> {
+
+    override fun isValid(value: StablecoinHoldingRequest?, context: ConstraintValidatorContext): Boolean =
+        context.addViolations(
+            CryptoInputRules.stablecoinHoldingViolations(
+                coinGeckoId = value?.coinGeckoId,
+                coinMarketCapId = value?.coinMarketCapId,
+                quantity = value?.quantity,
+                platformId = value?.platformId,
+            )
+        )
+}
+
+@Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+@MustBeDocumented
+@Constraint(validatedBy = [CryptoTransactionRequestValidator::class])
+annotation class ValidCryptoTransactionRequest(
+    val message: String = "Invalid crypto transaction request",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = [],
+)
+
+class CryptoTransactionRequestValidator : ConstraintValidator<ValidCryptoTransactionRequest, CryptoTransactionRequest> {
+
+    override fun isValid(value: CryptoTransactionRequest?, context: ConstraintValidatorContext): Boolean =
+        context.addViolations(
+            CryptoInputRules.transactionRequestViolations(
+                platformId = value?.platformId,
+                side = value?.side,
+                occurredAt = value?.occurredAt,
+                baseAssetPresent = value?.baseAsset != null,
+                quoteAssetPresent = value?.quoteAsset != null,
+                baseQuantity = value?.baseQuantity,
+                quoteAmount = value?.quoteAmount,
+                unitPrice = value?.unitPrice,
+            )
+        )
+}
+
+@Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+@MustBeDocumented
+@Constraint(validatedBy = [CryptoReferenceRequestValidator::class])
+annotation class ValidCryptoReferenceRequest(
+    val message: String = "Invalid crypto reference",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = [],
+)
+
+class CryptoReferenceRequestValidator : ConstraintValidator<ValidCryptoReferenceRequest, AssetRequest> {
+
+    override fun isValid(value: AssetRequest?, context: ConstraintValidatorContext): Boolean =
+        context.addViolations(
+            CryptoInputRules.cryptoReferenceViolations(
+                coinGeckoId = value?.coingeckoId,
+                coinMarketCapId = value?.coinMarketCapId,
+            )
+        )
+}
+
+@Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+@MustBeDocumented
+@Constraint(validatedBy = [FeeRequestValidator::class])
+annotation class ValidFeeRequest(
+    val message: String = "Invalid fee",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = [],
+)
+
+class FeeRequestValidator : ConstraintValidator<ValidFeeRequest, FeeRequest> {
+
+    override fun isValid(value: FeeRequest?, context: ConstraintValidatorContext): Boolean =
+        context.addViolations(
+            CryptoInputRules.feeViolations(
+                amount = value?.amount,
+                assetPresent = value?.asset != null,
+                deductedFromReceivedAmount = value?.deductedFromReceivedAmount,
+            )
+        )
+}

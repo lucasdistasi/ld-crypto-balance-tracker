@@ -3,7 +3,7 @@ package com.distasilucas.cryptobalancetracker.controller.mvc
 import com.distasilucas.cryptobalancetracker.controller.PlatformController
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
-import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
+import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.service.PlatformService
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.checkUnnecessaryStub
@@ -18,6 +18,7 @@ import org.junit.jupiter.params.provider.EnumSource
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
@@ -26,6 +27,7 @@ import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.post
 import org.springframework.test.web.servlet.put
+import org.springframework.web.server.ResponseStatusException
 import java.util.UUID
 
 private const val PLATFORMS_ENDPOINT = "/v1/platforms"
@@ -45,6 +47,52 @@ class PlatformControllerMvcTest {
     fun enforceStrictMocking() {
         confirmVerified(platformServiceMock)
         checkUnnecessaryStub(platformServiceMock)
+    }
+
+    @Test
+    fun `should get platform by ID with status 200`() {
+        val expectedJson = """
+            {
+              "id": "$PLATFORM_ID",
+              "name": "BINANCE",
+              "type": "CEX"
+            }
+        """
+
+        every {
+            platformServiceMock.getPlatformEntityByIdOrThrow(UUID.fromString(PLATFORM_ID))
+        } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "BINANCE", "CEX")
+
+        mockMvc.get("$PLATFORMS_ENDPOINT/$PLATFORM_ID").andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify { platformServiceMock.getPlatformEntityByIdOrThrow(UUID.fromString(PLATFORM_ID)) }
+    }
+
+    @Test
+    fun `should return 404 when platform ID does not exist`() {
+        val expectedJson = """
+            {
+              "title": "Not Found",
+              "status": 404,
+              "detail": "Platform with id $PLATFORM_ID not found",
+              "instance": "$PLATFORMS_ENDPOINT/$PLATFORM_ID",
+              "errors": ["Platform with id $PLATFORM_ID not found"]
+            }
+        """
+
+        every {
+            platformServiceMock.getPlatformEntityByIdOrThrow(UUID.fromString(PLATFORM_ID))
+        } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $PLATFORM_ID not found")
+
+        mockMvc.get("$PLATFORMS_ENDPOINT/$PLATFORM_ID").andExpect {
+            status { isNotFound() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify { platformServiceMock.getPlatformEntityByIdOrThrow(UUID.fromString(PLATFORM_ID)) }
     }
 
     @Test
@@ -107,7 +155,7 @@ class PlatformControllerMvcTest {
 
     @Test
     fun `should update platform with status 200`() {
-        val request = PlatformRequest("coinbase", PlatformType.DEX)
+        val command = PlatformCommand("coinbase", PlatformType.DEX)
         val expectedJson = """
             {
               "id": "$PLATFORM_ID",
@@ -117,7 +165,7 @@ class PlatformControllerMvcTest {
         """
 
         every {
-            platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), request)
+            platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), command)
         } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "coinbase", "DEX")
 
         mockMvc.put("$PLATFORMS_ENDPOINT/$PLATFORM_ID") {
@@ -133,7 +181,7 @@ class PlatformControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify { platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), request) }
+        verify { platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), command) }
     }
 
     @ParameterizedTest
@@ -152,10 +200,10 @@ class PlatformControllerMvcTest {
              "type": "CEX"
            } 
         """
-        val platformRequest = PlatformRequest(platformName, PlatformType.CEX)
+        val platformCommand = PlatformCommand(platformName, PlatformType.CEX)
 
         every {
-            platformServiceMock.savePlatform(platformRequest)
+            platformServiceMock.savePlatform(platformCommand)
         } returns PlatformEntity(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"), platformName, "CEX")
 
         mockMvc.post(PLATFORMS_ENDPOINT) {
@@ -166,7 +214,7 @@ class PlatformControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify { platformServiceMock.savePlatform(platformRequest) }
+        verify { platformServiceMock.savePlatform(platformCommand) }
     }
 
     @ParameterizedTest
@@ -185,10 +233,10 @@ class PlatformControllerMvcTest {
               "type": "${platformType.name}"
             }
         """
-        val platformRequest = PlatformRequest("Binance", platformType)
+        val platformCommand = PlatformCommand("Binance", platformType)
 
         every {
-            platformServiceMock.savePlatform(platformRequest)
+            platformServiceMock.savePlatform(platformCommand)
         } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "Binance", platformType.name)
 
         mockMvc.post(PLATFORMS_ENDPOINT) {
@@ -199,7 +247,7 @@ class PlatformControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify { platformServiceMock.savePlatform(platformRequest) }
+        verify { platformServiceMock.savePlatform(platformCommand) }
     }
 
     @ParameterizedTest
@@ -211,7 +259,8 @@ class PlatformControllerMvcTest {
                 "type": "$platformType"
             }
         """
-        val expectedMessage = "Value '$platformType' is not valid for field 'type'. Allowed values: HOT_WALLET, COLD_WALLET, CEX, DEX"
+        val expectedMessage =
+            "Value '$platformType' is not valid for field 'type'. Allowed values: HOT_WALLET, COLD_WALLET, CEX, DEX"
         val expectedJson = """
             {
               "title": "Bad Request",

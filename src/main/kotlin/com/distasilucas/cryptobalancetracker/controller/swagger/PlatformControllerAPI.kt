@@ -17,6 +17,65 @@ import java.util.UUID
 @Tag(name = "Platform Controller", description = "API endpoints for platform management")
 interface PlatformControllerAPI {
 
+    @Operation(summary = "Get platform by ID")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Platform returned successfully",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = PlatformResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "id": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                  "name": "Binance",
+                  "type": "CEX"
+                }
+                """
+            )]
+        )]
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "Platform not found",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "type": "about:blank",
+                  "title": "Not Found",
+                  "status": 404,
+                  "detail": "Platform with id 3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60 not found",
+                  "errors": ["Platform with id 3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60 not found"]
+                }
+                """
+            )]
+        )]
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "detail": "An unknown error occurred",
+                  "instance": "/v1/platforms/3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                  "errors": ["An unknown error occurred"]
+                }
+                """
+            )]
+        )]
+    )
+    fun getPlatformById(id: UUID): ResponseEntity<PlatformResponse>
+
     @Operation(summary = "Get all platforms")
     @ApiResponse(
         responseCode = "200",

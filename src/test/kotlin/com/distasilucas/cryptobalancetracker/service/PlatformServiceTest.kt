@@ -2,7 +2,7 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
-import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
+import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import io.mockk.every
 import io.mockk.justRun
@@ -42,14 +42,14 @@ class PlatformServiceTest {
 
     @Test
     fun `should save platform when it does not exist`() {
-        val platformRequest = PlatformRequest("BINANCE", PlatformType.CEX)
+        val command = PlatformCommand("BINANCE", PlatformType.CEX)
         val platformEntity = PlatformEntity("BINANCE", "CEX")
         val entitySlot = slot<PlatformEntity>()
 
         every { platformRepositoryMock.findByNameIgnoreCase("BINANCE") } returns null
         every { platformRepositoryMock.save(capture(entitySlot)) } returns platformEntity
 
-        val result = platformService.savePlatform(platformRequest)
+        val result = platformService.savePlatform(command)
 
         assertThat(result.name).isEqualTo("BINANCE")
         assertThat(result.type).isEqualTo("CEX")
@@ -60,13 +60,13 @@ class PlatformServiceTest {
 
     @Test
     fun `should throw ResponseStatusException with Conflict when platform already exists`() {
-        val platformRequest = PlatformRequest("BINANCE", PlatformType.CEX)
+        val command = PlatformCommand("BINANCE", PlatformType.CEX)
         val existingPlatform = PlatformEntity("BINANCE", "CEX")
 
         every { platformRepositoryMock.findByNameIgnoreCase("BINANCE") } returns existingPlatform
 
         val exception = assertThrows<ResponseStatusException> {
-            platformService.savePlatform(platformRequest)
+            platformService.savePlatform(command)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
@@ -134,7 +134,7 @@ class PlatformServiceTest {
     @Test
     fun `should update platform name and type`() {
         val platform = PlatformEntity(platformId, "BINANCE", "CEX")
-        val request = PlatformRequest("coinbase", PlatformType.DEX)
+        val command = PlatformCommand("coinbase", PlatformType.DEX)
         val savedPlatformSlot = slot<PlatformEntity>()
 
         every { platformRepositoryMock.findByIdForUpdate(platformId) } returns platform
@@ -142,7 +142,7 @@ class PlatformServiceTest {
         every { platformRepositoryMock.findByNameIgnoreCaseAndIdNot("coinbase", platformId) } returns null
         every { platformRepositoryMock.save(capture(savedPlatformSlot)) } answers { firstArg() }
 
-        val result = platformService.updatePlatform(platformId, request)
+        val result = platformService.updatePlatform(platformId, command)
 
         assertThat(result).isSameAs(platform)
         assertThat(savedPlatformSlot.captured.name).isEqualTo("COINBASE")
@@ -158,13 +158,13 @@ class PlatformServiceTest {
     @Test
     fun `should allow updating type when platform name is unchanged`() {
         val platform = PlatformEntity(platformId, "BINANCE", "CEX")
-        val request = PlatformRequest("BINANCE", PlatformType.DEX)
+        val command = PlatformCommand("BINANCE", PlatformType.DEX)
 
         every { platformRepositoryMock.findByIdForUpdate(platformId) } returns platform
         every { platformRepositoryMock.hasAssociatedHoldings(platformId) } returns false
         every { platformRepositoryMock.save(platform) } returns platform
 
-        val result = platformService.updatePlatform(platformId, request)
+        val result = platformService.updatePlatform(platformId, command)
 
         assertThat(result.name).isEqualTo("BINANCE")
         assertThat(result.type).isEqualTo("DEX")
@@ -178,12 +178,12 @@ class PlatformServiceTest {
     @Test
     fun `should skip duplicate lookup and save when update changes nothing`() {
         val platform = PlatformEntity(platformId, "BINANCE", "CEX")
-        val request = PlatformRequest("binance", PlatformType.CEX)
+        val command = PlatformCommand("binance", PlatformType.CEX)
 
         every { platformRepositoryMock.findByIdForUpdate(platformId) } returns platform
         every { platformRepositoryMock.hasAssociatedHoldings(platformId) } returns false
 
-        val result = platformService.updatePlatform(platformId, request)
+        val result = platformService.updatePlatform(platformId, command)
 
         assertThat(result).isSameAs(platform)
         verifySequence {
@@ -198,7 +198,7 @@ class PlatformServiceTest {
         every { platformRepositoryMock.findByIdForUpdate(platformId) } returns null
 
         val exception = assertThrows<ResponseStatusException> {
-            platformService.updatePlatform(platformId, PlatformRequest("COINBASE", PlatformType.DEX))
+            platformService.updatePlatform(platformId, PlatformCommand("COINBASE", PlatformType.DEX))
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
@@ -215,7 +215,7 @@ class PlatformServiceTest {
         every { platformRepositoryMock.hasAssociatedHoldings(platformId) } returns true
 
         val exception = assertThrows<ResponseStatusException> {
-            platformService.updatePlatform(platformId, PlatformRequest("COINBASE", PlatformType.DEX))
+            platformService.updatePlatform(platformId, PlatformCommand("COINBASE", PlatformType.DEX))
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
@@ -237,7 +237,7 @@ class PlatformServiceTest {
         } returns existingPlatform
 
         val exception = assertThrows<ResponseStatusException> {
-            platformService.updatePlatform(platformId, PlatformRequest("coinbase", PlatformType.DEX))
+            platformService.updatePlatform(platformId, PlatformCommand("coinbase", PlatformType.DEX))
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)

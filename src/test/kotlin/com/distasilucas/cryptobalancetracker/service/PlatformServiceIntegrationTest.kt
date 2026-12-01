@@ -5,7 +5,7 @@ import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
-import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
+import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import org.assertj.core.api.Assertions.assertThat
@@ -57,7 +57,7 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
 
     @Test
     fun `should save platform when it does not exist`() {
-        val result = platformService.savePlatform(PlatformRequest("Binance", PlatformType.CEX))
+        val result = platformService.savePlatform(PlatformCommand("Binance", PlatformType.CEX))
 
         assertThat(result.name).isEqualTo("BINANCE")
         assertThat(result.type).isEqualTo("CEX")
@@ -70,7 +70,7 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
         platformRepository.save(PlatformEntity("binance", "CEX"))
 
         val exception = assertThrows<ResponseStatusException> {
-            platformService.savePlatform(PlatformRequest("BINANCE", PlatformType.CEX))
+            platformService.savePlatform(PlatformCommand("BINANCE", PlatformType.CEX))
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
@@ -91,7 +91,7 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
     fun `should save a different platform without conflict`() {
         platformRepository.save(PlatformEntity("Binance", "CEX"))
 
-        val result = platformService.savePlatform(PlatformRequest("Coinbase", PlatformType.CEX))
+        val result = platformService.savePlatform(PlatformCommand("Coinbase", PlatformType.CEX))
 
         assertThat(result.name).isEqualTo("COINBASE")
         assertThat(result.type).isEqualTo("CEX")
@@ -162,7 +162,7 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
 
         val result = platformService.updatePlatform(
             platform.id!!,
-            PlatformRequest("Coinbase", PlatformType.DEX)
+            PlatformCommand("Coinbase", PlatformType.DEX)
         )
 
         assertThat(result.id).isEqualTo(platform.id)
@@ -179,7 +179,7 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
         val platformId = UUID.randomUUID()
 
         val exception = assertThrows<ResponseStatusException> {
-            platformService.updatePlatform(platformId, PlatformRequest("Coinbase", PlatformType.DEX))
+            platformService.updatePlatform(platformId, PlatformCommand("Coinbase", PlatformType.DEX))
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
@@ -192,7 +192,7 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
         platformRepository.save(PlatformEntity("COINBASE", "DEX"))
 
         val exception = assertThrows<ResponseStatusException> {
-            platformService.updatePlatform(platform.id!!, PlatformRequest("Coinbase", PlatformType.CEX))
+            platformService.updatePlatform(platform.id!!, PlatformCommand("Coinbase", PlatformType.CEX))
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
@@ -213,7 +213,7 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
         )
 
         val exception = assertThrows<ResponseStatusException> {
-            platformService.updatePlatform(platform.id!!, PlatformRequest("Coinbase", PlatformType.DEX))
+            platformService.updatePlatform(platform.id!!, PlatformCommand("Coinbase", PlatformType.DEX))
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)

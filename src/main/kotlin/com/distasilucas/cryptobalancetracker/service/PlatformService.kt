@@ -5,7 +5,7 @@ import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
-import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
+import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.cache.annotation.CacheEvict
@@ -25,17 +25,17 @@ class PlatformService(
     private val log = KotlinLogging.logger("PlatformService")
 
     @CacheEvict(cacheNames = [PLATFORMS_CACHE], allEntries = true)
-    fun savePlatform(platformRequest: PlatformRequest): PlatformEntity {
-        log.debug { "Saving platform $platformRequest" }
+    fun savePlatform(command: PlatformCommand): PlatformEntity {
+        log.debug { "Saving platform $command" }
 
-        val name = platformRequest.name!!
+        val name = command.name
         val platform = platformRepository.findByNameIgnoreCase(name)
 
         if (platform != null) {
             throw ResponseStatusException(HttpStatus.CONFLICT, "Platform with name '${platform.name}' already exists")
         }
 
-        val platformEntity = platformRepository.save(PlatformEntity(name, platformRequest.type.name))
+        val platformEntity = platformRepository.save(PlatformEntity(name, command.type.name))
         log.debug { "Platform with name '${platformEntity.name}' saved successfully" }
 
         return platformEntity
@@ -75,7 +75,7 @@ class PlatformService(
         ]
     )
     @Transactional
-    fun updatePlatform(id: UUID, platformRequest: PlatformRequest): PlatformEntity {
+    fun updatePlatform(id: UUID, command: PlatformCommand): PlatformEntity {
         log.debug { "Updating platform with id $id" }
 
         val platform = platformRepository.findByIdForUpdate(id)
@@ -88,9 +88,9 @@ class PlatformService(
             )
         }
 
-        val name = platformRequest.name!!
+        val name = command.name
         val normalizedName = name.uppercase()
-        val type = platformRequest.type.name
+        val type = command.type.name
 
         if (normalizedName == platform.name && type == platform.type) {
             log.debug { "Platform with id $id already has the requested values" }
