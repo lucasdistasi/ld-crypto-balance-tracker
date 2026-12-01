@@ -24,6 +24,14 @@ class PlatformController(
     private val platformService: PlatformService
 ) : PlatformControllerAPI {
 
+    @GetMapping("/{id}")
+    override fun getPlatformById(@PathVariable id: UUID): ResponseEntity<PlatformResponse> {
+        val platform = platformService.getPlatformEntityByIdOrThrow(id)
+        val response = PlatformResponse(platform.id!!, platform.name, platform.type)
+
+        return ResponseEntity.ok(response)
+    }
+
     @GetMapping
     override fun getAllPlatforms(): ResponseEntity<List<PlatformResponse>> {
         val platforms = platformService.getAllPlatforms()
