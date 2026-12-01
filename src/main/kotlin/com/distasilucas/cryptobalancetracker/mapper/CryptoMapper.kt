@@ -12,23 +12,23 @@ import com.distasilucas.cryptobalancetracker.model.request.AssetRequest
 import com.distasilucas.cryptobalancetracker.model.request.CryptoTransactionRequest
 import com.distasilucas.cryptobalancetracker.model.request.FeeRequest
 
-fun CryptoTransactionRequest.toCommand(idempotencyKey: String) = RecordCryptoTransactionCommand(
+fun CryptoTransactionRequest.toCommand(idempotencyKey: String) = RecordCryptoTransactionCommand.create(
     idempotencyKey = idempotencyKey,
-    crypto = requireNotNull(baseAsset).toCryptoReference(),
-    stablecoin = requireNotNull(quoteAsset).toCryptoReference(),
-    baseQuantity = requireNotNull(baseQuantity),
-    quoteAmount = requireNotNull(quoteAmount),
-    unitPrice = requireNotNull(unitPrice),
-    platformId = requireNotNull(platformId),
-    occurredAt = requireNotNull(occurredAt),
-    side = requireNotNull(side),
+    crypto = baseAsset?.toCryptoReference(),
+    stablecoin = quoteAsset?.toCryptoReference(),
+    baseQuantity = baseQuantity,
+    quoteAmount = quoteAmount,
+    unitPrice = unitPrice,
+    platformId = platformId,
+    occurredAt = occurredAt,
+    side = side,
     fee = fee?.toFeeCommand(),
 )
 
-fun FeeRequest.toFeeCommand() = FeeCommand(
-    amount = requireNotNull(amount),
-    asset = requireNotNull(asset).toCryptoReference(),
-    deductedFromReceivedAmount = requireNotNull(deductedFromReceivedAmount),
+fun FeeRequest.toFeeCommand() = FeeCommand.create(
+    amount = amount,
+    asset = asset?.toCryptoReference(),
+    deductedFromReceivedAmount = deductedFromReceivedAmount,
 )
 
 fun RecordCryptoTransactionCommand.toCryptoTransaction(
@@ -62,7 +62,7 @@ fun RecordCryptoTransactionCommand.toCryptoTransaction(
     )
 }
 
-private fun AssetRequest.toCryptoReference() = CryptoReference(
-    coinGeckoId = requireNotNull(coingeckoId),
-    coinMarketCapId = requireNotNull(coinMarketCapId),
+private fun AssetRequest.toCryptoReference() = CryptoReference.create(
+    coinGeckoId = coingeckoId,
+    coinMarketCapId = coinMarketCapId,
 )

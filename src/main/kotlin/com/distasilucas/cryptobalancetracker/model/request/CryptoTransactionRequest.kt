@@ -1,85 +1,71 @@
 package com.distasilucas.cryptobalancetracker.model.request
 
-import com.distasilucas.cryptobalancetracker.constants.BASE_ASSET_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.BASE_QUANTITY_DIGITS
-import com.distasilucas.cryptobalancetracker.constants.BASE_QUANTITY_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.BASE_QUANTITY_POSITIVE
-import com.distasilucas.cryptobalancetracker.constants.COIN_MARKET_CAP_ID_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.COIN_MARKET_CAP_ID_POSITIVE
-import com.distasilucas.cryptobalancetracker.constants.COINGECKO_ID_NOT_BLANK
-import com.distasilucas.cryptobalancetracker.constants.COINGECKO_ID_SIZE
-import com.distasilucas.cryptobalancetracker.constants.FEE_AMOUNT_DIGITS
-import com.distasilucas.cryptobalancetracker.constants.FEE_AMOUNT_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.FEE_AMOUNT_POSITIVE
-import com.distasilucas.cryptobalancetracker.constants.FEE_ASSET_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.FEE_DEDUCTED_FROM_RECEIVED_AMOUNT_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.OCCURRED_AT_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.OCCURRED_AT_PAST_OR_PRESENT
-import com.distasilucas.cryptobalancetracker.constants.PLATFORM_ID_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.QUOTE_AMOUNT_DIGITS
-import com.distasilucas.cryptobalancetracker.constants.QUOTE_AMOUNT_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.QUOTE_AMOUNT_POSITIVE
-import com.distasilucas.cryptobalancetracker.constants.QUOTE_ASSET_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.SIDE_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.UNIT_PRICE_DIGITS
-import com.distasilucas.cryptobalancetracker.constants.UNIT_PRICE_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.UNIT_PRICE_POSITIVE
 import com.distasilucas.cryptobalancetracker.model.TransactionType
+import com.distasilucas.cryptobalancetracker.validation.ValidCryptoReferenceRequest
+import com.distasilucas.cryptobalancetracker.validation.ValidCryptoTransactionRequest
+import com.distasilucas.cryptobalancetracker.validation.ValidFeeRequest
 import io.swagger.v3.oas.annotations.media.Schema
 import jakarta.validation.Valid
-import jakarta.validation.constraints.Digits
-import jakarta.validation.constraints.NotBlank
-import jakarta.validation.constraints.NotNull
-import jakarta.validation.constraints.PastOrPresent
-import jakarta.validation.constraints.Positive
-import jakarta.validation.constraints.Size
 import java.math.BigDecimal
 import java.time.LocalDateTime
 import java.util.UUID
 
+@ValidCryptoTransactionRequest
 @Schema(description = "A CEX buy or sell transaction")
 data class CryptoTransactionRequest(
-    @field:NotNull(message = PLATFORM_ID_NOT_NULL)
-    @field:Schema(description = "ID of the CEX platform account", example = "123e4567-e89b-12d3-a456-426614174000")
+    @field:Schema(
+        description = "ID of the CEX platform account",
+        example = "123e4567-e89b-12d3-a456-426614174000",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val platformId: UUID?,
 
-    @field:NotNull(message = SIDE_NOT_NULL)
-    @field:Schema(description = "Transaction direction from the user's perspective: BUY or SELL", example = "BUY")
+    @field:Schema(
+        description = "Transaction direction from the user's perspective: BUY or SELL",
+        example = "BUY",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val side: TransactionType?,
 
-    @field:NotNull(message = OCCURRED_AT_NOT_NULL)
-    @field:PastOrPresent(message = OCCURRED_AT_PAST_OR_PRESENT)
-    @field:Schema(description = "Date and time the trade occurred", example = "2026-11-27T15:30:00")
+    @field:Schema(
+        description = "Date and time the trade occurred",
+        example = "2026-11-27T15:30:00",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val occurredAt: LocalDateTime?,
 
-    @field:NotNull(message = BASE_ASSET_NOT_NULL)
     @field:Valid
-    @field:Schema(description = "The crypto being traded: bought in a BUY, sold in a SELL")
+    @field:Schema(
+        description = "The crypto being traded: bought in a BUY, sold in a SELL",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val baseAsset: AssetRequest?,
 
-    @field:NotNull(message = QUOTE_ASSET_NOT_NULL)
     @field:Valid
-    @field:Schema(description = "The stablecoin paired with the crypto: paid in a BUY, received in a SELL")
+    @field:Schema(
+        description = "The stablecoin paired with the crypto: paid in a BUY, received in a SELL",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val quoteAsset: AssetRequest?,
 
-    @field:NotNull(message = BASE_QUANTITY_NOT_NULL)
-    @field:Positive(message = BASE_QUANTITY_POSITIVE)
-    @field:Digits(integer = 20, fraction = 18, message = BASE_QUANTITY_DIGITS)
-    @field:Schema(description = "Gross crypto quantity executed in the trade, before fees", example = "0.0158")
+    @field:Schema(
+        description = "Gross crypto quantity executed in the trade, before fees",
+        example = "0.0158",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val baseQuantity: BigDecimal?,
 
-    @field:NotNull(message = QUOTE_AMOUNT_NOT_NULL)
-    @field:Positive(message = QUOTE_AMOUNT_POSITIVE)
-    @field:Digits(integer = 10, fraction = 18, message = QUOTE_AMOUNT_DIGITS)
-    @field:Schema(description = "Gross stablecoin amount exchanged, before fees", example = "25.89")
+    @field:Schema(
+        description = "Gross stablecoin amount exchanged, before fees",
+        example = "25.89",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val quoteAmount: BigDecimal?,
 
-    @field:NotNull(message = UNIT_PRICE_NOT_NULL)
-    @field:Positive(message = UNIT_PRICE_POSITIVE)
-    @field:Digits(integer = 20, fraction = 18, message = UNIT_PRICE_DIGITS)
     @field:Schema(
         description = "Price per one unit of baseAsset expressed in quoteAsset, as reported by the exchange",
         example = "1639",
+        requiredMode = Schema.RequiredMode.REQUIRED
     )
     val unitPrice: BigDecimal?,
 
@@ -88,36 +74,45 @@ data class CryptoTransactionRequest(
     val fee: FeeRequest? = null,
 )
 
+@ValidCryptoReferenceRequest
 @Schema(description = "CoinGecko and CoinMarketCap IDs for an asset")
 data class AssetRequest(
-    @field:NotBlank(message = COINGECKO_ID_NOT_BLANK)
-    @field:Size(max = 255, message = COINGECKO_ID_SIZE)
-    @field:Schema(description = "The asset's CoinGecko ID", example = "ethereum")
+    @field:Schema(
+        description = "The asset's CoinGecko ID",
+        example = "ethereum",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val coingeckoId: String?,
 
-    @field:NotNull(message = COIN_MARKET_CAP_ID_NOT_NULL)
-    @field:Positive(message = COIN_MARKET_CAP_ID_POSITIVE)
-    @field:Schema(description = "The asset's CoinMarketCap ID", example = "1027")
+    @field:Schema(
+        description = "The asset's CoinMarketCap ID",
+        example = "1027",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val coinMarketCapId: Long?,
 )
 
+@ValidFeeRequest
 @Schema(description = "Fee charged on the transaction")
 data class FeeRequest(
-    @field:NotNull(message = FEE_AMOUNT_NOT_NULL)
-    @field:Positive(message = FEE_AMOUNT_POSITIVE)
-    @field:Digits(integer = 20, fraction = 18, message = FEE_AMOUNT_DIGITS)
-    @field:Schema(description = "Fee amount expressed in the currency of fee.asset", example = "0.0000158")
+    @field:Schema(
+        description = "Fee amount expressed in the currency of fee.asset",
+        example = "0.0000158",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val amount: BigDecimal?,
 
-    @field:NotNull(message = FEE_ASSET_NOT_NULL)
     @field:Valid
-    @field:Schema(description = "The asset in which the fee was charged")
+    @field:Schema(
+        description = "The asset in which the fee was charged",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val asset: AssetRequest?,
 
-    @field:NotNull(message = FEE_DEDUCTED_FROM_RECEIVED_AMOUNT_NOT_NULL)
     @field:Schema(
         description = "Whether the fee was withheld from the amount this trade receives",
         example = "true",
+        requiredMode = Schema.RequiredMode.REQUIRED
     )
     val deductedFromReceivedAmount: Boolean?,
 )

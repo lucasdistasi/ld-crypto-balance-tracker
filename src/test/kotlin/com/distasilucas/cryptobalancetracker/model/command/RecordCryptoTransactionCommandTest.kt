@@ -68,6 +68,26 @@ class RecordCryptoTransactionCommandTest {
         assertThat(oversizedKey.message).isEqualTo("Header Idempotency-Key must be at most 255 characters")
     }
 
+    @Test
+    fun `should reject nullable request values when creating a command`() {
+        val exception = assertThrows<IllegalArgumentException> {
+            RecordCryptoTransactionCommand.create(
+                idempotencyKey = "command-test-key",
+                crypto = CryptoReference("bitcoin", 1L),
+                baseQuantity = null,
+                platformId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000"),
+                quoteAmount = BigDecimal("25000"),
+                occurredAt = LocalDateTime.now().minusDays(1),
+                side = TransactionType.BUY,
+                stablecoin = CryptoReference("tether", 825L),
+                unitPrice = BigDecimal("50000"),
+                fee = null,
+            )
+        }
+
+        assertThat(exception.message).isEqualTo("Base quantity cannot be null")
+    }
+
     @ParameterizedTest
     @ValueSource(strings = ["0", "-0.1"])
     fun `should reject fee when amount is non-positive`(amount: String) {

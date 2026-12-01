@@ -8,6 +8,11 @@ import io.swagger.v3.oas.annotations.media.Schema
 data class PlatformRequest(
     @field:ValidPlatformName
     @field:Trimmed
+    @field:Schema(
+        description = "Name of the platform.",
+        example = "Binance",
+        requiredMode = Schema.RequiredMode.REQUIRED
+    )
     val name: String?,
 
     @field:Schema(
