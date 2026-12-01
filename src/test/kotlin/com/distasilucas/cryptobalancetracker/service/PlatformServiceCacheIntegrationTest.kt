@@ -5,7 +5,7 @@ import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
-import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
+import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
@@ -75,7 +75,7 @@ class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
             .extracting<String> { it.name }
             .containsExactly("BINANCE")
 
-        platformService.savePlatform(PlatformRequest("COINBASE", PlatformType.CEX))
+        platformService.savePlatform(PlatformCommand("COINBASE", PlatformType.CEX))
 
         assertEquals(2, platformService.getAllPlatforms().size)
         assertThat(platformService.getAllPlatforms())
@@ -173,7 +173,7 @@ class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
         platformService.getPlatformEntityByIdOrThrow(id)
         platformService.getCEXPlatformOrThrow(id)
 
-        val result = platformService.updatePlatform(id, PlatformRequest("COINBASE", PlatformType.DEX))
+        val result = platformService.updatePlatform(id, PlatformCommand("COINBASE", PlatformType.DEX))
 
         assertThat(result.name).isEqualTo("COINBASE")
         assertThat(result.type).isEqualTo("DEX")

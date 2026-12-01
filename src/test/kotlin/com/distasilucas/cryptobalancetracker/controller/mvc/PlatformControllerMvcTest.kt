@@ -3,7 +3,7 @@ package com.distasilucas.cryptobalancetracker.controller.mvc
 import com.distasilucas.cryptobalancetracker.controller.PlatformController
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
-import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
+import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.service.PlatformService
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.checkUnnecessaryStub
@@ -155,7 +155,7 @@ class PlatformControllerMvcTest {
 
     @Test
     fun `should update platform with status 200`() {
-        val request = PlatformRequest("coinbase", PlatformType.DEX)
+        val command = PlatformCommand("coinbase", PlatformType.DEX)
         val expectedJson = """
             {
               "id": "$PLATFORM_ID",
@@ -165,7 +165,7 @@ class PlatformControllerMvcTest {
         """
 
         every {
-            platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), request)
+            platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), command)
         } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "coinbase", "DEX")
 
         mockMvc.put("$PLATFORMS_ENDPOINT/$PLATFORM_ID") {
@@ -181,7 +181,7 @@ class PlatformControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify { platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), request) }
+        verify { platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), command) }
     }
 
     @ParameterizedTest
@@ -200,10 +200,10 @@ class PlatformControllerMvcTest {
              "type": "CEX"
            } 
         """
-        val platformRequest = PlatformRequest(platformName, PlatformType.CEX)
+        val platformCommand = PlatformCommand(platformName, PlatformType.CEX)
 
         every {
-            platformServiceMock.savePlatform(platformRequest)
+            platformServiceMock.savePlatform(platformCommand)
         } returns PlatformEntity(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"), platformName, "CEX")
 
         mockMvc.post(PLATFORMS_ENDPOINT) {
@@ -214,7 +214,7 @@ class PlatformControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify { platformServiceMock.savePlatform(platformRequest) }
+        verify { platformServiceMock.savePlatform(platformCommand) }
     }
 
     @ParameterizedTest
@@ -233,10 +233,10 @@ class PlatformControllerMvcTest {
               "type": "${platformType.name}"
             }
         """
-        val platformRequest = PlatformRequest("Binance", platformType)
+        val platformCommand = PlatformCommand("Binance", platformType)
 
         every {
-            platformServiceMock.savePlatform(platformRequest)
+            platformServiceMock.savePlatform(platformCommand)
         } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "Binance", platformType.name)
 
         mockMvc.post(PLATFORMS_ENDPOINT) {
@@ -247,7 +247,7 @@ class PlatformControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify { platformServiceMock.savePlatform(platformRequest) }
+        verify { platformServiceMock.savePlatform(platformCommand) }
     }
 
     @ParameterizedTest

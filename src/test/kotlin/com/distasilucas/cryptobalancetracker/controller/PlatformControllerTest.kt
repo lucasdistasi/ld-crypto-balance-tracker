@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
+import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.model.response.PlatformResponse
 import com.distasilucas.cryptobalancetracker.service.PlatformService
@@ -63,10 +64,11 @@ class PlatformControllerTest {
     @Test
     fun `should save platform with status 201`() {
         val platformRequest = PlatformRequest("BINANCE", PlatformType.CEX)
+        val platformCommand = PlatformCommand("BINANCE", PlatformType.CEX)
         val platformEntity = PlatformEntity(platformUUID, "BINANCE", "CEX")
         val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX")
 
-        every { platformServiceMock.savePlatform(platformRequest) } returns platformEntity
+        every { platformServiceMock.savePlatform(platformCommand) } returns platformEntity
 
         val responseEntity = platformController.savePlatform(platformRequest)
 
@@ -78,10 +80,11 @@ class PlatformControllerTest {
     @Test
     fun `should update platform with status 200`() {
         val platformRequest = PlatformRequest("COINBASE", PlatformType.DEX)
+        val platformCommand = PlatformCommand("COINBASE", PlatformType.DEX)
         val platformEntity = PlatformEntity(platformUUID, "COINBASE", "DEX")
         val platformResponse = PlatformResponse(platformUUID, "COINBASE", "DEX")
 
-        every { platformServiceMock.updatePlatform(platformUUID, platformRequest) } returns platformEntity
+        every { platformServiceMock.updatePlatform(platformUUID, platformCommand) } returns platformEntity
 
         val responseEntity = platformController.updatePlatform(platformUUID, platformRequest)
 
