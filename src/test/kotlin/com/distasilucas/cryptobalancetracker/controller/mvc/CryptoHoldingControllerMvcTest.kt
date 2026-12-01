@@ -204,7 +204,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "$message",
-              "instance": "$HOLDINGS_ENDPOINT",
               "errors": ["$message"]
             }
         """
@@ -225,7 +224,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Not Found",
               "status": 404,
               "detail": "Platform with id $PLATFORM_ID not found",
-              "instance": "$HOLDINGS_ENDPOINT",
               "errors": ["Platform with id $PLATFORM_ID not found"]
             }
         """
@@ -259,7 +257,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": ["CoinGecko ID cannot be null or blank"]
             }
         """
@@ -288,7 +285,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": ["CoinGecko ID cannot be null or blank"]
             }
         """
@@ -318,7 +314,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": ["CoinMarketCap ID cannot be null"]
             }
         """
@@ -348,7 +343,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": ["CoinMarketCap ID must be a positive number"]
             }
         """
@@ -378,7 +372,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": ["CoinMarketCap ID must be a positive number"]
             }
         """
@@ -407,7 +400,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": ["Quantity cannot be null"]
             }
         """
@@ -437,7 +429,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": ["Quantity must be greater than zero"]
             }
         """
@@ -467,7 +458,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": ["Quantity must be greater than zero"]
             }
         """
@@ -497,7 +487,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": ["Quantity must have at most 20 integer digits and 18 fraction digits"]
             }
         """
@@ -520,7 +509,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": [
                 "CoinGecko ID cannot be null or blank",
                 "CoinMarketCap ID cannot be null",
@@ -553,7 +541,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": [
                 "Platform ID cannot be null",
                 "Quantity cannot be null"
@@ -583,7 +570,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": [
                 "CoinMarketCap ID cannot be null",
                 "Platform ID cannot be null",
@@ -614,7 +600,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": [
                 "CoinGecko ID cannot be null or blank",
                 "CoinMarketCap ID cannot be null",
@@ -647,7 +632,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "$ENDPOINT",
               "errors": ["Platform ID cannot be null"]
             }
         """
@@ -671,7 +655,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "$message",
-              "instance": "$ENDPOINT",
               "errors": ["$message"]
             }
         """
@@ -722,7 +705,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Crypto with coingeckoId 'bitcoin' and coinMarketCapId '1' is not a stablecoin",
-              "instance": "$ENDPOINT",
               "errors": ["Crypto with coingeckoId 'bitcoin' and coinMarketCapId '1' is not a stablecoin"]
             }
         """
@@ -768,7 +750,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'",
-              "instance": "$ENDPOINT",
               "errors": ["Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'"]
             }
         """
@@ -811,7 +792,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Not Found",
               "status": 404,
               "detail": "Platform with id $PLATFORM_ID not found",
-              "instance": "$ENDPOINT",
               "errors": ["Platform with id $PLATFORM_ID not found"]
             }
         """
@@ -849,7 +829,6 @@ class CryptoHoldingControllerMvcTest {
               "title": "Not Found",
               "status": 404,
               "detail": "Crypto with coingeckoId 'unknown' and coinMarketCapId '999' not found",
-              "instance": "$ENDPOINT",
               "errors": ["Crypto with coingeckoId 'unknown' and coinMarketCapId '999' not found"]
             }
         """

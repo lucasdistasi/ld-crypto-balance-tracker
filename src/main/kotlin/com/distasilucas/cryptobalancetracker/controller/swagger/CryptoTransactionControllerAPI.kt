@@ -48,7 +48,6 @@ interface CryptoTransactionControllerAPI {
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unknown error occurred",
-                      "instance": "/v1/cryptos/transactions",
                       "errors": ["An unknown error occurred"]
                     }
                 """

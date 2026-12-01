@@ -78,7 +78,6 @@ class PlatformControllerMvcTest {
               "title": "Not Found",
               "status": 404,
               "detail": "Platform with id $PLATFORM_ID not found",
-              "instance": "$PLATFORMS_ENDPOINT/$PLATFORM_ID",
               "errors": ["Platform with id $PLATFORM_ID not found"]
             }
         """
@@ -104,7 +103,6 @@ class PlatformControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "$message",
-              "instance": "$PLATFORMS_ENDPOINT/$invalidId",
               "errors": ["$message"]
             }
         """
@@ -182,7 +180,6 @@ class PlatformControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "$message",
-              "instance": "$PLATFORMS_ENDPOINT/$invalidId",
               "errors": ["$message"]
             }
         """
@@ -233,7 +230,6 @@ class PlatformControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "$message",
-              "instance": "$PLATFORMS_ENDPOINT/$invalidId",
               "errors": ["$message"]
             }
         """
@@ -329,7 +325,6 @@ class PlatformControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "$expectedMessage",
-              "instance": "/v1/platforms",
               "errors": ["$expectedMessage"]
             }
         """
@@ -355,7 +350,6 @@ class PlatformControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "JSON structure does not match expected type",
-              "instance": "/v1/platforms",
               "errors": ["JSON structure does not match expected type"]
             }
         """
@@ -383,7 +377,6 @@ class PlatformControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "/v1/platforms",
               "errors": [
                 "Platform name contains invalid characters"
               ]
@@ -413,7 +406,6 @@ class PlatformControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "/v1/platforms",
               "errors": [
                 "Platform name cannot be null or blank",
                 "Platform name contains invalid characters",
@@ -444,7 +436,6 @@ class PlatformControllerMvcTest {
               "title": "Bad Request",
               "status": 400,
               "detail": "Validation failed for request body",
-              "instance": "/v1/platforms",
               "errors": [
                 "Platform name cannot be null or blank"
               ]

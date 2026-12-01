@@ -67,7 +67,6 @@ interface CryptoHoldingControllerAPI {
                       "title": "Bad Request",
                       "status": 400,
                       "detail": "Failed to convert 'platformId' to UUID",
-                      "instance": "/v1/cryptos/transaction-holdings",
                       "errors": ["Failed to convert 'platformId' to UUID"]
                     }
                 """
@@ -87,7 +86,6 @@ interface CryptoHoldingControllerAPI {
                       "title": "Not Found",
                       "status": 404,
                       "detail": "Platform with id 8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d not found",
-                      "instance": "/v1/cryptos/transaction-holdings",
                       "errors": ["Platform with id 8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d not found"]
                     }
                 """
@@ -107,7 +105,6 @@ interface CryptoHoldingControllerAPI {
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unknown error occurred",
-                      "instance": "/v1/cryptos/transaction-holdings",
                       "errors": ["An unknown error occurred"]
                     }
                 """
@@ -127,7 +124,6 @@ interface CryptoHoldingControllerAPI {
                       "title": "Bad Gateway",
                       "status": 502,
                       "detail": "Downstream service is currently unavailable",
-                      "instance": "/v1/cryptos/transaction-holdings",
                       "errors": ["Downstream service is currently unavailable"]
                     }
                 """
@@ -177,7 +173,6 @@ interface CryptoHoldingControllerAPI {
                       "title": "Bad Request",
                       "status": 400,
                       "detail": "Validation failed for request body",
-                      "instance": "/v1/cryptos/stablecoins",
                       "errors": ["Quantity must be greater than zero"]
                     }
                 """
@@ -189,7 +184,6 @@ interface CryptoHoldingControllerAPI {
                       "title": "Bad Request",
                       "status": 400,
                       "detail": "Crypto with coingeckoId 'bitcoin' and coinMarketCapId '1' is not a stablecoin",
-                      "instance": "/v1/cryptos/stablecoins",
                       "errors": ["Crypto with coingeckoId 'bitcoin' and coinMarketCapId '1' is not a stablecoin"]
                     }
                 """
@@ -201,7 +195,6 @@ interface CryptoHoldingControllerAPI {
                       "title": "Bad Request",
                       "status": 400,
                       "detail": "Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'",
-                      "instance": "/v1/cryptos/stablecoins",
                       "errors": ["Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'"]
                     }
                 """
@@ -222,7 +215,6 @@ interface CryptoHoldingControllerAPI {
                       "title": "Not Found",
                       "status": 404,
                       "detail": "Platform with id 8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d not found",
-                      "instance": "/v1/cryptos/stablecoins",
                       "errors": ["Platform with id 8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d not found"]
                     }
                 """
@@ -234,7 +226,6 @@ interface CryptoHoldingControllerAPI {
                       "title": "Not Found",
                       "status": 404,
                       "detail": "Crypto with coingeckoId 'unknown' and coinMarketCapId '999' not found",
-                      "instance": "/v1/cryptos/stablecoins",
                       "errors": ["Crypto with coingeckoId 'unknown' and coinMarketCapId '999' not found"]
                     }
                 """
@@ -254,7 +245,6 @@ interface CryptoHoldingControllerAPI {
                       "title": "Internal Server Error",
                       "status": 500,
                       "detail": "An unknown error occurred",
-                      "instance": "/v1/cryptos/stablecoins",
                       "errors": ["An unknown error occurred"]
                     }
                 """
@@ -274,7 +264,6 @@ interface CryptoHoldingControllerAPI {
                       "title": "Bad Gateway",
                       "status": 502,
                       "detail": "Downstream service is currently unavailable",
-                      "instance": "/v1/cryptos/stablecoins",
                       "errors": ["Downstream service is currently unavailable"]
                     }
                 """
