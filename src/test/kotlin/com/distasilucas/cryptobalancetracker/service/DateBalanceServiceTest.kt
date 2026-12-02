@@ -1,9 +1,13 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
+import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.DateRange
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
+import com.distasilucas.cryptobalancetracker.model.response.DateBalance
+import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.DateBalanceRepository
 import io.mockk.every
@@ -13,6 +17,8 @@ import io.mockk.slot
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.EnumSource
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
@@ -107,6 +113,105 @@ class DateBalanceServiceTest {
         assertThat(dateSlot.captured).isEqualTo(LocalDate.now(clock))
         assertThat(balanceSlot.captured).isEqualByComparingTo("40000")
         verify(exactly = 1) { dateBalanceRepository.upsert(idSlot.captured, dateSlot.captured, balanceSlot.captured) }
+    }
+
+    @Test
+    fun `should return sampled historical balances and changes for a date range`() {
+        val yesterday = LocalDate.now(clock).minusDays(1)
+        val today = LocalDate.now(clock)
+        val balances = listOf(
+            DateBalanceEntity(date = yesterday, balance = BigDecimal("100")),
+            DateBalanceEntity(date = today, balance = BigDecimal("150")),
+        )
+        val sampleDatesSlot = slot<List<LocalDate>>()
+
+        every {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(capture(sampleDatesSlot))
+        } returns balances
+
+        val result = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
+
+        assertThat(result).isEqualTo(
+            HistoricalBalanceResponse(
+                balances = listOf(
+                    DateBalance(yesterday, BigDecimal("100")),
+                    DateBalance(today, BigDecimal("150")),
+                ),
+                percentageChange = BigDecimal("50.00"),
+                absoluteChange = BigDecimal("50"),
+            ),
+        )
+        assertThat(sampleDatesSlot.captured).containsExactly(yesterday, today)
+        verify(exactly = 1) {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(yesterday, today))
+        }
+    }
+
+    @ParameterizedTest
+    @EnumSource(
+        value = DateRange::class,
+        names = ["THREE_DAYS", "ONE_WEEK", "ONE_MONTH", "THREE_MONTHS", "SIX_MONTHS", "ONE_YEAR"],
+    )
+    fun `should sample the configured dates for each predefined range`(dateRange: DateRange) {
+        val today = LocalDate.now(clock)
+        val from = today.minusDays(dateRange.days!!.toLong())
+        val sampleDatesSlot = slot<List<LocalDate>>()
+
+        every {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(capture(sampleDatesSlot))
+        } answers {
+            listOf(
+                DateBalanceEntity(date = sampleDatesSlot.captured.first(), balance = BigDecimal("100")),
+                DateBalanceEntity(date = sampleDatesSlot.captured.last(), balance = BigDecimal("200")),
+            )
+        }
+
+        val result = dateBalanceService.retrieveDatesBalance(dateRange)
+
+        assertThat(sampleDatesSlot.captured).hasSize(dateRange.targetPoints)
+        assertThat(sampleDatesSlot.captured.first()).isEqualTo(from)
+        assertThat(sampleDatesSlot.captured.last()).isEqualTo(today)
+        assertThat(sampleDatesSlot.captured).isSorted
+        assertThat(result.balances.map { it.date }).containsExactly(from, today)
+        assertThat(result.percentageChange).isEqualTo(100.0)
+        assertThat(result.absoluteChange).isEqualTo("100.00")
+    }
+
+    @Test
+    fun `should return empty historical response when ALL has fewer than two dates`() {
+        val balance = DateBalanceEntity(date = LocalDate.now(clock), balance = BigDecimal("100"))
+
+        every { dateBalanceRepository.findFirstByOrderByDateAsc() } returns balance
+        every { dateBalanceRepository.findFirstByOrderByDateDesc() } returns balance
+
+        val result = dateBalanceService.retrieveDatesBalance(DateRange.ALL)
+
+        assertThat(result).isEqualTo(
+            HistoricalBalanceResponse(
+                balances = emptyList(),
+                percentageChange = BigDecimal.ZERO,
+                absoluteChange = BigDecimal.ZERO,
+            ),
+        )
+        verify(exactly = 0) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
+    }
+
+    @Test
+    fun `should calculate a one hundred percent change when the oldest balance is zero`() {
+        val yesterday = LocalDate.now(clock).minusDays(1)
+        val today = LocalDate.now(clock)
+
+        every {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(any())
+        } returns listOf(
+            DateBalanceEntity(date = yesterday, balance = BigDecimal.ZERO),
+            DateBalanceEntity(date = today, balance = BigDecimal("12.34")),
+        )
+
+        val result = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
+
+        assertThat(result.percentageChange).isEqualTo(100.0)
+        assertThat(result.absoluteChange).isEqualTo("12.34")
     }
 
     private fun holding(

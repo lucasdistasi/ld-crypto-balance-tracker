@@ -5,12 +5,14 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.cache.CacheManager
 import org.springframework.cache.annotation.EnableCaching
@@ -61,6 +63,7 @@ class RedisCacheConfig {
             objectMapper,
             Duration.ofMinutes(5)
         ),
+        DATE_BALANCE_RANGE_CACHE to cacheConfig<HistoricalBalanceResponse>(objectMapper, Duration.ofMinutes(5)),
     )
 
     private inline fun <reified T : Any> cacheConfig(

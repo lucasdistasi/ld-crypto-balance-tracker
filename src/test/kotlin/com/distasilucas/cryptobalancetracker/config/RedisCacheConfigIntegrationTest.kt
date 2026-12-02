@@ -6,6 +6,7 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
@@ -31,6 +32,7 @@ class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
             CRYPTOS_BY_IDS_CACHE,
             TOP_24H_GAINER_CACHE,
             CRYPTO_TRANSACTION_HOLDINGS_CACHE,
+            DATE_BALANCE_RANGE_CACHE,
         )
 
         assertThat(cacheManager).isNotNull

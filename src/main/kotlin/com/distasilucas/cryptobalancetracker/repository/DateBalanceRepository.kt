@@ -14,6 +14,12 @@ interface DateBalanceRepository : JpaRepository<DateBalanceEntity, UUID> {
 
     fun findByDate(date: LocalDate): DateBalanceEntity?
 
+    fun findFirstByOrderByDateAsc(): DateBalanceEntity?
+
+    fun findFirstByOrderByDateDesc(): DateBalanceEntity?
+
+    fun findAllByDateInOrderByDateAsc(dates: List<LocalDate>): List<DateBalanceEntity>
+
     /**
      * Writes the balance for a date atomically, so concurrent writers update the same row.
      */
