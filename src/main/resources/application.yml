@@ -57,6 +57,9 @@ app:
     enabled: ${REDIS_ENABLED:false}
   timezone: ${APP_TIMEZONE:UTC}
   scheduler:
+    date-balance:
+      every: ${SCHEDULER_DATE_BALANCE_EVERY:210s}
+      delayed: ${SCHEDULER_DATE_BALANCE_DELAYED:10s}
     outbox-cleanup:
       every: ${SCHEDULER_OUTBOX_CLEANUP_EVERY:3h}
       delayed: ${SCHEDULER_OUTBOX_CLEANUP_DELAYED:10s}
