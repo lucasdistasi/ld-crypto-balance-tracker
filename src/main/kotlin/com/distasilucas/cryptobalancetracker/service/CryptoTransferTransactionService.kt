@@ -32,7 +32,7 @@ class CryptoTransferTransactionService(
     private val cacheManager: CacheManager,
 ) {
 
-    private val log = KotlinLogging.logger("CryptoTransferService")
+    private val log = KotlinLogging.logger {}
 
     @Transactional
     fun transfer(
@@ -80,27 +80,27 @@ class CryptoTransferTransactionService(
 
         ensureSufficientBalance(sourceHolding, quantities.sourceAssetDebit, sourcePlatform.name)
 
-        val separateFeeHolding = if (fee != null && !feeIsTransferAsset) {
-            lockedHoldings[requireNotNull(feeAssetKey)]
+        val separateFeeDebit = fee?.takeIf { !feeIsTransferAsset }?.let { separateFee ->
+            val feeHoldingKey = HoldingKey(
+                sourcePlatformId,
+                AssetKey(separateFee.asset.coinGeckoId, separateFee.asset.coinMarketCapId),
+            )
+            val feeHolding = lockedHoldings[feeHoldingKey]
                 ?: throw ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
-                    "No balance for fee crypto '${fee.asset.coinGeckoId}' on platform '${sourcePlatform.name}'",
+                    "No balance for fee crypto '${separateFee.asset.coinGeckoId}' on platform '${sourcePlatform.name}'",
                 )
-        } else {
-            null
-        }
-
-        if (separateFeeHolding != null) {
-            ensureSufficientBalance(separateFeeHolding, fee!!.amount, sourcePlatform.name)
+            ensureSufficientBalance(feeHolding, separateFee.amount, sourcePlatform.name)
+            feeHolding to separateFee.amount
         }
 
         val destinationHolding = lockedHoldings[targetAssetKey]
         val sourceRemaining = sourceHolding.holding.subtract(quantities.sourceAssetDebit)
         updateOrDeleteHolding(sourceHolding, sourceRemaining)
 
-        if (separateFeeHolding != null) {
-            val feeRemaining = separateFeeHolding.holding.subtract(requireNotNull(fee).amount)
-            updateOrDeleteHolding(separateFeeHolding, feeRemaining)
+        separateFeeDebit?.let { (feeHolding, feeAmount) ->
+            val feeRemaining = feeHolding.holding.subtract(feeAmount)
+            updateOrDeleteHolding(feeHolding, feeRemaining)
         }
 
         if (destinationHolding == null) {
@@ -109,7 +109,7 @@ class CryptoTransferTransactionService(
                 sourceAsset.coinGeckoId,
                 sourceAsset.coinMarketCapId,
                 quantities.destinationCredit,
-                targetPlatform.id!!,
+                command.targetPlatformId,
             )
         } else {
             destinationHolding.holding = destinationHolding.holding.add(quantities.destinationCredit)
@@ -220,7 +220,7 @@ class CryptoTransferTransactionService(
     }
 
     private fun updateOrDeleteHolding(holding: CryptoHoldingEntity, remaining: BigDecimal) {
-        if (remaining.compareTo(BigDecimal.ZERO) == 0) {
+        if (remaining.signum() == 0) {
             cryptoHoldingRepository.delete(holding)
         } else {
             holding.holding = remaining
