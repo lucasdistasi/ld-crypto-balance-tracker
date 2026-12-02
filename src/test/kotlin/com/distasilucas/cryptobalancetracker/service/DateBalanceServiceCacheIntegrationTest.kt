@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
+import com.distasilucas.cryptobalancetracker.constants.BALANCE_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.model.DateRange
@@ -38,7 +39,39 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
 
     @AfterEach
     fun clearCache() {
+        cacheManager.getCache(BALANCE_SUMMARY_CACHE)?.clear()
         cacheManager.getCache(DATE_BALANCE_RANGE_CACHE)?.clear()
+    }
+
+    @Test
+    fun `should cache balance summary and evict it when today's balance is upserted`() {
+        val today = LocalDate.now(clock)
+        val yesterday = today.minusDays(1)
+        val initialTodayBalance = DateBalanceEntity(date = today, balance = BigDecimal("100"))
+        val updatedTodayBalance = DateBalanceEntity(date = today, balance = BigDecimal("200"))
+        val yesterdayBalance = DateBalanceEntity(date = yesterday, balance = BigDecimal("50"))
+
+        every { dateBalanceRepository.findByDate(today) } returnsMany listOf(initialTodayBalance, updatedTodayBalance)
+        every { dateBalanceRepository.findByDate(yesterday) } returns yesterdayBalance
+
+        val initialResult = dateBalanceService.retrieveBalanceSummary()
+        val cachedResult = dateBalanceService.retrieveBalanceSummary()
+
+        assertThat(cachedResult).isEqualTo(initialResult)
+        assertThat(initialResult.balance).isEqualTo("100.00")
+        verify(exactly = 1) { dateBalanceRepository.findByDate(today) }
+        verify(exactly = 1) { dateBalanceRepository.findByDate(yesterday) }
+
+        every { cryptoHoldingRepository.findAll() } returns emptyList()
+        justRun { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO) }
+
+        dateBalanceService.upsertTodayBalance()
+        val refreshedResult = dateBalanceService.retrieveBalanceSummary()
+
+        assertThat(refreshedResult.balance).isEqualTo("200.00")
+        assertThat(refreshedResult.netChange24h).isEqualTo("150.00")
+        verify(exactly = 2) { dateBalanceRepository.findByDate(today) }
+        verify(exactly = 2) { dateBalanceRepository.findByDate(yesterday) }
     }
 
     @Test

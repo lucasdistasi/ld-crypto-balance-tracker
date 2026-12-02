@@ -6,6 +6,7 @@ import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.DateRange
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
+import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.DateBalance
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
@@ -15,6 +16,7 @@ import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import io.mockk.verifySequence
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.params.ParameterizedTest
@@ -38,6 +40,105 @@ class DateBalanceServiceTest {
         cryptoService,
         dateBalanceRepository,
     )
+
+    @Test
+    fun `should calculate 24h changes from the stored today and yesterday balances`() {
+        val today = LocalDate.now(clock)
+        val yesterday = today.minusDays(1)
+
+        every {
+            dateBalanceRepository.findByDate(today)
+        } returns DateBalanceEntity(date = today, balance = BigDecimal("200"))
+        every {
+            dateBalanceRepository.findByDate(yesterday)
+        } returns DateBalanceEntity(date = yesterday, balance = BigDecimal("150"))
+
+        val result = dateBalanceService.retrieveBalanceSummary()
+
+        assertThat(result).isEqualTo(
+            BalanceSummaryResponse(
+                balance = "200.00",
+                netChange24h = "50.00",
+                percentChange24h = 33.33,
+            ),
+        )
+        verifySequence {
+            dateBalanceRepository.findByDate(today)
+            dateBalanceRepository.findByDate(yesterday)
+        }
+        verify(exactly = 0) { cryptoHoldingRepository.findAll() }
+    }
+
+    @Test
+    fun `should calculate today's balance from holdings when no daily balance exists`() {
+        val today = LocalDate.now(clock)
+        val yesterday = today.minusDays(1)
+
+        every { dateBalanceRepository.findByDate(today) } returns null
+        every { cryptoHoldingRepository.findAll() } returns listOf(holding("bitcoin", 1L, "0.5", "BINANCE"))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse("bitcoin", "40000"))
+        every {
+            dateBalanceRepository.findByDate(yesterday)
+        } returns DateBalanceEntity(date = yesterday, balance = BigDecimal("15000"))
+
+        val result = dateBalanceService.retrieveBalanceSummary()
+
+        assertThat(result).isEqualTo(
+            BalanceSummaryResponse(
+                balance = "20000.00",
+                netChange24h = "5000.00",
+                percentChange24h = 33.33,
+            ),
+        )
+        verifySequence {
+            dateBalanceRepository.findByDate(today)
+            cryptoHoldingRepository.findAll()
+            cryptoService.retrieveAllByIds(setOf("bitcoin"))
+            dateBalanceRepository.findByDate(yesterday)
+        }
+    }
+
+    @Test
+    fun `should report the full balance as net change when yesterday's balance is missing`() {
+        val today = LocalDate.now(clock)
+        val yesterday = today.minusDays(1)
+
+        every {
+            dateBalanceRepository.findByDate(today)
+        } returns DateBalanceEntity(date = today, balance = BigDecimal("123.45"))
+        every { dateBalanceRepository.findByDate(yesterday) } returns null
+
+        val result = dateBalanceService.retrieveBalanceSummary()
+
+        assertThat(result).isEqualTo(
+            BalanceSummaryResponse(
+                balance = "123.45",
+                netChange24h = "123.45",
+                percentChange24h = 100.0,
+            ),
+        )
+    }
+
+    @Test
+    fun `should return zero balance and changes when there is no history or holdings`() {
+        val today = LocalDate.now(clock)
+        val yesterday = today.minusDays(1)
+
+        every { dateBalanceRepository.findByDate(today) } returns null
+        every { dateBalanceRepository.findByDate(yesterday) } returns null
+        every { cryptoHoldingRepository.findAll() } returns emptyList()
+
+        val result = dateBalanceService.retrieveBalanceSummary()
+
+        assertThat(result).isEqualTo(
+            BalanceSummaryResponse(
+                balance = "0.00",
+                netChange24h = "0.00",
+                percentChange24h = 0.0,
+            ),
+        )
+        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+    }
 
     @Test
     fun `should calculate and upsert total USD balance across holdings`() {

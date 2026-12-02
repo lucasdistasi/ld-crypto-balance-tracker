@@ -1,9 +1,11 @@
 package com.distasilucas.cryptobalancetracker.service
 
+import com.distasilucas.cryptobalancetracker.constants.BALANCE_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.model.DateRange
+import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.DateBalance
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
@@ -11,6 +13,7 @@ import com.distasilucas.cryptobalancetracker.repository.DateBalanceRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
+import org.springframework.cache.annotation.Caching
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
 import java.math.RoundingMode
@@ -32,6 +35,25 @@ class DateBalanceService(
 
     private val log = KotlinLogging.logger("DateBalanceService")
 
+    @Cacheable(cacheNames = [BALANCE_SUMMARY_CACHE], sync = true)
+    fun retrieveBalanceSummary(): BalanceSummaryResponse {
+        log.debug { "Retrieving daily balance summary" }
+
+        val today = LocalDate.now(clock)
+        val todayBalance = dateBalanceRepository.findByDate(today)?.balance
+            ?: calculateBalance(cryptoHoldingRepository.findAll().toList())
+        val yesterdayBalance = dateBalanceRepository.findByDate(today.minusDays(1))?.balance
+
+        val (netChange, percentChange) = if (yesterdayBalance == null) {
+            calculateChangeWithoutYesterday(todayBalance)
+        } else {
+            val netChange = todayBalance.subtract(yesterdayBalance)
+            netChange to calculatePercentageChange(todayBalance, yesterdayBalance)
+        }
+
+        return BalanceSummaryResponse(todayBalance, netChange, percentChange)
+    }
+
     @Cacheable(cacheNames = [DATE_BALANCE_RANGE_CACHE], key = "#dateRange", sync = true)
     fun retrieveDatesBalance(dateRange: DateRange): HistoricalBalanceResponse {
         log.debug { "Retrieving dates balance for DateRange $dateRange" }
@@ -51,11 +73,16 @@ class DateBalanceService(
         )
     }
 
-    @CacheEvict(cacheNames = [DATE_BALANCE_RANGE_CACHE], allEntries = true)
+    @Caching(
+        evict = [
+            CacheEvict(cacheNames = [BALANCE_SUMMARY_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [DATE_BALANCE_RANGE_CACHE], allEntries = true),
+        ],
+    )
     fun upsertTodayBalance() {
         val today = LocalDate.now(clock)
         val holdings = cryptoHoldingRepository.findAll().toList()
-        val balance = calculateUsdBalance(holdings)
+        val balance = calculateBalance(holdings)
 
         dateBalanceRepository.upsert(UUID.randomUUID(), today, balance)
         log.debug { "Upserted daily balance for $today: $balance" }
@@ -126,13 +153,20 @@ class DateBalanceService(
             .divide(oldBalance, 2, RoundingMode.HALF_UP)
     }
 
+    private fun calculateChangeWithoutYesterday(todayBalance: BigDecimal): Pair<BigDecimal, BigDecimal> =
+        if (todayBalance.compareTo(BigDecimal.ZERO) == 0) {
+            BigDecimal.ZERO to BigDecimal.ZERO
+        } else {
+            todayBalance to BigDecimal("100.00")
+        }
+
     private fun emptyHistoricalBalanceResponse() = HistoricalBalanceResponse(
         balances = emptyList(),
         percentageChange = BigDecimal.ZERO,
         absoluteChange = BigDecimal.ZERO,
     )
 
-    private fun calculateUsdBalance(holdings: List<CryptoHoldingEntity>): BigDecimal {
+    private fun calculateBalance(holdings: List<CryptoHoldingEntity>): BigDecimal {
         if (holdings.isEmpty()) {
             return BigDecimal.ZERO
         }
@@ -143,7 +177,7 @@ class DateBalanceService(
 
         if (missingCryptoIds.isNotEmpty()) {
             log.warn {
-                "Unable to calculate complete daily USD balance: prices missing for $missingCryptoIds; " +
+                "Unable to calculate complete daily balance: prices missing for $missingCryptoIds; " +
                     "omitting those holdings from the saved balance"
             }
         }
