@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller.swagger
 
 import com.distasilucas.cryptobalancetracker.model.DateRange
+import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import io.swagger.v3.oas.annotations.Operation
@@ -12,8 +13,51 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.ResponseEntity
 
-@Tag(name = "Date Balance Controller", description = "Historical crypto balance queries")
+@Tag(name = "Date Balance Controller", description = "Crypto balance summaries and historical balance queries")
 interface DateBalanceControllerAPI {
+
+    @Operation(
+        summary = "Retrieve the total crypto balance and 24-hour change",
+        description = "Returns today's USD balance, its net change from yesterday, and its percentage change.",
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "Balance summary returned successfully",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = BalanceSummaryResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "balance": "320.10",
+                      "netChange24h": "25.00",
+                      "percentChange24h": 8.47
+                    }
+                """,
+            )],
+        )],
+    )
+    @ApiResponse(responseCode = "204", description = "No current balance or holdings exist")
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "detail": "An unknown error occurred",
+                  "errors": ["An unknown error occurred"]
+                }
+                """
+            )]
+        )]
+    )
+    fun retrieveBalanceSummary(): ResponseEntity<BalanceSummaryResponse>
 
     @Operation(
         summary = "Retrieve historical crypto balances",
@@ -71,11 +115,22 @@ interface DateBalanceControllerAPI {
     )
     @ApiResponse(
         responseCode = "500",
-        description = "Unexpected server error",
+        description = "Unknown error",
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
-        )],
+            examples = [ExampleObject(
+                value = """
+                {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "detail": "An unknown error occurred",
+                  "errors": ["An unknown error occurred"]
+                }
+                """
+            )]
+        )]
     )
     fun retrieveDatesBalance(
         @Parameter(

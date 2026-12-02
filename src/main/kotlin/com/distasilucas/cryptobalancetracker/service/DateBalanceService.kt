@@ -35,13 +35,20 @@ class DateBalanceService(
 
     private val log = KotlinLogging.logger("DateBalanceService")
 
-    @Cacheable(cacheNames = [BALANCE_SUMMARY_CACHE], sync = true)
-    fun retrieveBalanceSummary(): BalanceSummaryResponse {
+    @Cacheable(cacheNames = [BALANCE_SUMMARY_CACHE], unless = "#result == null")
+    fun retrieveBalanceSummary(): BalanceSummaryResponse? {
         log.debug { "Retrieving daily balance summary" }
 
         val today = LocalDate.now(clock)
-        val todayBalance = dateBalanceRepository.findByDate(today)?.balance
-            ?: calculateBalance(cryptoHoldingRepository.findAll().toList())
+        val todayEntity = dateBalanceRepository.findByDate(today)
+        val currentHoldings = if (todayEntity == null) cryptoHoldingRepository.findAll().toList() else null
+
+        if (todayEntity == null && currentHoldings.isNullOrEmpty()) {
+            log.debug { "No current balance or holdings found" }
+            return null
+        }
+
+        val todayBalance = todayEntity?.balance ?: calculateBalance(currentHoldings.orEmpty())
         val yesterdayBalance = dateBalanceRepository.findByDate(today.minusDays(1))?.balance
 
         val (netChange, percentChange) = if (yesterdayBalance == null) {

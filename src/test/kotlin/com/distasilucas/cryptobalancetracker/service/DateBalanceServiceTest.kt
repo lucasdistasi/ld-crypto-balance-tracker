@@ -120,24 +120,17 @@ class DateBalanceServiceTest {
     }
 
     @Test
-    fun `should return zero balance and changes when there is no history or holdings`() {
+    fun `should return no balance summary when there is no current history or holdings`() {
         val today = LocalDate.now(clock)
-        val yesterday = today.minusDays(1)
 
         every { dateBalanceRepository.findByDate(today) } returns null
-        every { dateBalanceRepository.findByDate(yesterday) } returns null
         every { cryptoHoldingRepository.findAll() } returns emptyList()
 
         val result = dateBalanceService.retrieveBalanceSummary()
 
-        assertThat(result).isEqualTo(
-            BalanceSummaryResponse(
-                balance = "0.00",
-                netChange24h = "0.00",
-                percentChange24h = 0.0,
-            ),
-        )
+        assertThat(result).isNull()
         verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+        verify(exactly = 0) { dateBalanceRepository.findByDate(today.minusDays(1)) }
     }
 
     @Test

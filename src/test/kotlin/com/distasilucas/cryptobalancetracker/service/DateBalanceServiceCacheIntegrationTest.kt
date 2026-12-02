@@ -44,6 +44,19 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
     }
 
     @Test
+    fun `should not cache a missing balance summary`() {
+        val today = LocalDate.now(clock)
+
+        every { dateBalanceRepository.findByDate(today) } returns null
+        every { cryptoHoldingRepository.findAll() } returns emptyList()
+
+        assertThat(dateBalanceService.retrieveBalanceSummary()).isNull()
+        assertThat(dateBalanceService.retrieveBalanceSummary()).isNull()
+        verify(exactly = 2) { dateBalanceRepository.findByDate(today) }
+        verify(exactly = 2) { cryptoHoldingRepository.findAll() }
+    }
+
+    @Test
     fun `should cache balance summary and evict it when today's balance is upserted`() {
         val today = LocalDate.now(clock)
         val yesterday = today.minusDays(1)
@@ -54,8 +67,8 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         every { dateBalanceRepository.findByDate(today) } returnsMany listOf(initialTodayBalance, updatedTodayBalance)
         every { dateBalanceRepository.findByDate(yesterday) } returns yesterdayBalance
 
-        val initialResult = dateBalanceService.retrieveBalanceSummary()
-        val cachedResult = dateBalanceService.retrieveBalanceSummary()
+        val initialResult = requireNotNull(dateBalanceService.retrieveBalanceSummary())
+        val cachedResult = requireNotNull(dateBalanceService.retrieveBalanceSummary())
 
         assertThat(cachedResult).isEqualTo(initialResult)
         assertThat(initialResult.balance).isEqualTo("100.00")
@@ -66,7 +79,7 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         justRun { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO) }
 
         dateBalanceService.upsertTodayBalance()
-        val refreshedResult = dateBalanceService.retrieveBalanceSummary()
+        val refreshedResult = requireNotNull(dateBalanceService.retrieveBalanceSummary())
 
         assertThat(refreshedResult.balance).isEqualTo("200.00")
         assertThat(refreshedResult.netChange24h).isEqualTo("150.00")

@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.controller.mvc
 
 import com.distasilucas.cryptobalancetracker.controller.DateBalanceController
 import com.distasilucas.cryptobalancetracker.model.DateRange
+import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.DateBalance
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.service.DateBalanceService
@@ -23,6 +24,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 private const val DATE_BALANCES_ENDPOINT = "/v1/insights/dates-balances"
+private const val TOTAL_BALANCE_ENDPOINT = "/v1/total-balance"
 
 @ExtendWith(SpringExtension::class)
 @WebMvcTest(DateBalanceController::class)
@@ -38,6 +40,40 @@ class DateBalanceControllerMvcTest {
     fun enforceStrictMocking() {
         confirmVerified(dateBalanceServiceMock)
         checkUnnecessaryStub(dateBalanceServiceMock)
+    }
+
+    @Test
+    fun `should return the total balance summary`() {
+        val expectedJson = """
+            {
+              "balance": "320.10",
+              "netChange24h": "25.00",
+              "percentChange24h": 8.47
+            }
+        """
+
+        every {
+            dateBalanceServiceMock.retrieveBalanceSummary()
+        } returns BalanceSummaryResponse("320.10", "25.00", 8.47)
+
+        mockMvc.get(TOTAL_BALANCE_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { dateBalanceServiceMock.retrieveBalanceSummary() }
+    }
+
+    @Test
+    fun `should return no content when there is no total balance summary`() {
+        every { dateBalanceServiceMock.retrieveBalanceSummary() } returns null
+
+        mockMvc.get(TOTAL_BALANCE_ENDPOINT).andExpect {
+            status { isNoContent() }
+            content { string("") }
+        }
+
+        verify(exactly = 1) { dateBalanceServiceMock.retrieveBalanceSummary() }
     }
 
     @Test
