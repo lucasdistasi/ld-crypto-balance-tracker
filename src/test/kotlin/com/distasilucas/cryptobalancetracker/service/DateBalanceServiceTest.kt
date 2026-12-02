@@ -147,6 +147,47 @@ class DateBalanceServiceTest {
         }
     }
 
+    @Test
+    fun `should return empty historical response when the requested range has no records`() {
+        val today = LocalDate.now(clock)
+
+        every {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(any())
+        } returns emptyList()
+
+        val result = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
+
+        assertThat(result).isEqualTo(
+            HistoricalBalanceResponse(
+                balances = emptyList(),
+                percentageChange = BigDecimal.ZERO,
+                absoluteChange = BigDecimal.ZERO,
+            ),
+        )
+        verify(exactly = 1) {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
+        }
+    }
+
+    @Test
+    fun `should return empty historical response when the requested range has only one record`() {
+        val today = LocalDate.now(clock)
+
+        every {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(any())
+        } returns listOf(DateBalanceEntity(date = today, balance = BigDecimal("100")))
+
+        val result = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
+
+        assertThat(result).isEqualTo(
+            HistoricalBalanceResponse(
+                balances = emptyList(),
+                percentageChange = BigDecimal.ZERO,
+                absoluteChange = BigDecimal.ZERO,
+            ),
+        )
+    }
+
     @ParameterizedTest
     @EnumSource(
         value = DateRange::class,
