@@ -5,8 +5,6 @@ import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.command.CryptoReference
 import com.distasilucas.cryptobalancetracker.model.command.TransferCryptoCommand
 import com.distasilucas.cryptobalancetracker.model.command.TransferFeeCommand
-import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
-import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.CryptoTransactionIdempotencyRepository
 import com.distasilucas.cryptobalancetracker.repository.TransferSourceReference
@@ -26,13 +24,11 @@ import java.util.*
 class CryptoTransferServiceTest {
 
     private val platformService = mockk<PlatformService>()
-    private val cryptoService = mockk<CryptoService>()
     private val holdingRepository = mockk<CryptoHoldingRepository>()
     private val idempotencyRepository = mockk<CryptoTransactionIdempotencyRepository>()
     private val cacheManager = mockk<CacheManager>(relaxed = true)
-    private val service = CryptoTransferService(
+    private val service = CryptoTransferTransactionService(
         platformService,
-        cryptoService,
         holdingRepository,
         idempotencyRepository,
         cacheManager,
@@ -59,9 +55,7 @@ class CryptoTransferServiceTest {
         )
         stubHoldings(source, destination)
 
-        every { cryptoService.retrieveCryptoByIds("ethereum", 1027L) } returns cryptoResponse("ethereum")
-
-        service.transfer(command)
+        service.transfer(command, sourceReference(source), sourcePlatform)
 
         assertThat(source.holding).isEqualByComparingTo("0.5")
         assertThat(destination.holding).isEqualByComparingTo("2.99")
@@ -79,13 +73,12 @@ class CryptoTransferServiceTest {
         )
         stubHoldings(source)
 
-        every { cryptoService.retrieveCryptoByIds("ethereum", 1027L) } returns cryptoResponse("ethereum")
         justRun { holdingRepository.delete(source) }
         every {
             holdingRepository.upsertHolding(any(), "ethereum", 1027L, BigDecimal("1"), targetPlatformId)
         } returns Unit
 
-        service.transfer(command)
+        service.transfer(command, sourceReference(source), sourcePlatform)
 
         verify(exactly = 1) { holdingRepository.delete(source) }
         verify(exactly = 1) {
@@ -105,9 +98,7 @@ class CryptoTransferServiceTest {
         )
         stubHoldings(source, feeHolding, destination)
 
-        every { cryptoService.retrieveCryptoByIds("ethereum", 1027L) } returns cryptoResponse("ethereum")
-
-        service.transfer(command)
+        service.transfer(command, sourceReference(source), sourcePlatform)
 
         assertThat(source.holding).isEqualByComparingTo("0.5")
         assertThat(feeHolding.holding).isEqualByComparingTo("0.04")
@@ -125,13 +116,12 @@ class CryptoTransferServiceTest {
             holdingRepository.upsertHolding(any(), "render-token", 5690L, BigDecimal("0.3"), targetPlatformId)
         } returns Unit
 
-        service.transfer(command)
+        service.transfer(command, sourceReference(source), sourcePlatform)
 
         assertThat(source.holding).isEqualByComparingTo("0.5")
         verify(exactly = 1) {
             holdingRepository.upsertHolding(any(), "render-token", 5690L, BigDecimal("0.3"), targetPlatformId)
         }
-        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
     }
 
     @Test
@@ -144,9 +134,9 @@ class CryptoTransferServiceTest {
         )
         stubHoldings(source)
 
-        every { cryptoService.retrieveCryptoByIds("ethereum", 1027L) } returns cryptoResponse("ethereum")
-
-        val exception = assertThrows<ResponseStatusException> { service.transfer(command) }
+        val exception = assertThrows<ResponseStatusException> {
+            service.transfer(command, sourceReference(source), sourcePlatform)
+        }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(exception.reason).contains("must be greater than the fee amount")
@@ -164,9 +154,9 @@ class CryptoTransferServiceTest {
         )
         stubHoldings(source, feeHolding)
 
-        every { cryptoService.retrieveCryptoByIds("ethereum", 1027L) } returns cryptoResponse("ethereum")
-
-        val exception = assertThrows<ResponseStatusException> { service.transfer(command) }
+        val exception = assertThrows<ResponseStatusException> {
+            service.transfer(command, sourceReference(source), sourcePlatform)
+        }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(exception.reason).contains("Insufficient balance for crypto 'ethereum'")
@@ -179,13 +169,12 @@ class CryptoTransferServiceTest {
     fun `should reject transfer to the source platform`() {
         val source = holding(sourceHoldingId, "ethereum", 1027L, "1", sourcePlatform)
 
-        every {
-            holdingRepository.findTransferSourceReferenceById(sourceHoldingId)
-        } returns sourceReference(source)
-        every { platformService.getPlatformEntityByIdOrThrow(sourcePlatformId) } returns sourcePlatform
-
         val exception = assertThrows<ResponseStatusException> {
-            service.transfer(command(quantity = "1", targetId = sourcePlatformId, fee = null))
+            service.transfer(
+                command(quantity = "1", targetId = sourcePlatformId, fee = null),
+                sourceReference(source),
+                sourcePlatform,
+            )
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
@@ -197,11 +186,6 @@ class CryptoTransferServiceTest {
         val source = holdings.first { it.id == sourceHoldingId }
         val holdingByKey = holdings.associateBy(::key)
 
-        every {
-            holdingRepository.findTransferSourceReferenceById(sourceHoldingId)
-        } returns sourceReference(source)
-        every { platformService.getPlatformEntityByIdOrThrow(sourcePlatformId) } returns sourcePlatform
-        every { platformService.getPlatformEntityByIdOrThrow(targetPlatformId) } returns targetPlatform
         every { platformService.getPlatformEntityForUpdateOrThrow(targetPlatformId) } returns targetPlatform
         every {
             holdingRepository.findHoldingForUpdate(any(), any(), any())
@@ -256,13 +240,4 @@ class CryptoTransferServiceTest {
         asset = CryptoReference(coingeckoId, coinMarketCapId),
     )
 
-    private fun cryptoResponse(coingeckoId: String) = CryptoResponse(
-        name = coingeckoId,
-        coingeckoId = coingeckoId,
-        symbol = coingeckoId.uppercase(),
-        image = null,
-        price = "1.00",
-        priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
-        isStablecoin = false,
-    )
 }

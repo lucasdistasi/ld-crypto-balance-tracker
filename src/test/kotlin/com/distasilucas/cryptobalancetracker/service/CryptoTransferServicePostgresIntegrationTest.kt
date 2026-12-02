@@ -22,6 +22,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
 import org.springframework.http.HttpStatus
 import org.springframework.test.context.ActiveProfiles
+import org.springframework.transaction.support.TransactionSynchronizationManager
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.util.UUID
@@ -150,6 +151,34 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
         assertThat(exception.reason).contains("different transfer")
         assertHolding("render-token", 5690L, sourcePlatform, "0.5")
         assertHolding("render-token", 5690L, targetPlatform, "0.3")
+    }
+
+    @Test
+    fun `should resolve fee asset metadata outside the balance transaction and preserve retry idempotency`() {
+        insertHolding("render-token", 5690L, "1.5", sourcePlatform)
+        insertHolding("ethereum", 1027L, "0.05", sourcePlatform)
+        val sourceHoldingId = holdingId("render-token", 5690L, sourcePlatform)
+        val command = command(
+            holdingId = sourceHoldingId,
+            quantity = "1",
+            fee = fee("0.01", "ethereum", 1027L),
+            key = "fee-resolution-outside-transaction",
+        )
+
+        every {
+            cryptoServiceMock.retrieveCryptoByIds("ethereum", 1027L)
+        } answers {
+            assertThat(TransactionSynchronizationManager.isActualTransactionActive()).isFalse()
+            cryptoResponse("ethereum", "ETH")
+        }
+
+        cryptoTransferService.transfer(command)
+        cryptoTransferService.transfer(command.copy(quantityToTransfer = BigDecimal("1.0")))
+
+        assertHolding("render-token", 5690L, sourcePlatform, "0.5")
+        assertHolding("ethereum", 1027L, sourcePlatform, "0.04")
+        assertHolding("render-token", 5690L, targetPlatform, "1")
+        io.mockk.verify(exactly = 1) { cryptoServiceMock.retrieveCryptoByIds("ethereum", 1027L) }
     }
 
     @Test
