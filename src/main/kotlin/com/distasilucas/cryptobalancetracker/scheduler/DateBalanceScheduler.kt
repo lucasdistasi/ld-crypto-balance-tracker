@@ -21,7 +21,7 @@ class DateBalanceScheduler(
         initialDelayString = "\${app.scheduler.date-balance.delayed}",
     )
     fun updateDateBalance() {
-        log.info { "Running scheduler to upsert daily USD balance" }
+        log.info { "Running scheduler to upsert daily balance" }
         dateBalanceService.upsertTodayBalance()
     }
 }

@@ -20,9 +20,9 @@ class DateBalanceEntity(
     @Column(name = "date", nullable = false, unique = true)
     var date: LocalDate,
 
-    @Column(name = "usd_balance", nullable = false, precision = 19, scale = 4)
-    var usdBalance: BigDecimal,
+    @Column(name = "balance", nullable = false, precision = 19, scale = 4)
+    var balance: BigDecimal,
 ) {
 
-    override fun toString() = "DateBalanceEntity(id=$id, date=$date, usdBalance=$usdBalance)"
+    override fun toString() = "DateBalanceEntity(id=$id, date=$date, balance=$balance)"
 }

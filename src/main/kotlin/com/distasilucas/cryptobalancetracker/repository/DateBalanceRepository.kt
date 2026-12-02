@@ -21,16 +21,16 @@ interface DateBalanceRepository : JpaRepository<DateBalanceEntity, UUID> {
     @Transactional
     @Query(
         value = """
-            INSERT INTO dates_balance (id, date, usd_balance)
-            VALUES (:id, :date, :usdBalance)
+            INSERT INTO dates_balance (id, date, balance)
+            VALUES (:id, :date, :balance)
             ON CONFLICT (date)
-            DO UPDATE SET usd_balance = EXCLUDED.usd_balance
+            DO UPDATE SET balance = EXCLUDED.balance
         """,
         nativeQuery = true,
     )
     fun upsert(
         @Param("id") id: UUID,
         @Param("date") date: LocalDate,
-        @Param("usdBalance") usdBalance: BigDecimal,
+        @Param("balance") balance: BigDecimal,
     )
 }

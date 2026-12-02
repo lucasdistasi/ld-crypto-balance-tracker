@@ -13,7 +13,6 @@ import io.mockk.slot
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
-import org.junit.jupiter.api.assertThrows
 import java.math.BigDecimal
 import java.time.Clock
 import java.time.Instant
@@ -84,21 +83,30 @@ class DateBalanceServiceTest {
     }
 
     @Test
-    fun `should not persist an incomplete balance when a holding has no price`() {
-        every { cryptoHoldingRepository.findAll() } returns listOf(
+    fun `should persist the available balance when a holding has no price`() {
+        val idSlot = slot<UUID>()
+        val dateSlot = slot<LocalDate>()
+        val balanceSlot = slot<BigDecimal>()
+
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns listOf(
             holding("bitcoin", 1L, "1", "BINANCE"),
             holding("ethereum", 1027L, "2", "BINANCE"),
         )
         every { cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum")) } returns listOf(
             cryptoResponse("bitcoin", "40000"),
         )
-
-        val exception = assertThrows<IllegalStateException> {
-            dateBalanceService.upsertTodayBalance()
+        justRun {
+            dateBalanceRepository.upsert(capture(idSlot), capture(dateSlot), capture(balanceSlot))
         }
 
-        assertThat(exception.message).contains("ethereum")
-        verify(exactly = 0) { dateBalanceRepository.upsert(any(), any(), any()) }
+        dateBalanceService.upsertTodayBalance()
+
+        assertThat(idSlot.captured).isNotNull
+        assertThat(dateSlot.captured).isEqualTo(LocalDate.now(clock))
+        assertThat(balanceSlot.captured).isEqualByComparingTo("40000")
+        verify(exactly = 1) { dateBalanceRepository.upsert(idSlot.captured, dateSlot.captured, balanceSlot.captured) }
     }
 
     private fun holding(

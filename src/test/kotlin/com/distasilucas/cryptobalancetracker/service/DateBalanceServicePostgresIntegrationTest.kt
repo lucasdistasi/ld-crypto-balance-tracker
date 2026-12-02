@@ -75,7 +75,7 @@ class DateBalanceServicePostgresIntegrationTest : AbstractIntegrationTest(), Pos
         assertThat(first.id).isNotNull
         assertThat(updated.id).isEqualTo(first.id)
         assertThat(updated.date).isEqualTo(today)
-        assertThat(updated.usdBalance).isEqualByComparingTo(BigDecimal("250"))
+        assertThat(updated.balance).isEqualByComparingTo(BigDecimal("250"))
         assertThat(dateBalanceRepository.count()).isEqualTo(1)
     }
 

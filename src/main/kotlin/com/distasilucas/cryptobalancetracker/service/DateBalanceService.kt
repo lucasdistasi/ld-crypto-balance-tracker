@@ -22,11 +22,11 @@ class DateBalanceService(
 
     fun upsertTodayBalance() {
         val today = LocalDate.now(clock)
-        val holdings = cryptoHoldingRepository.findAll()
-        val usdBalance = calculateUsdBalance(holdings)
+        val holdings = cryptoHoldingRepository.findAll().toList()
+        val balance = calculateUsdBalance(holdings)
 
-        dateBalanceRepository.upsert(UUID.randomUUID(), today, usdBalance)
-        log.debug { "Upserted daily USD balance for $today: $usdBalance" }
+        dateBalanceRepository.upsert(UUID.randomUUID(), today, balance)
+        log.debug { "Upserted daily balance for $today: $balance" }
     }
 
     private fun calculateUsdBalance(holdings: List<CryptoHoldingEntity>): BigDecimal {
@@ -34,18 +34,22 @@ class DateBalanceService(
             return BigDecimal.ZERO
         }
 
-        val coinGeckoIds = holdings.mapTo(mutableSetOf()) { it.coinGeckoId }
+        val coinGeckoIds = holdings.map { it.coinGeckoId }.toSet()
         val cryptosById = cryptoService.retrieveAllByIds(coinGeckoIds).associateBy { it.coingeckoId }
         val missingCryptoIds = coinGeckoIds - cryptosById.keys
 
         if (missingCryptoIds.isNotEmpty()) {
-            throw IllegalStateException("Unable to calculate daily USD balance: prices missing for $missingCryptoIds")
+            log.warn {
+                "Unable to calculate complete daily USD balance: prices missing for $missingCryptoIds; " +
+                    "omitting those holdings from the saved balance"
+            }
         }
 
         return holdings.fold(BigDecimal.ZERO) { total, holding ->
-            val price = cryptosById.getValue(holding.coinGeckoId).price.toBigDecimalOrNull()
+            val crypto = cryptosById[holding.coinGeckoId] ?: return@fold total
+            val price = crypto.price.toBigDecimalOrNull()
                 ?: throw IllegalStateException(
-                    "Unable to calculate daily USD balance: invalid USD price for ${holding.coinGeckoId}",
+                    "Unable to calculate daily balance: invalid price for ${holding.coinGeckoId}",
                 )
 
             total + holding.holding.multiply(price)
