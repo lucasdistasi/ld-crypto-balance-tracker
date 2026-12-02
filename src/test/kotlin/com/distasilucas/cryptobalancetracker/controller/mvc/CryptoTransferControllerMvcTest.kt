@@ -13,6 +13,8 @@ import io.mockk.verify
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
 import org.springframework.http.MediaType.APPLICATION_JSON
@@ -133,6 +135,50 @@ class CryptoTransferControllerMvcTest(
             content = validPayload
                 .replace("\"coingeckoId\": \"ethereum\"", "\"coingeckoId\": null")
                 .replace("\"coinMarketCapId\": 1027", "\"coinMarketCapId\": null")
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["0", "-0.01"])
+    fun `should reject zero or negative transfer quantities`(quantity: String) {
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["Quantity to transfer must be greater than zero"]
+            }
+        """
+
+        mockMvc.post(TRANSFER_ENDPOINT) {
+            header("Idempotency-Key", TRANSFER_IDEMPOTENCY_KEY)
+            contentType = APPLICATION_JSON
+            content = validPayload.replace("\"quantityToTransfer\": \"1\"", "\"quantityToTransfer\": \"$quantity\"")
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["0", "-0.01"])
+    fun `should reject zero or negative fees when fee asset differs from the transferred asset`(amount: String) {
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["Fee amount must be greater than zero"]
+            }
+        """
+
+        mockMvc.post(TRANSFER_ENDPOINT) {
+            header("Idempotency-Key", TRANSFER_IDEMPOTENCY_KEY)
+            contentType = APPLICATION_JSON
+            content = validPayload.replace("\"amount\": \"0.01\"", "\"amount\": \"$amount\"")
         }.andExpect {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
