@@ -2,10 +2,14 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.PostgresContainerSupport
+import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
+import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.DateRange
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
+import com.distasilucas.cryptobalancetracker.model.response.DateBalance
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.DateBalanceRepository
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
@@ -15,6 +19,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.cache.CacheManager
 import org.springframework.test.context.ActiveProfiles
 import java.math.BigDecimal
 import java.time.Clock
@@ -38,6 +43,9 @@ class DateBalanceServicePostgresIntegrationTest : AbstractIntegrationTest(), Pos
     @Autowired
     private lateinit var clock: Clock
 
+    @Autowired
+    private lateinit var cacheManager: CacheManager
+
     @MockkBean
     private lateinit var cryptoServiceMock: CryptoService
 
@@ -48,6 +56,34 @@ class DateBalanceServicePostgresIntegrationTest : AbstractIntegrationTest(), Pos
         cryptoHoldingRepository.deleteAll()
         platformRepository.deleteAll()
         dateBalanceRepository.deleteAll()
+        cacheManager.getCache(DATE_BALANCE_RANGE_CACHE)?.clear()
+    }
+
+    @Test
+    fun `should retrieve sampled historical balances from the database`() {
+        val yesterday = today.minusDays(1)
+        dateBalanceRepository.saveAll(
+            listOf(
+                DateBalanceEntity(date = yesterday, balance = BigDecimal("100")),
+                DateBalanceEntity(date = today, balance = BigDecimal("150")),
+            ),
+        )
+
+        val result = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
+
+        assertThat(result.balances).containsExactly(
+            DateBalance(yesterday, BigDecimal("100")),
+            DateBalance(today, BigDecimal("150")),
+        )
+        assertThat(result.percentageChange).isEqualTo(50.0)
+        assertThat(result.absoluteChange).isEqualTo("50.00")
+
+        val allHistoryResult = dateBalanceService.retrieveDatesBalance(DateRange.ALL)
+
+        assertThat(allHistoryResult.balances).containsExactly(
+            DateBalance(yesterday, BigDecimal("100")),
+            DateBalance(today, BigDecimal("150")),
+        )
     }
 
     @Test
