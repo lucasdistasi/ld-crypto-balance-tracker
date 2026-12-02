@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.controller.swagger.DateBalanceControllerAPI
 import com.distasilucas.cryptobalancetracker.model.DateRange
+import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.service.DateBalanceService
 import org.springframework.http.ResponseEntity
@@ -13,14 +14,19 @@ import org.springframework.web.bind.annotation.RestController
 
 @Validated
 @RestController
-@RequestMapping("/v1/insights")
+@RequestMapping("/v1")
 class DateBalanceController(
     private val dateBalanceService: DateBalanceService,
 ) : DateBalanceControllerAPI {
 
-    @GetMapping("/dates-balances")
+    @GetMapping("/total-balance")
+    override fun retrieveBalanceSummary(): ResponseEntity<BalanceSummaryResponse> {
+        val response = dateBalanceService.retrieveBalanceSummary()
+        return if (response == null) ResponseEntity.noContent().build() else ResponseEntity.ok(response)
+    }
+
+    @GetMapping("/insights/dates-balances")
     override fun retrieveDatesBalance(
         @RequestParam(name = "dateRange", defaultValue = "ONE_WEEK") dateRange: DateRange,
-    ): ResponseEntity<HistoricalBalanceResponse> =
-        ResponseEntity.ok(dateBalanceService.retrieveDatesBalance(dateRange))
+    ): ResponseEntity<HistoricalBalanceResponse> = ResponseEntity.ok(dateBalanceService.retrieveDatesBalance(dateRange))
 }
