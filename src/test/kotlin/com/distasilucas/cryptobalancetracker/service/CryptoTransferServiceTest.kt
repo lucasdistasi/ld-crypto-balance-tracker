@@ -9,6 +9,7 @@ import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRespons
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.CryptoTransactionIdempotencyRepository
+import com.distasilucas.cryptobalancetracker.repository.TransferSourceReference
 import io.mockk.every
 import io.mockk.justRun
 import io.mockk.mockk
@@ -178,7 +179,9 @@ class CryptoTransferServiceTest {
     fun `should reject transfer to the source platform`() {
         val source = holding(sourceHoldingId, "ethereum", 1027L, "1", sourcePlatform)
 
-        every { holdingRepository.findById(sourceHoldingId) } returns Optional.of(source)
+        every {
+            holdingRepository.findTransferSourceReferenceById(sourceHoldingId)
+        } returns sourceReference(source)
         every { platformService.getPlatformEntityByIdOrThrow(sourcePlatformId) } returns sourcePlatform
 
         val exception = assertThrows<ResponseStatusException> {
@@ -194,7 +197,9 @@ class CryptoTransferServiceTest {
         val source = holdings.first { it.id == sourceHoldingId }
         val holdingByKey = holdings.associateBy(::key)
 
-        every { holdingRepository.findById(sourceHoldingId) } returns Optional.of(source)
+        every {
+            holdingRepository.findTransferSourceReferenceById(sourceHoldingId)
+        } returns sourceReference(source)
         every { platformService.getPlatformEntityByIdOrThrow(sourcePlatformId) } returns sourcePlatform
         every { platformService.getPlatformEntityByIdOrThrow(targetPlatformId) } returns targetPlatform
         every { platformService.getPlatformEntityForUpdateOrThrow(targetPlatformId) } returns targetPlatform
@@ -211,6 +216,12 @@ class CryptoTransferServiceTest {
         holding.coinMarketCapId,
         holding.platform.id!!,
     )
+
+    private fun sourceReference(holding: CryptoHoldingEntity) = object : TransferSourceReference {
+        override val coinGeckoId = holding.coinGeckoId
+        override val coinMarketCapId = holding.coinMarketCapId
+        override val platformId = holding.platform.id!!
+    }
 
     private fun holding(
         id: UUID,

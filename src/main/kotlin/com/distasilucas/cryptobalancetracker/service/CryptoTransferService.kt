@@ -37,11 +37,13 @@ class CryptoTransferService(
     fun transfer(command: TransferCryptoCommand) {
         if (isIdempotentRetry(command)) return
 
-        // Read once to determine the source asset and platform. The row is re-read under lock below.
-        val sourceSnapshot = cryptoHoldingRepository.findById(command.holdingId).orElseThrow {
-            ResponseStatusException(HttpStatus.NOT_FOUND, "Holding with id ${command.holdingId} not found")
-        }
-        val sourcePlatformId = requireNotNull(sourceSnapshot.platform.id)
+        // Read only the source identity here so the holding entity is first loaded by the locked query below.
+        val sourceReference = cryptoHoldingRepository.findTransferSourceReferenceById(command.holdingId)
+            ?: throw ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Holding with id ${command.holdingId} not found",
+            )
+        val sourcePlatformId = sourceReference.platformId
         val sourcePlatform = platformService.getPlatformEntityByIdOrThrow(sourcePlatformId)
         platformService.getPlatformEntityByIdOrThrow(command.targetPlatformId)
 
@@ -49,7 +51,7 @@ class CryptoTransferService(
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Source and target platforms must be different")
         }
 
-        val sourceAsset = AssetKey(sourceSnapshot.coinGeckoId, sourceSnapshot.coinMarketCapId)
+        val sourceAsset = AssetKey(sourceReference.coinGeckoId, sourceReference.coinMarketCapId)
         val fee = command.fee
         if (fee != null) {
             cryptoService.retrieveCryptoByIds(fee.asset.coinGeckoId, fee.asset.coinMarketCapId)

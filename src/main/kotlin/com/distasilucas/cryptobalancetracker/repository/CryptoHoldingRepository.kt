@@ -16,6 +16,19 @@ interface CryptoHoldingRepository : JpaRepository<CryptoHoldingEntity, UUID> {
 
     fun findAllByPlatform(platform: PlatformEntity): List<CryptoHoldingEntity>
 
+    @Query(
+        """
+            SELECT holding.coinGeckoId AS coinGeckoId,
+                   holding.coinMarketCapId AS coinMarketCapId,
+                   holding.platform.id AS platformId
+            FROM CryptoHoldingEntity holding
+            WHERE holding.id = :holdingId
+        """,
+    )
+    fun findTransferSourceReferenceById(
+        @Param("holdingId") holdingId: UUID,
+    ): TransferSourceReference?
+
     fun findByCoinGeckoIdAndCoinMarketCapIdAndPlatform(
         coinGeckoId: String,
         coinMarketCapId: Long,
@@ -111,4 +124,10 @@ interface CryptoHoldingRepository : JpaRepository<CryptoHoldingEntity, UUID> {
         @Param("quantity") quantity: BigDecimal,
         @Param("platformId") platformId: UUID,
     )
+}
+
+interface TransferSourceReference {
+    val coinGeckoId: String
+    val coinMarketCapId: Long
+    val platformId: UUID
 }
