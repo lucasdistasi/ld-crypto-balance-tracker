@@ -10,6 +10,7 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
@@ -20,6 +21,7 @@ import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryRespon
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.cache.CacheManager
@@ -72,6 +74,7 @@ class RedisCacheConfig {
             Duration.ofMinutes(5)
         ),
         CRYPTO_INSIGHTS_CACHE to cacheConfig<CryptoInsightsResponse>(objectMapper, Duration.ofSeconds(210)),
+        PLATFORM_INSIGHTS_CACHE to cacheConfig<PlatformInsightsResponse>(objectMapper, Duration.ofSeconds(210)),
         TOP_CRYPTOS_CACHE to cacheConfig<List<TopCryptoBalanceResponse>>(objectMapper, Duration.ofSeconds(210)),
         CRYPTO_CHANGES_CACHE to cacheConfig<List<CryptoChangeResponse>>(objectMapper, Duration.ofSeconds(210)),
         BALANCE_SUMMARY_CACHE to cacheConfig<BalanceSummaryResponse>(objectMapper, Duration.ofMinutes(5)),

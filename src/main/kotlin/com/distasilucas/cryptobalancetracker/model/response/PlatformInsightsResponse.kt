@@ -1,0 +1,64 @@
+package com.distasilucas.cryptobalancetracker.model.response
+
+import io.swagger.v3.oas.annotations.media.Schema
+import java.util.UUID
+
+@Schema(description = "Platform balance and crypto allocation insights")
+data class PlatformInsightsResponse(
+    val platformInfo: PlatformInsightsInfoResponse,
+
+    @field:Schema(description = "Total platform balance denominated in supported currencies")
+    val balances: PlatformInsightsBalanceResponse,
+
+    val cryptos: List<PlatformCryptoInsightResponse>,
+)
+
+@Schema(description = "Platform metadata")
+data class PlatformInsightsInfoResponse(
+    @field:Schema(description = "Unique platform ID")
+    val id: UUID,
+
+    @field:Schema(description = "Platform name", example = "BINANCE")
+    val name: String,
+
+    @field:Schema(description = "Platform type", example = "CEX")
+    val type: String,
+)
+
+@Schema(description = "Platform balance denominated in supported currencies")
+data class PlatformInsightsBalanceResponse(
+    @field:Schema(description = "USD balance as a decimal string", example = "10000.00")
+    val usd: String,
+)
+
+@Schema(description = "A crypto holding and its allocation on a platform")
+data class PlatformCryptoInsightResponse(
+    @field:Schema(description = "Unique holding ID")
+    val holdingId: UUID,
+
+    @field:Schema(description = "CoinGecko crypto ID", example = "bitcoin")
+    val coingeckoId: String,
+
+    @field:Schema(description = "Full crypto name", example = "Bitcoin")
+    val name: String,
+
+    @field:Schema(description = "Crypto ticker symbol", example = "BTC")
+    val symbol: String,
+
+    @field:Schema(description = "Crypto image URL", example = "https://example.com/bitcoin.png", nullable = true)
+    val image: String?,
+
+    @field:Schema(description = "Quantity held on this platform as a decimal string", example = "0.5")
+    val quantity: String,
+
+    @field:Schema(description = "USD balance as a decimal string", example = "35000.00")
+    val balances: PlatformInsightsBalanceResponse,
+
+    @field:Schema(
+        description = "Percentage of the platform's total USD balance held in this crypto",
+        example = "70.0",
+        minimum = "0",
+        maximum = "100",
+    )
+    val allocationPercentage: Double,
+)

@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.service
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.PlatformType
@@ -72,6 +73,7 @@ class PlatformService(
         evict = [
             CacheEvict(cacheNames = [PLATFORMS_CACHE], allEntries = true),
             CacheEvict(cacheNames = [PLATFORM_BY_ID_CACHE], key = "#id.toString()"),
+            CacheEvict(cacheNames = [PLATFORM_INSIGHTS_CACHE], key = "#id.toString()"),
             CacheEvict(cacheNames = [CEX_PLATFORM_BY_ID_CACHE], key = "#id.toString()"),
         ]
     )
@@ -121,6 +123,7 @@ class PlatformService(
         evict = [
             CacheEvict(cacheNames = [PLATFORMS_CACHE], allEntries = true),
             CacheEvict(cacheNames = [PLATFORM_BY_ID_CACHE], key = "#id.toString()"),
+            CacheEvict(cacheNames = [PLATFORM_INSIGHTS_CACHE], key = "#id.toString()"),
             CacheEvict(cacheNames = [CEX_PLATFORM_BY_ID_CACHE], key = "#id.toString()"),
             CacheEvict(cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE], key = "#id.toString()"),
         ]

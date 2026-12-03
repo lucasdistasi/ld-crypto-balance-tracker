@@ -12,6 +12,7 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import org.assertj.core.api.Assertions.assertThat
@@ -37,6 +38,7 @@ class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
             TOP_24H_GAINER_CACHE,
             CRYPTO_TRANSACTION_HOLDINGS_CACHE,
             CRYPTO_INSIGHTS_CACHE,
+            PLATFORM_INSIGHTS_CACHE,
             TOP_CRYPTOS_CACHE,
             CRYPTO_CHANGES_CACHE,
             BALANCE_SUMMARY_CACHE,

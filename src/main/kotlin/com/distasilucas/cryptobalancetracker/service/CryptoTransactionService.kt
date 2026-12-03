@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.service
 import com.distasilucas.cryptobalancetracker.config.KafkaTopicsProperties
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_CREATED_TYPE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_HEADER
@@ -43,6 +44,7 @@ class CryptoTransactionService(
         evict = [
             CacheEvict(cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE], key = "#command.platformId.toString()"),
             CacheEvict(cacheNames = [CRYPTO_INSIGHTS_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [PLATFORM_INSIGHTS_CACHE], key = "#command.platformId.toString()"),
             CacheEvict(cacheNames = [TOP_CRYPTOS_CACHE], allEntries = true),
             CacheEvict(cacheNames = [CRYPTO_CHANGES_CACHE], allEntries = true),
         ],
