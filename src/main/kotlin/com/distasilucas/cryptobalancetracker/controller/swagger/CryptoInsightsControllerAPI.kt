@@ -4,6 +4,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import io.swagger.v3.oas.annotations.Operation
@@ -325,6 +326,229 @@ interface CryptoInsightsControllerAPI {
         )],
     )
     fun retrieveCryptoDistribution(): ResponseEntity<CryptoDistributionResponse>
+
+    @Operation(
+        summary = "Retrieve the top-10 platform distribution with an Others aggregate",
+        description = """
+            Returns the total USD portfolio balance, up to 10 platforms with positive crypto holdings, and a
+            server-calculated Others aggregate for any remaining platforms. Each platform entry includes its ID,
+            name, type, USD balance, and allocation percentage. Platforms are ordered by USD balance descending,
+            then name and ID.
+
+            topPlatformsLimit identifies how many platforms are returned individually. Others contains the combined
+            USD balance and allocation percentage for platforms ranked after that limit, plus platformCount.
+            It is null when there are 10 or fewer platforms. Platforms with no positive crypto holdings are omitted.
+            Monetary balances are decimal strings; allocation percentages are rounded to two decimals.
+        """,
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "Platform distribution returned successfully, including when there are no positive holdings",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = PlatformDistributionResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "More than ten platforms",
+                    value = """
+                    {
+                      "balances": {
+                        "usd": "100000.00"
+                      },
+                      "topPlatformsLimit": 10,
+                      "platforms": [
+                        {
+                          "id": "00000000-0000-0000-0000-000000000001",
+                          "name": "BINANCE",
+                          "type": "CEX",
+                          "balances": {
+                            "usd": "40000.00"
+                          },
+                          "allocationPercentage": 40.0
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000002",
+                          "name": "COINBASE",
+                          "type": "CEX",
+                          "balances": {
+                            "usd": "25000.00"
+                          },
+                          "allocationPercentage": 25.0
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000003",
+                          "name": "KRAKEN",
+                          "type": "CEX",
+                          "balances": {
+                            "usd": "12000.00"
+                          },
+                          "allocationPercentage": 12.0
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000004",
+                          "name": "GEMINI",
+                          "type": "CEX",
+                          "balances": {
+                            "usd": "7000.00"
+                          },
+                          "allocationPercentage": 7.0
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000005",
+                          "name": "KUCOIN",
+                          "type": "CEX",
+                          "balances": {
+                            "usd": "5000.00"
+                          },
+                          "allocationPercentage": 5.0
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000006",
+                          "name": "LEDGER",
+                          "type": "COLD_WALLET",
+                          "balances": {
+                            "usd": "3000.00"
+                          },
+                          "allocationPercentage": 3.0
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000007",
+                          "name": "EXODUS",
+                          "type": "HOT_WALLET",
+                          "balances": {
+                            "usd": "2000.00"
+                          },
+                          "allocationPercentage": 2.0
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000008",
+                          "name": "METAMASK",
+                          "type": "HOT_WALLET",
+                          "balances": {
+                            "usd": "1000.00"
+                          },
+                          "allocationPercentage": 1.0
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000009",
+                          "name": "TRUST WALLET",
+                          "type": "HOT_WALLET",
+                          "balances": {
+                            "usd": "700.00"
+                          },
+                          "allocationPercentage": 0.7
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000010",
+                          "name": "COLD WALLET",
+                          "type": "COLD_WALLET",
+                          "balances": {
+                            "usd": "500.00"
+                          },
+                          "allocationPercentage": 0.5
+                        }
+                      ],
+                      "others": {
+                        "name": "Others",
+                        "balances": {
+                          "usd": "3800.00"
+                        },
+                        "allocationPercentage": 3.8,
+                        "platformCount": 2
+                      }
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Empty portfolio",
+                    value = """
+                    {
+                      "balances": {
+                        "usd": "0.00"
+                      },
+                      "topPlatformsLimit": 10,
+                      "platforms": [],
+                      "others": null
+                    }
+                    """,
+                ),
+            ],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unexpected server error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "detail": "An unknown error occurred",
+                  "errors": [
+                    "An unknown error occurred"
+                  ]
+                }
+                """,
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "Crypto metadata or a valid USD price is unavailable; partial platform totals are not returned",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "Crypto metadata unavailable",
+                    value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Crypto with id 'ethereum' was not found while retrieving platform distribution",
+                      "errors": [
+                        "Crypto with id 'ethereum' was not found while retrieving platform distribution"
+                      ]
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Invalid USD price",
+                    value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Invalid USD price received for crypto with id 'ethereum'",
+                      "errors": [
+                        "Invalid USD price received for crypto with id 'ethereum'"
+                      ]
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Downstream service unavailable",
+                    value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Downstream service is currently unavailable",
+                      "errors": [
+                        "Downstream service is currently unavailable"
+                      ]
+                    }
+                    """,
+                ),
+            ],
+        )],
+    )
+    fun retrievePlatformsDistribution(): ResponseEntity<PlatformDistributionResponse>
 
     @Operation(
         summary = "Retrieve the current price and 24-hour change for owned cryptos",

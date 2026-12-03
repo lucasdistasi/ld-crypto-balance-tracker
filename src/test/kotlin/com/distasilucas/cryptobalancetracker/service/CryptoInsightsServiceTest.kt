@@ -20,6 +20,10 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBala
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptosOthersInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionOthersResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionPlatformResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.mockk.every
@@ -322,6 +326,85 @@ class CryptoInsightsServiceTest {
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoInsightsService.retrieveCryptoDistribution()
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+    }
+
+    @Test
+    fun `should return the top ten platforms and aggregate the remaining platforms`() {
+        val platforms = (1..11).map { index ->
+            PlatformEntity(UUID.randomUUID(), "PLATFORM-$index", "CEX")
+        }
+
+        every {
+            cryptoHoldingRepository.findAllWithPlatform()
+        } returns platforms.mapIndexed { index, platform ->
+            holding("ethereum", 1027, (index + 1).toString(), platform)
+        }
+        every {
+            cryptoService.retrieveAllByIds(setOf("ethereum"))
+        } returns listOf(crypto("ethereum", "ETH", "1"))
+
+        val result = cryptoInsightsService.retrievePlatformsDistribution()
+
+        assertThat(result).isEqualTo(
+            PlatformDistributionResponse(
+                balances = PlatformDistributionBalanceResponse("66.00"),
+                topPlatformsLimit = 10,
+                platforms = (11 downTo 2).map { number ->
+                    val matchingPlatform = platforms[number - 1]
+                    PlatformDistributionPlatformResponse(
+                        id = checkNotNull(matchingPlatform.id),
+                        name = matchingPlatform.name,
+                        type = matchingPlatform.type,
+                        balances = PlatformDistributionBalanceResponse("$number.00"),
+                        allocationPercentage = BigDecimal(number)
+                            .multiply(BigDecimal("100"))
+                            .divide(BigDecimal("66"), 2, java.math.RoundingMode.HALF_UP)
+                            .toDouble(),
+                    )
+                },
+                others = PlatformDistributionOthersResponse(
+                    name = "Others",
+                    balances = PlatformDistributionBalanceResponse("1.00"),
+                    allocationPercentage = 1.52,
+                    platformCount = 1,
+                ),
+            ),
+        )
+        verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("ethereum")) }
+    }
+
+    @Test
+    fun `should return an empty platform distribution without fetching crypto metadata`() {
+        every {
+            cryptoHoldingRepository.findAllWithPlatform()
+        } returns listOf(
+            holding("zero", 1, "0", platform),
+            holding("negative", 2, "-1", platform),
+        )
+
+        assertThat(cryptoInsightsService.retrievePlatformsDistribution()).isEqualTo(
+            PlatformDistributionResponse(
+                balances = PlatformDistributionBalanceResponse("0.00"),
+                topPlatformsLimit = 10,
+                platforms = emptyList(),
+                others = null,
+            ),
+        )
+        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+    }
+
+    @Test
+    fun `should fail platform distribution when crypto metadata is missing`() {
+        every {
+            cryptoHoldingRepository.findAllWithPlatform()
+        } returns listOf(holding("missing", 1, "1", platform))
+        every { cryptoService.retrieveAllByIds(setOf("missing")) } returns emptyList()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoInsightsService.retrievePlatformsDistribution()
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
