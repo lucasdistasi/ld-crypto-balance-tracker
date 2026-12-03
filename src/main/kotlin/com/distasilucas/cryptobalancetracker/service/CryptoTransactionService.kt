@@ -1,9 +1,12 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.config.KafkaTopicsProperties
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_CREATED_TYPE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_HEADER
+import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.mapper.toCryptoTransaction
 import com.distasilucas.cryptobalancetracker.model.TransactionType
@@ -12,6 +15,7 @@ import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.CryptoTransactionIdempotencyRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.cache.annotation.CacheEvict
+import org.springframework.cache.annotation.Caching
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -35,9 +39,13 @@ class CryptoTransactionService(
 
     private val log = KotlinLogging.logger("CryptoTransactionService")
 
-    @CacheEvict(
-        cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE],
-        key = "#command.platformId.toString()",
+    @Caching(
+        evict = [
+            CacheEvict(cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE], key = "#command.platformId.toString()"),
+            CacheEvict(cacheNames = [CRYPTO_INSIGHTS_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [TOP_CRYPTOS_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [CRYPTO_CHANGES_CACHE], allEntries = true),
+        ],
     )
     @Transactional
     fun makeCEXTransaction(command: RecordCryptoTransactionCommand) {
