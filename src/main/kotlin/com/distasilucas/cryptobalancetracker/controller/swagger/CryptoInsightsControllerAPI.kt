@@ -399,8 +399,11 @@ interface CryptoInsightsControllerAPI {
         summary = "Retrieve crypto balance and platform allocation insights",
         description = """
             Returns the total quantity and USD balance for a crypto, with per-platform quantities,
-            USD balances, and allocation percentages. Decimal values are returned as strings to
-            preserve precision. Platform allocations are ordered from highest to lowest.
+            USD balances, and allocation percentages. The platforms array contains every positive platform allocation
+            for table use. topPlatformsLimit identifies how many leading platforms to show individually in a chart;
+            append others when it is non-null. Others aggregates all remaining platforms and includes their count,
+            total quantity, USD balance, and allocation percentage. It is null when there are 10 or fewer platforms.
+            Decimal quantities and balances are returned as strings to preserve precision.
         """,
     )
     @ApiResponse(
@@ -425,6 +428,7 @@ interface CryptoInsightsControllerAPI {
                       "balances": {
                         "usd": "8750.00"
                       },
+                      "topPlatformsLimit": 10,
                       "platforms": [
                         {
                           "platformId": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
@@ -444,7 +448,8 @@ interface CryptoInsightsControllerAPI {
                           },
                           "allocationPercentage": 30.0
                         }
-                      ]
+                      ],
+                      "others": null
                     }
                 """,
             )],
@@ -512,8 +517,12 @@ interface CryptoInsightsControllerAPI {
     @Operation(
         summary = "Retrieve platform balance and crypto allocation insights",
         description = """
-            Returns the platform's total USD balance and positive crypto holdings, ordered by allocation descending
-            and then crypto name. Decimal quantities and balances are returned as strings to preserve precision.
+            Returns the platform's total USD balance and every positive crypto holding, ordered by allocation
+            descending, then crypto name and CoinGecko ID. The cryptos array contains every entry for table use.
+            topCryptosLimit identifies how many leading cryptos to show individually in a chart; append others when
+            it is non-null. Others aggregates all remaining cryptos and includes their count, USD balance, and
+            allocation percentage. It is null when there are 10 or fewer cryptos.
+            Decimal quantities and balances are returned as strings to preserve precision.
         """,
     )
     @ApiResponse(
@@ -535,6 +544,7 @@ interface CryptoInsightsControllerAPI {
                       "balances": {
                         "usd": "10000.00"
                       },
+                      "topCryptosLimit": 10,
                       "cryptos": [
                         {
                           "holdingId": "22fe40f0-8266-4cf5-bc99-0c25bb08f82c",
@@ -560,7 +570,8 @@ interface CryptoInsightsControllerAPI {
                           },
                           "allocationPercentage": 30.0
                         }
-                      ]
+                      ],
+                      "others": null
                     }
                 """,
                 ),
@@ -576,7 +587,9 @@ interface CryptoInsightsControllerAPI {
                           "balances": {
                             "usd": "0.00"
                           },
-                          "cryptos": []
+                          "topCryptosLimit": 10,
+                          "cryptos": [],
+                          "others": null
                         }
                     """,
                 ),

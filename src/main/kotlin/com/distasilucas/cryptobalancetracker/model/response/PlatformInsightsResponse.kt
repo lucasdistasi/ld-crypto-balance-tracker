@@ -10,7 +10,21 @@ data class PlatformInsightsResponse(
     @field:Schema(description = "Total platform balance denominated in supported currencies")
     val balances: PlatformInsightsBalanceResponse,
 
+    @field:Schema(
+        description = "Number of leading cryptos to show individually in a chart; the cryptos list still contains all entries",
+        example = "10",
+        minimum = "1",
+    )
+    val topCryptosLimit: Int = 10,
+
+    @field:Schema(description = "All positive crypto holdings, ordered by allocation descending, then name")
     val cryptos: List<PlatformCryptoInsightResponse>,
+
+    @field:Schema(
+        description = "Aggregate of cryptos ranked after topCryptosLimit; null when there are no remaining cryptos",
+        nullable = true,
+    )
+    val others: PlatformCryptosOthersInsightResponse? = null,
 )
 
 @Schema(description = "Platform metadata")
@@ -61,4 +75,23 @@ data class PlatformCryptoInsightResponse(
         maximum = "100",
     )
     val allocationPercentage: Double,
+)
+
+@Schema(description = "Aggregate of crypto holdings below the chart's individual-crypto limit")
+data class PlatformCryptosOthersInsightResponse(
+    @field:Schema(description = "Aggregate label", example = "Others")
+    val name: String,
+
+    val balances: PlatformInsightsBalanceResponse,
+
+    @field:Schema(
+        description = "Percentage of the platform's total USD balance represented by this aggregate",
+        example = "3.8",
+        minimum = "0",
+        maximum = "100",
+    )
+    val allocationPercentage: Double,
+
+    @field:Schema(description = "Number of cryptos represented by this aggregate", example = "4", minimum = "1")
+    val cryptoCount: Int,
 )

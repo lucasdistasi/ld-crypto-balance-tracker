@@ -238,6 +238,7 @@ class CryptoInsightsControllerMvcTest {
             ),
             quantity = "2.5",
             balances = CryptoInsightsBalanceResponse("8750.00"),
+            topPlatformsLimit = 10,
             platforms = listOf(
                 CryptoPlatformInsightResponse(
                     platformId = UUID.fromString("3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60"),
@@ -247,6 +248,7 @@ class CryptoInsightsControllerMvcTest {
                     allocationPercentage = 100.0,
                 ),
             ),
+            others = null,
         )
         val expectedJson = """
             {
@@ -263,6 +265,7 @@ class CryptoInsightsControllerMvcTest {
               "balances": {
                 "usd": "8750.00"
               },
+              "topPlatformsLimit": 10,
               "platforms": [
                 {
                   "platformId": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
@@ -273,7 +276,8 @@ class CryptoInsightsControllerMvcTest {
                   },
                   "allocationPercentage": 100.0
                 }
-              ]
+              ],
+              "others": null
             }
         """
 
@@ -297,6 +301,7 @@ class CryptoInsightsControllerMvcTest {
         val response = PlatformInsightsResponse(
             platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
             balances = PlatformInsightsBalanceResponse("7000.00"),
+            topCryptosLimit = 10,
             cryptos = listOf(
                 PlatformCryptoInsightResponse(
                     holdingId = UUID.fromString("22fe40f0-8266-4cf5-bc99-0c25bb08f82c"),
@@ -309,6 +314,7 @@ class CryptoInsightsControllerMvcTest {
                     allocationPercentage = 100.0,
                 ),
             ),
+            others = null,
         )
         val expectedJson = """
             {
@@ -320,6 +326,7 @@ class CryptoInsightsControllerMvcTest {
               "balances": {
                 "usd": "7000.00"
               },
+              "topCryptosLimit": 10,
               "cryptos": [
                 {
                   "holdingId": "22fe40f0-8266-4cf5-bc99-0c25bb08f82c",
@@ -333,7 +340,8 @@ class CryptoInsightsControllerMvcTest {
                   },
                   "allocationPercentage": 100.0
                 }
-              ]
+              ],
+              "others": null
             }
         """
 
@@ -355,7 +363,9 @@ class CryptoInsightsControllerMvcTest {
         val response = PlatformInsightsResponse(
             platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
             balances = PlatformInsightsBalanceResponse("0.00"),
+            topCryptosLimit = 10,
             cryptos = emptyList(),
+            others = null,
         )
         val expectedJson = """
             {
@@ -367,7 +377,9 @@ class CryptoInsightsControllerMvcTest {
               "balances": {
                 "usd": "0.00"
               },
-              "cryptos": []
+              "topCryptosLimit": 10,
+              "cryptos": [],
+              "others": null
             }
         """
 
