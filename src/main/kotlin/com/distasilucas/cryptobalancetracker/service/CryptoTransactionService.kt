@@ -6,6 +6,7 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_DISTRIBUTION_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_BALANCE_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_CREATED_TYPE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_HEADER
@@ -50,6 +51,7 @@ class CryptoTransactionService(
             CacheEvict(cacheNames = [TOP_CRYPTOS_CACHE], allEntries = true),
             CacheEvict(cacheNames = [CRYPTO_DISTRIBUTION_CACHE], allEntries = true),
             CacheEvict(cacheNames = [PLATFORM_DISTRIBUTION_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [PLATFORMS_BALANCE_INSIGHTS_CACHE], allEntries = true),
             CacheEvict(cacheNames = [CRYPTO_CHANGES_CACHE], allEntries = true),
         ],
     )

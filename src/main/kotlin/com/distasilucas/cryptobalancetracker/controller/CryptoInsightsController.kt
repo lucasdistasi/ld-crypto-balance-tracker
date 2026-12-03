@@ -6,6 +6,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionRe
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoInsightsService
 import org.springframework.http.ResponseEntity
@@ -34,6 +35,10 @@ class CryptoInsightsController(
     @GetMapping("/insights/platforms/balances")
     override fun retrievePlatformsDistribution(): ResponseEntity<PlatformDistributionResponse> =
         ResponseEntity.ok(cryptoInsightsService.retrievePlatformsDistribution())
+
+    @GetMapping("/insights/platforms")
+    override fun retrievePlatformsBalanceInsights(): ResponseEntity<List<PlatformBalanceInsightResponse>> =
+        ResponseEntity.ok(cryptoInsightsService.retrievePlatformsBalanceInsights())
 
     @GetMapping("/cryptos/change")
     override fun retrieveCryptoChanges(): ResponseEntity<List<CryptoChangeResponse>> {

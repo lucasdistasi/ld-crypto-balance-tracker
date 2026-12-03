@@ -17,7 +17,9 @@ data class PlatformInsightsResponse(
     )
     val topCryptosLimit: Int = 10,
 
-    @field:Schema(description = "All positive crypto holdings, ordered by allocation descending, then name")
+    @field:Schema(
+        description = "All positive crypto holdings, ordered by USD balance descending, allocation descending, then name and CoinGecko ID",
+    )
     val cryptos: List<PlatformCryptoInsightResponse>,
 
     @field:Schema(

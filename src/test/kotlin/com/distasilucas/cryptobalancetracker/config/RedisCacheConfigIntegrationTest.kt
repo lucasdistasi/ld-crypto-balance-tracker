@@ -13,6 +13,7 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_DISTRIBUTION_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_BALANCE_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
@@ -43,6 +44,7 @@ class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
             CRYPTO_DISTRIBUTION_CACHE,
             PLATFORM_INSIGHTS_CACHE,
             PLATFORM_DISTRIBUTION_CACHE,
+            PLATFORMS_BALANCE_INSIGHTS_CACHE,
             TOP_CRYPTOS_CACHE,
             CRYPTO_CHANGES_CACHE,
             BALANCE_SUMMARY_CACHE,

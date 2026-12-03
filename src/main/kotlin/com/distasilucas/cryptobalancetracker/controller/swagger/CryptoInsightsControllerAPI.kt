@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionRe
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import io.swagger.v3.oas.annotations.Operation
@@ -97,8 +98,9 @@ interface CryptoInsightsControllerAPI {
     @Operation(
         summary = "Retrieve the full crypto distribution with a top-10 chart aggregate",
         description = """
-            Returns up to 10 positive portfolio cryptos ordered by USD balance, together with the total portfolio balance
-            and a server-calculated Others aggregate for cryptos ranked below the top 10.
+            Returns up to 10 positive portfolio cryptos ordered by USD balance descending, allocation percentage
+            descending, then name and CoinGecko ID. It also returns the total portfolio balance and a server-calculated
+            Others aggregate for cryptos ranked below the top 10.
             This is distinct from GET /v1/top-cryptos, which returns only up to 10 ticker/balance entries.
 
             topCryptosLimit identifies how many cryptos are represented individually; the frontend can render the
@@ -333,7 +335,7 @@ interface CryptoInsightsControllerAPI {
             Returns the total USD portfolio balance, up to 10 platforms with positive crypto holdings, and a
             server-calculated Others aggregate for any remaining platforms. Each platform entry includes its ID,
             name, type, USD balance, and allocation percentage. Platforms are ordered by USD balance descending,
-            then name and ID.
+            allocation percentage descending, then name and ID.
 
             topPlatformsLimit identifies how many platforms are returned individually. Others contains the combined
             USD balance and allocation percentage for platforms ranked after that limit, plus platformCount.
@@ -551,6 +553,120 @@ interface CryptoInsightsControllerAPI {
     fun retrievePlatformsDistribution(): ResponseEntity<PlatformDistributionResponse>
 
     @Operation(
+        summary = "Retrieve balance insights for every platform",
+        description = """
+            Returns one table row for every configured platform, including platforms with no positive crypto holdings.
+            Each row contains the platform ID, name, type, USD balance, and allocation percentage against the total
+            portfolio USD balance. Rows are ordered by USD balance descending, allocation percentage descending,
+            then platform name and ID.
+
+            Platforms without positive holdings have a zero USD balance and zero allocation. If the portfolio total is
+            zero, every allocation is zero. This endpoint does not aggregate platforms into Others; use
+            GET /v1/insights/platforms/balances for the top-10-plus-Others radial-chart distribution.
+            GET /v1/platforms remains the metadata-only endpoint.
+        """,
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "Platform balance insights returned successfully, including an empty list when no platforms exist",
+        content = [Content(
+            mediaType = "application/json",
+            array = ArraySchema(schema = Schema(implementation = PlatformBalanceInsightResponse::class)),
+            examples = [
+                ExampleObject(
+                    name = "Platforms with balances and an empty platform",
+                    value = """
+                    [
+                      {
+                        "id": "8b91be13-9e2f-4d33-91a6-284467c12df0",
+                        "name": "BINANCE",
+                        "type": "CEX",
+                        "balances": {
+                          "usd": "7000.00"
+                        },
+                        "allocationPercentage": 100.0
+                      },
+                      {
+                        "id": "7c6f5d4e-3b2a-1c0d-9e8f-7a6b5c4d3e2f",
+                        "name": "COLD WALLET",
+                        "type": "COLD_WALLET",
+                        "balances": {
+                          "usd": "0.00"
+                        },
+                        "allocationPercentage": 0.0
+                      }
+                    ]
+                    """,
+                ),
+                ExampleObject(
+                    name = "No platforms",
+                    value = "[]",
+                ),
+            ],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unexpected server error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "detail": "An unknown error occurred",
+                  "errors": [
+                    "An unknown error occurred"
+                  ]
+                }
+                """,
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "Crypto metadata or USD price is unavailable or invalid; partial platform rows are not returned",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "Crypto metadata unavailable",
+                    value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Crypto with id 'ethereum' was not found while retrieving all-platform balance insights",
+                      "errors": [
+                        "Crypto with id 'ethereum' was not found while retrieving all-platform balance insights"
+                      ]
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Invalid USD price",
+                    value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Invalid USD price received for crypto with id 'ethereum'",
+                      "errors": [
+                        "Invalid USD price received for crypto with id 'ethereum'"
+                      ]
+                    }
+                    """,
+                ),
+            ],
+        )],
+    )
+    fun retrievePlatformsBalanceInsights(): ResponseEntity<List<PlatformBalanceInsightResponse>>
+
+    @Operation(
         summary = "Retrieve the current price and 24-hour change for owned cryptos",
         description = "Returns one entry per crypto with a positive holding, ordered by 24-hour percentage change descending, then symbol.",
     )
@@ -741,8 +857,8 @@ interface CryptoInsightsControllerAPI {
     @Operation(
         summary = "Retrieve platform balance and crypto allocation insights",
         description = """
-            Returns the platform's total USD balance and every positive crypto holding, ordered by allocation
-            descending, then crypto name and CoinGecko ID. The cryptos array contains every entry for table use.
+            Returns the platform's total USD balance and every positive crypto holding, ordered by exact USD balance
+            descending, allocation percentage descending, then crypto name and CoinGecko ID. The cryptos array contains every entry for table use.
             topCryptosLimit identifies how many leading cryptos to show individually in a chart; append others when
             it is non-null. Others aggregates all remaining cryptos and includes their count, USD balance, and
             allocation percentage. It is null when there are 10 or fewer cryptos.

@@ -18,7 +18,9 @@ data class CryptoInsightsResponse(
     )
     val topPlatformsLimit: Int = 10,
 
-    @field:Schema(description = "All positive platform allocations, ordered by allocation descending, then platform name")
+    @field:Schema(
+        description = "All positive platform allocations, ordered by USD balance descending, allocation descending, then platform name and ID",
+    )
     val platforms: List<CryptoPlatformInsightResponse>,
 
     @field:Schema(

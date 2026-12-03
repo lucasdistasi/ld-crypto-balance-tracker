@@ -14,6 +14,7 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptoInsigh
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionPlatformResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
@@ -40,6 +41,7 @@ private const val TOP_CRYPTOS_ENDPOINT = "/v1/top-cryptos"
 private const val CRYPTO_CHANGES_ENDPOINT = "/v1/cryptos/change"
 private const val CRYPTO_DISTRIBUTION_ENDPOINT = "/v1/insights/cryptos/balances"
 private const val PLATFORM_DISTRIBUTION_ENDPOINT = "/v1/insights/platforms/balances"
+private const val PLATFORMS_BALANCE_INSIGHTS_ENDPOINT = "/v1/insights/platforms"
 private const val CRYPTO_INSIGHTS_ENDPOINT = "/v1/insights/cryptos/ethereum"
 private const val PLATFORM_ID = "8b91be13-9e2f-4d33-91a6-284467c12df0"
 private const val PLATFORM_INSIGHTS_ENDPOINT = "/v1/insights/platforms/$PLATFORM_ID"
@@ -264,6 +266,58 @@ class CryptoInsightsControllerMvcTest {
         }
 
         verify(exactly = 1) { cryptoInsightsService.retrievePlatformsDistribution() }
+    }
+
+    @Test
+    fun `should return all platform balance insights with 200`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        val response = listOf(
+            PlatformBalanceInsightResponse(
+                id = platformId,
+                name = "BINANCE",
+                type = "CEX",
+                balances = PlatformInsightsBalanceResponse("7000.00"),
+                allocationPercentage = 100.0,
+            ),
+        )
+        val expectedJson = """
+            [
+              {
+                "id": "$PLATFORM_ID",
+                "name": "BINANCE",
+                "type": "CEX",
+                "balances": {
+                  "usd": "7000.00"
+                },
+                "allocationPercentage": 100.0
+              }
+            ]
+        """
+
+        every { cryptoInsightsService.retrievePlatformsBalanceInsights() } returns response
+
+        mockMvc.get(PLATFORMS_BALANCE_INSIGHTS_ENDPOINT).andExpect {
+            status { isOk() }
+            content {
+                json(expectedJson, JsonCompareMode.STRICT)
+            }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrievePlatformsBalanceInsights() }
+    }
+
+    @Test
+    fun `should return an empty platform balance list with 200`() {
+        every { cryptoInsightsService.retrievePlatformsBalanceInsights() } returns emptyList()
+
+        mockMvc.get(PLATFORMS_BALANCE_INSIGHTS_ENDPOINT).andExpect {
+            status { isOk() }
+            content {
+                json("[]", JsonCompareMode.STRICT)
+            }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrievePlatformsBalanceInsights() }
     }
 
     @Test
