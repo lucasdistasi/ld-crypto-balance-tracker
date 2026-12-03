@@ -2,6 +2,9 @@ package com.distasilucas.cryptobalancetracker.controller.mvc
 
 import com.distasilucas.cryptobalancetracker.controller.CryptoInsightsController
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
@@ -32,6 +35,7 @@ import java.util.UUID
 
 private const val TOP_CRYPTOS_ENDPOINT = "/v1/top-cryptos"
 private const val CRYPTO_CHANGES_ENDPOINT = "/v1/cryptos/change"
+private const val CRYPTO_DISTRIBUTION_ENDPOINT = "/v1/insights/cryptos/balances"
 private const val CRYPTO_INSIGHTS_ENDPOINT = "/v1/insights/cryptos/ethereum"
 private const val PLATFORM_ID = "8b91be13-9e2f-4d33-91a6-284467c12df0"
 private const val PLATFORM_INSIGHTS_ENDPOINT = "/v1/insights/platforms/$PLATFORM_ID"
@@ -93,6 +97,88 @@ class CryptoInsightsControllerMvcTest {
         }
 
         verify(exactly = 1) { cryptoInsightsService.retrieveTopCryptos() }
+    }
+
+    @Test
+    fun `should return crypto distribution with 200`() {
+        val response = CryptoDistributionResponse(
+            balances = CryptoDistributionBalanceResponse("8750.00"),
+            topCryptosLimit = 10,
+            cryptos = listOf(
+                CryptoDistributionCryptoResponse(
+                    coingeckoId = "ethereum",
+                    name = "Ethereum",
+                    symbol = "ETH",
+                    image = "https://example.com/ethereum.png",
+                    balances = CryptoDistributionBalanceResponse("8750.00"),
+                    allocationPercentage = 100.0,
+                ),
+            ),
+            others = null,
+        )
+        val expectedJson = """
+            {
+              "balances": {
+                "usd": "8750.00"
+              },
+              "topCryptosLimit": 10,
+              "cryptos": [
+                {
+                  "coingeckoId": "ethereum",
+                  "name": "Ethereum",
+                  "symbol": "ETH",
+                  "image": "https://example.com/ethereum.png",
+                  "balances": {
+                    "usd": "8750.00"
+                  },
+                  "allocationPercentage": 100.0
+                }
+              ],
+              "others": null
+            }
+        """
+
+        every { cryptoInsightsService.retrieveCryptoDistribution() } returns response
+
+        mockMvc.get(CRYPTO_DISTRIBUTION_ENDPOINT).andExpect {
+            status { isOk() }
+            content {
+                json(expectedJson, JsonCompareMode.STRICT)
+            }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrieveCryptoDistribution() }
+    }
+
+    @Test
+    fun `should return empty crypto distribution with 200`() {
+        val response = CryptoDistributionResponse(
+            balances = CryptoDistributionBalanceResponse("0.00"),
+            topCryptosLimit = 10,
+            cryptos = emptyList(),
+            others = null,
+        )
+        val expectedJson = """
+            {
+              "balances": {
+                "usd": "0.00"
+              },
+              "topCryptosLimit": 10,
+              "cryptos": [],
+              "others": null
+            }
+        """
+
+        every { cryptoInsightsService.retrieveCryptoDistribution() } returns response
+
+        mockMvc.get(CRYPTO_DISTRIBUTION_ENDPOINT).andExpect {
+            status { isOk() }
+            content {
+                json(expectedJson, JsonCompareMode.STRICT)
+            }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrieveCryptoDistribution() }
     }
 
     @Test

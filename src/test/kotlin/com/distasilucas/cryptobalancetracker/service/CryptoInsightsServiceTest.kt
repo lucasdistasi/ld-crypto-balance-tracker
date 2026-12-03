@@ -5,6 +5,10 @@ import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionOthersResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
@@ -126,6 +130,199 @@ class CryptoInsightsServiceTest {
 
         assertThat(cryptoInsightsService.retrieveTopCryptos()).isEmpty()
         verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+    }
+
+    @Test
+    fun `should return the top ten cryptos and aggregate the remaining cryptos`() {
+        val ids = (1..11).map { "crypto-$it" }
+
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns ids.mapIndexed { index, id ->
+            holding(id, index.toLong() + 1, (index + 1).toString(), platform)
+        }
+        every {
+            cryptoService.retrieveAllByIds(ids.toSet())
+        } returns ids.mapIndexed { index, id ->
+            val number = index + 1
+            crypto(id, "T$number", "1").copy(name = "Crypto $number")
+        }
+
+        val result = cryptoInsightsService.retrieveCryptoDistribution()
+
+        assertThat(result).isEqualTo(
+            CryptoDistributionResponse(
+                balances = CryptoDistributionBalanceResponse("66.00"),
+                topCryptosLimit = 10,
+                cryptos = (11 downTo 2).map { number ->
+                    CryptoDistributionCryptoResponse(
+                        coingeckoId = "crypto-$number",
+                        name = "Crypto $number",
+                        symbol = "T$number",
+                        image = null,
+                        balances = CryptoDistributionBalanceResponse("$number.00"),
+                        allocationPercentage = BigDecimal(number)
+                            .multiply(BigDecimal("100"))
+                            .divide(BigDecimal("66"), 2, java.math.RoundingMode.HALF_UP)
+                            .toDouble(),
+                    )
+                },
+                others = CryptoDistributionOthersResponse(
+                    name = "Others",
+                    balances = CryptoDistributionBalanceResponse("1.00"),
+                    allocationPercentage = 1.52,
+                    cryptoCount = 1,
+                ),
+            ),
+        )
+        assertThat(result.cryptos).hasSize(10)
+        verify(exactly = 1) { cryptoService.retrieveAllByIds(ids.toSet()) }
+    }
+
+    @Test
+    fun `should return all cryptos and no others when there are ten or fewer`() {
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns listOf(
+            holding("bitcoin", 1, "2", platform),
+            holding("ethereum", 1027, "1", platform),
+        )
+        every {
+            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
+        } returns listOf(
+            crypto("bitcoin", "BTC", "1").copy(name = "Bitcoin"),
+            crypto("ethereum", "ETH", "1").copy(name = "Ethereum"),
+        )
+
+        val result = cryptoInsightsService.retrieveCryptoDistribution()
+
+        assertThat(result).isEqualTo(
+            CryptoDistributionResponse(
+                balances = CryptoDistributionBalanceResponse("3.00"),
+                topCryptosLimit = 10,
+                cryptos = listOf(
+                    CryptoDistributionCryptoResponse(
+                        coingeckoId = "bitcoin",
+                        name = "Bitcoin",
+                        symbol = "BTC",
+                        image = null,
+                        balances = CryptoDistributionBalanceResponse("2.00"),
+                        allocationPercentage = 66.67,
+                    ),
+                    CryptoDistributionCryptoResponse(
+                        coingeckoId = "ethereum",
+                        name = "Ethereum",
+                        symbol = "ETH",
+                        image = null,
+                        balances = CryptoDistributionBalanceResponse("1.00"),
+                        allocationPercentage = 33.33,
+                    ),
+                ),
+                others = null,
+            ),
+        )
+    }
+
+    @Test
+    fun `should return exactly ten cryptos without an others aggregate at the cutoff`() {
+        val ids = (1..10).map { "crypto-$it" }
+
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns ids.mapIndexed { index, id ->
+            holding(id, index.toLong() + 1, (index + 1).toString(), platform)
+        }
+        every {
+            cryptoService.retrieveAllByIds(ids.toSet())
+        } returns ids.mapIndexed { index, id ->
+            val number = index + 1
+            crypto(id, "T$number", "1")
+        }
+
+        val result = cryptoInsightsService.retrieveCryptoDistribution()
+
+        assertThat(result.topCryptosLimit).isEqualTo(10)
+        assertThat(result.balances.usd).isEqualTo("55.00")
+        assertThat(result.cryptos).hasSize(10)
+        assertThat(result.cryptos.first().coingeckoId).isEqualTo("crypto-10")
+        assertThat(result.cryptos.last().coingeckoId).isEqualTo("crypto-1")
+        assertThat(result.others).isNull()
+    }
+
+    @Test
+    fun `should use name and CoinGecko ID as deterministic distribution tie breakers`() {
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns listOf(
+            holding("zeta-id", 1, "1", platform),
+            holding("alpha-id", 2, "1", platform),
+            holding("beta-id", 3, "1", platform),
+        )
+        every {
+            cryptoService.retrieveAllByIds(setOf("zeta-id", "alpha-id", "beta-id"))
+        } returns listOf(
+            crypto("zeta-id", "ZED", "10").copy(name = "Same"),
+            crypto("alpha-id", "ALP", "10").copy(name = "Same"),
+            crypto("beta-id", "BET", "10").copy(name = "Alpha"),
+        )
+
+        val result = cryptoInsightsService.retrieveCryptoDistribution()
+
+        assertThat(result.cryptos.map { it.coingeckoId }).containsExactly(
+            "beta-id",
+            "alpha-id",
+            "zeta-id",
+        )
+    }
+
+    @Test
+    fun `should return a zero balance and no cryptos when distribution has no positive holdings`() {
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns listOf(
+            holding("zero", 1, "0", platform),
+            holding("negative", 2, "-1", platform),
+        )
+
+        assertThat(cryptoInsightsService.retrieveCryptoDistribution()).isEqualTo(
+            CryptoDistributionResponse(
+                balances = CryptoDistributionBalanceResponse("0.00"),
+                topCryptosLimit = 10,
+                cryptos = emptyList(),
+                others = null,
+            ),
+        )
+        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+    }
+
+    @Test
+    fun `should fail the distribution when crypto metadata is missing`() {
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns listOf(holding("missing", 1, "1", platform))
+        every { cryptoService.retrieveAllByIds(setOf("missing")) } returns emptyList()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoInsightsService.retrieveCryptoDistribution()
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+    }
+
+    @Test
+    fun `should fail the distribution when a USD price is invalid`() {
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns listOf(holding("bitcoin", 1, "1", platform))
+        every {
+            cryptoService.retrieveAllByIds(setOf("bitcoin"))
+        } returns listOf(crypto("bitcoin", "BTC", "0"))
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoInsightsService.retrieveCryptoDistribution()
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
     }
 
     @Test

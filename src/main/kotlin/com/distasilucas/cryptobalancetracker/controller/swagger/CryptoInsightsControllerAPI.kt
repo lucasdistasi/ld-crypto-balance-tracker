@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller.swagger
 
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
@@ -19,8 +20,15 @@ import java.util.UUID
 interface CryptoInsightsControllerAPI {
 
     @Operation(
-        summary = "Retrieve the top 10 cryptos by USD balance",
-        description = "Aggregates each crypto's holdings across platforms and ranks them by current USD value.",
+        summary = "Retrieve up to 10 crypto ticker and USD balance entries",
+        description = """
+            Aggregates each crypto's holdings across platforms and ranks them by current USD value, returning at most
+            10 entries. Each entry contains only a ticker and USD balance. This endpoint does not return crypto names,
+            images, allocation percentages, the full crypto list, or an Others aggregate.
+
+            Use GET /v1/insights/cryptos/balances for the top-10 portfolio distribution, including crypto metadata,
+            allocation percentages, and a precomputed Others aggregate for chart use.
+        """,
     )
     @ApiResponse(
         responseCode = "200",
@@ -84,6 +92,239 @@ interface CryptoInsightsControllerAPI {
         )],
     )
     fun retrieveTopCryptos(): ResponseEntity<List<TopCryptoBalanceResponse>>
+
+    @Operation(
+        summary = "Retrieve the full crypto distribution with a top-10 chart aggregate",
+        description = """
+            Returns up to 10 positive portfolio cryptos ordered by USD balance, together with the total portfolio balance
+            and a server-calculated Others aggregate for cryptos ranked below the top 10.
+            This is distinct from GET /v1/top-cryptos, which returns only up to 10 ticker/balance entries.
+
+            topCryptosLimit identifies how many cryptos are represented individually; the frontend can render the
+            returned cryptos and append others when present. This endpoint does not return the individual cryptos
+            represented by Others.
+            The backend computes portfolio and Others balances and allocation percentages using precise decimal arithmetic.
+            Monetary values are returned as decimal strings; allocation percentages are rounded to two decimals.
+        """,
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "Crypto distribution returned successfully, including when there are no positive holdings",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = CryptoDistributionResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "More than ten cryptos",
+                    value = """
+                    {
+                      "balances": {
+                        "usd": "100000.00"
+                      },
+                      "topCryptosLimit": 10,
+                      "cryptos": [
+                        {
+                          "coingeckoId": "bitcoin",
+                          "name": "Bitcoin",
+                          "symbol": "BTC",
+                          "image": "https://example.com/bitcoin.png",
+                          "balances": {
+                            "usd": "40000.00"
+                          },
+                          "allocationPercentage": 40.0
+                        },
+                        {
+                          "coingeckoId": "ethereum",
+                          "name": "Ethereum",
+                          "symbol": "ETH",
+                          "image": "https://example.com/ethereum.png",
+                          "balances": {
+                            "usd": "25000.00"
+                          },
+                          "allocationPercentage": 25.0
+                        },
+                        {
+                          "coingeckoId": "solana",
+                          "name": "Solana",
+                          "symbol": "SOL",
+                          "image": null,
+                          "balances": {
+                            "usd": "12000.00"
+                          },
+                          "allocationPercentage": 12.0
+                        },
+                        {
+                          "coingeckoId": "binancecoin",
+                          "name": "BNB",
+                          "symbol": "BNB",
+                          "image": null,
+                          "balances": {
+                            "usd": "7000.00"
+                          },
+                          "allocationPercentage": 7.0
+                        },
+                        {
+                          "coingeckoId": "ripple",
+                          "name": "XRP",
+                          "symbol": "XRP",
+                          "image": null,
+                          "balances": {
+                            "usd": "5000.00"
+                          },
+                          "allocationPercentage": 5.0
+                        },
+                        {
+                          "coingeckoId": "matic-network",
+                          "name": "Polygon",
+                          "symbol": "MATIC",
+                          "image": null,
+                          "balances": {
+                            "usd": "3800.00"
+                          },
+                          "allocationPercentage": 3.8
+                        },
+                        {
+                          "coingeckoId": "cardano",
+                          "name": "Cardano",
+                          "symbol": "ADA",
+                          "image": null,
+                          "balances": {
+                            "usd": "3000.00"
+                          },
+                          "allocationPercentage": 3.0
+                        },
+                        {
+                          "coingeckoId": "dogecoin",
+                          "name": "Dogecoin",
+                          "symbol": "DOGE",
+                          "image": null,
+                          "balances": {
+                            "usd": "2000.00"
+                          },
+                          "allocationPercentage": 2.0
+                        },
+                        {
+                          "coingeckoId": "avalanche-2",
+                          "name": "Avalanche",
+                          "symbol": "AVAX",
+                          "image": null,
+                          "balances": {
+                            "usd": "1000.00"
+                          },
+                          "allocationPercentage": 1.0
+                        },
+                        {
+                          "coingeckoId": "chainlink",
+                          "name": "Chainlink",
+                          "symbol": "LINK",
+                          "image": null,
+                          "balances": {
+                            "usd": "700.00"
+                          },
+                          "allocationPercentage": 0.7
+                        }
+                      ],
+                      "others": {
+                        "name": "Others",
+                        "balances": {
+                          "usd": "500.00"
+                        },
+                        "allocationPercentage": 0.5,
+                        "cryptoCount": 1
+                      }
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Empty portfolio (no cryptos)",
+                    value = """
+                    {
+                      "balances": {
+                        "usd": "0.00"
+                      },
+                      "topCryptosLimit": 10,
+                      "cryptos": [],
+                      "others": null
+                    }
+                    """,
+                ),
+            ],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "Crypto metadata or a valid USD price is unavailable; partial portfolio results are not returned",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "Crypto metadata unavailable",
+                    value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Crypto with id 'ethereum' was not found while retrieving crypto distribution",
+                      "errors": [
+                        "Crypto with id 'ethereum' was not found while retrieving crypto distribution"
+                      ]
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Invalid USD price",
+                    value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Invalid USD price received for crypto with id 'ethereum'",
+                      "errors": [
+                        "Invalid USD price received for crypto with id 'ethereum'"
+                      ]
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Downstream service unavailable",
+                    value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Downstream service is currently unavailable",
+                      "errors": [
+                        "Downstream service is currently unavailable"
+                      ]
+                    }
+                    """,
+                ),
+            ],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unexpected server error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                {
+                  "type": "about:blank",
+                  "title": "Internal Server Error",
+                  "status": 500,
+                  "detail": "An unknown error occurred",
+                  "errors": [
+                    "An unknown error occurred"
+                  ]
+                }
+                """,
+            )],
+        )],
+    )
+    fun retrieveCryptoDistribution(): ResponseEntity<CryptoDistributionResponse>
 
     @Operation(
         summary = "Retrieve the current price and 24-hour change for owned cryptos",

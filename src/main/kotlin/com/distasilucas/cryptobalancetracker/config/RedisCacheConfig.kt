@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.config
 import com.distasilucas.cryptobalancetracker.constants.BALANCE_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_IDS_CACHE
@@ -19,6 +20,7 @@ import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
@@ -74,6 +76,7 @@ class RedisCacheConfig {
             Duration.ofMinutes(5)
         ),
         CRYPTO_INSIGHTS_CACHE to cacheConfig<CryptoInsightsResponse>(objectMapper, Duration.ofSeconds(210)),
+        CRYPTO_DISTRIBUTION_CACHE to cacheConfig<CryptoDistributionResponse>(objectMapper, Duration.ofSeconds(210)),
         PLATFORM_INSIGHTS_CACHE to cacheConfig<PlatformInsightsResponse>(objectMapper, Duration.ofSeconds(210)),
         TOP_CRYPTOS_CACHE to cacheConfig<List<TopCryptoBalanceResponse>>(objectMapper, Duration.ofSeconds(210)),
         CRYPTO_CHANGES_CACHE to cacheConfig<List<CryptoChangeResponse>>(objectMapper, Duration.ofSeconds(210)),

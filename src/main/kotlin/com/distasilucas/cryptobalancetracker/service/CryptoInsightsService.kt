@@ -1,12 +1,17 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionOthersResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
@@ -31,6 +36,11 @@ private const val TOP_CRYPTOS_LIMIT = 10
 
 private data class PricedPlatformCrypto(
     val holding: CryptoHoldingEntity,
+    val crypto: CryptoResponse,
+    val usdBalance: BigDecimal,
+)
+
+private data class PricedDistributionCrypto(
     val crypto: CryptoResponse,
     val usdBalance: BigDecimal,
 )
@@ -86,6 +96,97 @@ class CryptoInsightsService(
             .sortedWith(compareByDescending<TopCryptoBalanceResponse> { it.balance }.thenBy { it.ticker })
             .take(TOP_CRYPTOS_LIMIT)
             .map { it.copy(balance = it.balance.setScale(2, RoundingMode.HALF_UP)) }
+    }
+
+    @Cacheable(cacheNames = [CRYPTO_DISTRIBUTION_CACHE], sync = true)
+    fun retrieveCryptoDistribution(): CryptoDistributionResponse {
+        log.debug { "Retrieving full crypto portfolio distribution" }
+
+        val holdingsByCryptoId = positiveHoldings(
+            cryptoHoldingRepository.findAll(),
+            "crypto distribution",
+        ).groupBy(CryptoHoldingEntity::coinGeckoId)
+
+        if (holdingsByCryptoId.isEmpty()) {
+            return CryptoDistributionResponse(
+                balances = CryptoDistributionBalanceResponse(BigDecimal.ZERO.toUsdString()),
+                topCryptosLimit = TOP_CRYPTOS_LIMIT,
+                cryptos = emptyList(),
+                others = null,
+            )
+        }
+
+        val cryptosById = cryptoService.retrieveAllByIds(holdingsByCryptoId.keys)
+            .associateBy { it.coingeckoId }
+
+        val pricedCryptos = holdingsByCryptoId.map { (coingeckoId, holdings) ->
+            val crypto = cryptosById[coingeckoId]
+                ?: run {
+                    log.warn {
+                        "Crypto with coingeckoId=$coingeckoId was not found in ld-crypto-service; " +
+                                "cannot calculate crypto distribution"
+                    }
+                    throw ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Crypto with id '$coingeckoId' was not found while retrieving crypto distribution",
+                    )
+                }
+
+            val price = crypto.price.toBigDecimalOrNull()
+                ?.takeIf { it > BigDecimal.ZERO }
+                ?: run {
+                    log.warn {
+                        "Invalid USD price '${crypto.price}' for coingeckoId=$coingeckoId; " +
+                                "cannot calculate crypto distribution"
+                    }
+                    throw ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Invalid USD price received for crypto with id '$coingeckoId'",
+                    )
+                }
+
+            val quantity = holdings.sumOf(CryptoHoldingEntity::holding)
+            PricedDistributionCrypto(
+                crypto = crypto,
+                usdBalance = quantity * price,
+            )
+        }.sortedWith(
+            compareByDescending<PricedDistributionCrypto> { it.usdBalance }
+                .thenBy { it.crypto.name }
+                .thenBy { it.crypto.coingeckoId }
+        )
+
+        val totalUsdBalance = pricedCryptos.sumOf(PricedDistributionCrypto::usdBalance)
+        val cryptoResponses = pricedCryptos.take(TOP_CRYPTOS_LIMIT).map { pricedCrypto ->
+            CryptoDistributionCryptoResponse(
+                coingeckoId = pricedCrypto.crypto.coingeckoId,
+                name = pricedCrypto.crypto.name,
+                symbol = pricedCrypto.crypto.symbol,
+                image = pricedCrypto.crypto.image,
+                balances = CryptoDistributionBalanceResponse(pricedCrypto.usdBalance.toUsdString()),
+                allocationPercentage = calculateAllocationPercentage(totalUsdBalance, pricedCrypto.usdBalance),
+            )
+        }
+
+        val remainingCryptos = pricedCryptos.drop(TOP_CRYPTOS_LIMIT)
+        val others = if (remainingCryptos.isEmpty()) {
+            null
+        } else {
+            val othersUsdBalance = remainingCryptos.sumOf(PricedDistributionCrypto::usdBalance)
+            CryptoDistributionOthersResponse(
+                name = "Others",
+                balances = CryptoDistributionBalanceResponse(othersUsdBalance.toUsdString()),
+                allocationPercentage = calculateAllocationPercentage(totalUsdBalance, othersUsdBalance),
+                cryptoCount = remainingCryptos.size,
+            )
+        }
+
+        return CryptoDistributionResponse(
+            balances = CryptoDistributionBalanceResponse(totalUsdBalance.toUsdString()),
+            topCryptosLimit = TOP_CRYPTOS_LIMIT,
+            cryptos = cryptoResponses,
+            others = others,
+        )
     }
 
     @Cacheable(cacheNames = [CRYPTO_CHANGES_CACHE], sync = true)
