@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
@@ -48,6 +49,7 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
     fun clearCache() {
         cacheManager.getCache(CRYPTO_TRANSACTION_HOLDINGS_CACHE)?.clear()
         cacheManager.getCache(CRYPTO_INSIGHTS_CACHE)?.clear()
+        cacheManager.getCache(CRYPTO_DISTRIBUTION_CACHE)?.clear()
         cacheManager.getCache(PLATFORM_INSIGHTS_CACHE)?.clear()
         cacheManager.getCache(TOP_CRYPTOS_CACHE)?.clear()
         cacheManager.getCache(CRYPTO_CHANGES_CACHE)?.clear()
@@ -140,6 +142,10 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
         assertThat(cryptoInsightsService.retrieveTopCryptos()).containsExactly(originalTopCrypto)
         assertThat(originalTopCrypto.balance).isEqualByComparingTo("100.00")
 
+        val originalDistribution = cryptoInsightsService.retrieveCryptoDistribution()
+        assertThat(cryptoInsightsService.retrieveCryptoDistribution()).isEqualTo(originalDistribution)
+        assertThat(originalDistribution.balances.usd).isEqualTo("100.00")
+
         val originalCryptoChanges = cryptoInsightsService.retrieveCryptoChanges()
         assertThat(cryptoInsightsService.retrieveCryptoChanges()).isEqualTo(originalCryptoChanges)
 
@@ -163,16 +169,18 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
         val updatedDetail = cryptoInsightsService.retrieveCryptoInsights("tether")
         val updatedPlatformDetail = cryptoInsightsService.retrievePlatformInsights(platformId)
         val updatedTopCrypto = cryptoInsightsService.retrieveTopCryptos().single()
+        val updatedDistribution = cryptoInsightsService.retrieveCryptoDistribution()
         val updatedCryptoChanges = cryptoInsightsService.retrieveCryptoChanges()
 
         assertThat(updatedDetail.balances.usd).isEqualTo("125.00")
         assertThat(updatedPlatformDetail.balances.usd).isEqualTo("125.00")
         assertThat(updatedTopCrypto.balance).isEqualByComparingTo("125.00")
+        assertThat(updatedDistribution.balances.usd).isEqualTo("125.00")
         assertThat(updatedCryptoChanges).isEqualTo(originalCryptoChanges)
         verify(exactly = 2) { cryptoHoldingRepositoryMock.findAllByCoinGeckoId("tether") }
         verify(exactly = 2) { cryptoHoldingRepositoryMock.findAllByPlatform(match { it.id == platformId }) }
-        verify(exactly = 4) { cryptoHoldingRepositoryMock.findAll() }
-        verify(exactly = 6) { cryptoServiceMock.retrieveAllByIds(setOf("tether")) }
+        verify(exactly = 6) { cryptoHoldingRepositoryMock.findAll() }
+        verify(exactly = 8) { cryptoServiceMock.retrieveAllByIds(setOf("tether")) }
     }
 
     private fun holding(platform: PlatformEntity, quantity: String, id: UUID) = CryptoHoldingEntity(

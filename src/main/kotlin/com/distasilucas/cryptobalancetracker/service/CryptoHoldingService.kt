@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
@@ -36,6 +37,7 @@ class CryptoHoldingService(
             CacheEvict(cacheNames = [CRYPTO_INSIGHTS_CACHE], allEntries = true),
             CacheEvict(cacheNames = [PLATFORM_INSIGHTS_CACHE], key = "#command.platformId.toString()"),
             CacheEvict(cacheNames = [TOP_CRYPTOS_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [CRYPTO_DISTRIBUTION_CACHE], allEntries = true),
             CacheEvict(cacheNames = [CRYPTO_CHANGES_CACHE], allEntries = true),
         ],
     )
