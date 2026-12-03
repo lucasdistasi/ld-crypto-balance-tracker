@@ -1,5 +1,8 @@
 package com.distasilucas.cryptobalancetracker.service
 
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
@@ -10,6 +13,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsigh
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.cache.annotation.Cacheable
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -26,6 +30,7 @@ class CryptoInsightsService(
 
     private val log = KotlinLogging.logger("CryptoInsightsService")
 
+    @Cacheable(cacheNames = [TOP_CRYPTOS_CACHE], sync = true)
     fun retrieveTopCryptos(): List<TopCryptoBalanceResponse> {
         log.debug { "Retrieving top $TOP_CRYPTOS_LIMIT cryptos by USD balance" }
 
@@ -70,6 +75,7 @@ class CryptoInsightsService(
             .map { it.copy(balance = it.balance.setScale(2, RoundingMode.HALF_UP)) }
     }
 
+    @Cacheable(cacheNames = [CRYPTO_CHANGES_CACHE], sync = true)
     fun retrieveCryptoChanges(): List<CryptoChangeResponse> {
         log.debug { "Retrieving 24-hour changes for owned cryptos" }
 
@@ -111,6 +117,7 @@ class CryptoInsightsService(
         )
     }
 
+    @Cacheable(cacheNames = [CRYPTO_INSIGHTS_CACHE], key = "#coingeckoCryptoId", sync = true)
     fun retrieveCryptoInsights(coingeckoCryptoId: String): CryptoInsightsResponse {
         log.debug { "Retrieving insights for crypto with coingeckoId=$coingeckoCryptoId" }
 

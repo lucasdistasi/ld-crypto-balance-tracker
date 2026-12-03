@@ -1,7 +1,10 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
@@ -26,6 +29,9 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
     private lateinit var cryptoHoldingService: CryptoHoldingService
 
     @Autowired
+    private lateinit var cryptoInsightsService: CryptoInsightsService
+
+    @Autowired
     private lateinit var platformRepository: PlatformRepository
 
     @Autowired
@@ -40,6 +46,9 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
     @AfterEach
     fun clearCache() {
         cacheManager.getCache(CRYPTO_TRANSACTION_HOLDINGS_CACHE)?.clear()
+        cacheManager.getCache(CRYPTO_INSIGHTS_CACHE)?.clear()
+        cacheManager.getCache(TOP_CRYPTOS_CACHE)?.clear()
+        cacheManager.getCache(CRYPTO_CHANGES_CACHE)?.clear()
     }
 
     @Test
@@ -91,6 +100,67 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
         verify(exactly = 2) {
             cryptoHoldingRepositoryMock.findAllByPlatform(match { it.id == platformId })
         }
+    }
+
+    @Test
+    fun `should cache crypto insights and evict them after a stablecoin holding upsert`() {
+        val platform = platformRepository.save(PlatformEntity("INSIGHTS-${UUID.randomUUID()}", "CEX"))
+        val platformId = checkNotNull(platform.id)
+        val holdingId = UUID.randomUUID()
+        val originalHolding = holding(platform, "100", holdingId)
+        val updatedHolding = holding(platform, "125", holdingId)
+        val crypto = cryptoResponse()
+
+        every {
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("tether")
+        } returnsMany listOf(listOf(originalHolding), listOf(updatedHolding))
+        every { cryptoHoldingRepositoryMock.findAll() } returnsMany listOf(
+            listOf(originalHolding),
+            listOf(originalHolding),
+            listOf(updatedHolding),
+            listOf(updatedHolding),
+        )
+        every { cryptoServiceMock.retrieveCryptoById("tether") } returns crypto
+        every { cryptoServiceMock.retrieveAllByIds(setOf("tether")) } returns listOf(crypto)
+
+        val originalDetail = cryptoInsightsService.retrieveCryptoInsights("tether")
+        assertThat(cryptoInsightsService.retrieveCryptoInsights("tether")).isEqualTo(originalDetail)
+        assertThat(originalDetail.balances.usd).isEqualTo("100.00")
+
+        val originalTopCrypto = cryptoInsightsService.retrieveTopCryptos().single()
+        assertThat(cryptoInsightsService.retrieveTopCryptos()).containsExactly(originalTopCrypto)
+        assertThat(originalTopCrypto.balance).isEqualByComparingTo("100.00")
+
+        val originalCryptoChanges = cryptoInsightsService.retrieveCryptoChanges()
+        assertThat(cryptoInsightsService.retrieveCryptoChanges()).isEqualTo(originalCryptoChanges)
+
+        every { cryptoServiceMock.retrieveCryptoByIds("tether", 825L) } returns crypto
+        every {
+            cryptoHoldingRepositoryMock.setHolding(any(), "tether", 825L, BigDecimal("125"), platformId)
+        } returns Unit
+        every { cryptoServiceMock.saveCrypto("tether", 825L) } returns Unit
+        every {
+            cryptoHoldingRepositoryMock.findByCoinGeckoIdAndCoinMarketCapIdAndPlatform(
+                "tether",
+                825L,
+                match { it.id == platformId },
+            )
+        } returns updatedHolding
+
+        cryptoHoldingService.upsertStablecoinHolding(
+            UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("125"), platformId),
+        )
+
+        val updatedDetail = cryptoInsightsService.retrieveCryptoInsights("tether")
+        val updatedTopCrypto = cryptoInsightsService.retrieveTopCryptos().single()
+        val updatedCryptoChanges = cryptoInsightsService.retrieveCryptoChanges()
+
+        assertThat(updatedDetail.balances.usd).isEqualTo("125.00")
+        assertThat(updatedTopCrypto.balance).isEqualByComparingTo("125.00")
+        assertThat(updatedCryptoChanges).isEqualTo(originalCryptoChanges)
+        verify(exactly = 2) { cryptoHoldingRepositoryMock.findAllByCoinGeckoId("tether") }
+        verify(exactly = 4) { cryptoHoldingRepositoryMock.findAll() }
+        verify(exactly = 4) { cryptoServiceMock.retrieveAllByIds(setOf("tether")) }
     }
 
     private fun holding(platform: PlatformEntity, quantity: String, id: UUID) = CryptoHoldingEntity(

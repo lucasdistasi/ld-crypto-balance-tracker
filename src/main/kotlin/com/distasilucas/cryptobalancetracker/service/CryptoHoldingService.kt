@@ -1,6 +1,9 @@
 package com.distasilucas.cryptobalancetracker.service
 
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
+import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
@@ -9,6 +12,7 @@ import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
+import org.springframework.cache.annotation.Caching
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.transaction.annotation.Transactional
@@ -25,9 +29,13 @@ class CryptoHoldingService(
 
     private val log = KotlinLogging.logger("CryptoHoldingService")
 
-    @CacheEvict(
-        cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE],
-        key = "#command.platformId.toString()",
+    @Caching(
+        evict = [
+            CacheEvict(cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE], key = "#command.platformId.toString()"),
+            CacheEvict(cacheNames = [CRYPTO_INSIGHTS_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [TOP_CRYPTOS_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [CRYPTO_CHANGES_CACHE], allEntries = true),
+        ],
     )
     @Transactional
     fun upsertStablecoinHolding(command: UpsertStablecoinHoldingCommand): StablecoinHolding {
