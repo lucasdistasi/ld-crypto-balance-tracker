@@ -14,10 +14,12 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoRe
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformsOthersInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptoInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptosOthersInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.mockk.every
@@ -436,6 +438,7 @@ class CryptoInsightsServiceTest {
                 ),
                 quantity = "2.50",
                 balances = CryptoInsightsBalanceResponse("8750.31"),
+                topPlatformsLimit = 10,
                 platforms = listOf(
                     CryptoPlatformInsightResponse(
                         platformId = checkNotNull(platform.id),
@@ -452,6 +455,7 @@ class CryptoInsightsServiceTest {
                         allocationPercentage = 30.0,
                     ),
                 ),
+                others = null,
             ),
         )
         verify(exactly = 1) { cryptoHoldingRepository.findAllByCoinGeckoId("ethereum") }
@@ -483,6 +487,36 @@ class CryptoInsightsServiceTest {
 
         assertThat(result.platforms.map { it.platformName }).containsExactly("ALPHA WALLET", "ZULU WALLET")
         assertThat(result.platforms.map { it.allocationPercentage }).containsExactly(50.0, 50.0)
+    }
+
+    @Test
+    fun `should return all crypto platforms and aggregate those beyond the top ten`() {
+        val platforms = (1..11).map { index ->
+            PlatformEntity(UUID.randomUUID(), "PLATFORM-$index", "CEX")
+        }
+
+        every {
+            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+        } returns platforms.mapIndexed { index, platform ->
+            holding("ethereum", 1027, (index + 1).toString(), platform)
+        }
+        every { cryptoService.retrieveCryptoById("ethereum") } returns crypto("ethereum", "ETH", "1")
+
+        val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
+
+        assertThat(result.topPlatformsLimit).isEqualTo(10)
+        assertThat(result.platforms).hasSize(11)
+        assertThat(result.platforms.first().platformName).isEqualTo("PLATFORM-11")
+        assertThat(result.platforms.last().platformName).isEqualTo("PLATFORM-1")
+        assertThat(result.others).isEqualTo(
+            CryptoPlatformsOthersInsightResponse(
+                name = "Others",
+                quantity = "1",
+                balances = CryptoInsightsBalanceResponse("1.00"),
+                allocationPercentage = 1.52,
+                platformCount = 1,
+            ),
+        )
     }
 
     @Test
@@ -543,6 +577,7 @@ class CryptoInsightsServiceTest {
             PlatformInsightsResponse(
                 platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
                 balances = PlatformInsightsBalanceResponse("4000.00"),
+                topCryptosLimit = 10,
                 cryptos = listOf(
                     PlatformCryptoInsightResponse(
                         holdingId = bitcoinHoldingId,
@@ -575,11 +610,48 @@ class CryptoInsightsServiceTest {
                         allocationPercentage = 25.0,
                     ),
                 ),
+                others = null,
             ),
         )
         verify(exactly = 1) { platformService.getPlatformEntityByIdOrThrow(platformId) }
         verify(exactly = 1) { cryptoHoldingRepository.findAllByPlatform(platform) }
         verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("ethereum", "bitcoin", "cardano")) }
+    }
+
+    @Test
+    fun `should return all platform cryptos and aggregate those beyond the top ten`() {
+        val platformId = checkNotNull(platform.id)
+        val holdings = (1..11).map { number ->
+            holding(
+                coinGeckoId = "crypto-$number",
+                coinMarketCapId = number.toLong(),
+                quantity = number.toString(),
+                platform = platform,
+            )
+        }
+
+        every { platformService.getPlatformEntityByIdOrThrow(platformId) } returns platform
+        every { cryptoHoldingRepository.findAllByPlatform(platform) } returns holdings
+        every {
+            cryptoService.retrieveAllByIds((1..11).map { "crypto-$it" }.toSet())
+        } returns (1..11).map { number ->
+            crypto("crypto-$number", "T$number", "1").copy(name = "Crypto $number")
+        }
+
+        val result = cryptoInsightsService.retrievePlatformInsights(platformId)
+
+        assertThat(result.topCryptosLimit).isEqualTo(10)
+        assertThat(result.cryptos).hasSize(11)
+        assertThat(result.cryptos.first().coingeckoId).isEqualTo("crypto-11")
+        assertThat(result.cryptos.last().coingeckoId).isEqualTo("crypto-1")
+        assertThat(result.others).isEqualTo(
+            PlatformCryptosOthersInsightResponse(
+                name = "Others",
+                balances = PlatformInsightsBalanceResponse("1.00"),
+                allocationPercentage = 1.52,
+                cryptoCount = 1,
+            ),
+        )
     }
 
     @Test
@@ -598,7 +670,9 @@ class CryptoInsightsServiceTest {
             PlatformInsightsResponse(
                 platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
                 balances = PlatformInsightsBalanceResponse("0.00"),
+                topCryptosLimit = 10,
                 cryptos = emptyList(),
+                others = null,
             ),
         )
         verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
