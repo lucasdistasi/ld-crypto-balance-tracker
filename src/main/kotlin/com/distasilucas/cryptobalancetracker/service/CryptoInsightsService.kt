@@ -2,10 +2,17 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
+import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.math.RoundingMode
 
@@ -103,4 +110,75 @@ class CryptoInsightsService(
             compareByDescending<CryptoChangeResponse> { it.percentageChange }.thenBy(CryptoChangeResponse::symbol)
         )
     }
+
+    fun retrieveCryptoInsights(coingeckoCryptoId: String): CryptoInsightsResponse {
+        log.debug { "Retrieving insights for crypto with coingeckoId=$coingeckoCryptoId" }
+
+        val holdings = cryptoHoldingRepository.findAllByCoinGeckoId(coingeckoCryptoId)
+            .filter { it.holding > BigDecimal.ZERO }
+
+        if (holdings.isEmpty()) {
+            throw ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "No positive holdings found for crypto with id '$coingeckoCryptoId'",
+            )
+        }
+
+        val crypto = cryptoService.retrieveCryptoById(coingeckoCryptoId)
+        val usdPrice = crypto.price.toBigDecimalOrNull()
+            ?.takeIf { it > BigDecimal.ZERO }
+            ?: run {
+                log.warn { "Invalid USD price '${crypto.price}' for coingeckoId=$coingeckoCryptoId" }
+                throw ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Invalid USD price received for crypto with id '$coingeckoCryptoId'",
+                )
+            }
+
+        val totalQuantity = holdings.sumOf(CryptoHoldingEntity::holding)
+        val totalUsdBalance = totalQuantity * usdPrice
+        val platformInsights = holdings
+            .groupBy {
+                it.platform.id ?: throw IllegalStateException("Platform ID is missing for a persisted crypto holding")
+            }
+            .map { (platformId, platformHoldings) ->
+                val platform = platformHoldings.first().platform
+                val quantity = platformHoldings.sumOf(CryptoHoldingEntity::holding)
+                val usdBalance = quantity * usdPrice
+
+                CryptoPlatformInsightResponse(
+                    platformId = platformId,
+                    platformName = platform.name,
+                    quantity = quantity.toPlainString(),
+                    balances = CryptoInsightsBalanceResponse(usdBalance.toUsdString()),
+                    allocationPercentage = calculateAllocationPercentage(totalUsdBalance, usdBalance),
+                )
+            }
+            .sortedWith(
+                compareByDescending<CryptoPlatformInsightResponse> { it.allocationPercentage }
+                    .thenBy { it.platformName }
+            )
+
+        return CryptoInsightsResponse(
+            cryptoInfo = CryptoInsightsInfoResponse(
+                coingeckoId = crypto.coingeckoId,
+                name = crypto.name,
+                symbol = crypto.symbol,
+                image = crypto.image,
+                price = CryptoInsightsPriceResponse(usdPrice.toPlainString()),
+            ),
+            quantity = totalQuantity.toPlainString(),
+            balances = CryptoInsightsBalanceResponse(totalUsdBalance.toUsdString()),
+            platforms = platformInsights,
+        )
+    }
+
+    private fun calculateAllocationPercentage(totalBalance: BigDecimal, platformBalance: BigDecimal): Double =
+        platformBalance
+            .multiply(BigDecimal("100"))
+            .divide(totalBalance, 2, RoundingMode.HALF_UP)
+            .toDouble()
+
+    private fun BigDecimal.toUsdString(): String =
+        setScale(2, RoundingMode.HALF_UP).toPlainString()
 }

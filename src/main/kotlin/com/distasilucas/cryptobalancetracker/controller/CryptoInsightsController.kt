@@ -2,10 +2,12 @@ package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.controller.swagger.CryptoInsightsControllerAPI
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoInsightsService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
@@ -26,4 +28,10 @@ class CryptoInsightsController(
         val cryptoChanges = cryptoInsightsService.retrieveCryptoChanges()
         return if (cryptoChanges.isEmpty()) ResponseEntity.noContent().build() else ResponseEntity.ok(cryptoChanges)
     }
+
+    @GetMapping("/insights/cryptos/{coingeckoCryptoId}")
+    override fun retrieveCryptoInsights(
+        @PathVariable coingeckoCryptoId: String,
+    ): ResponseEntity<CryptoInsightsResponse> =
+        ResponseEntity.ok(cryptoInsightsService.retrieveCryptoInsights(coingeckoCryptoId))
 }

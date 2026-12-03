@@ -28,6 +28,26 @@ class CryptoServiceTest {
     }
 
     @Test
+    fun `should retrieve crypto by CoinGecko ID`() {
+        val crypto = cryptoResponse()
+        every { cryptoServiceClientMock.retrieveCrypto("tether") } returns crypto
+
+        assertThat(cryptoService.retrieveCryptoById("tether")).isSameAs(crypto)
+    }
+
+    @Test
+    fun `should throw not found when crypto is missing by CoinGecko ID`() {
+        every { cryptoServiceClientMock.retrieveCrypto("unknown") } returns null
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoService.retrieveCryptoById("unknown")
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(exception.reason).isEqualTo("Crypto with id 'unknown' not found")
+    }
+
+    @Test
     fun `should retrieve all cryptos by IDs`() {
         val cryptos = listOf(cryptoResponse())
 

@@ -5,13 +5,21 @@ import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.Test
+import org.springframework.http.HttpStatus
+import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.util.*
 
@@ -26,6 +34,87 @@ class CryptoInsightsServiceTest {
         "BINANCE",
         "CEX",
     )
+
+    @Test
+    fun `should return total and per-platform crypto insights`() {
+        val secondPlatform = PlatformEntity(
+            UUID.fromString("223e4567-e89b-12d3-a456-426614174000"),
+            "COLD WALLET",
+            "COLD_WALLET",
+        )
+        val crypto = crypto("ethereum", "ETH", "3500.125").copy(
+            name = "Ethereum",
+            image = "https://example.com/ethereum.png",
+        )
+
+        every {
+            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+        } returns listOf(
+            holding("ethereum", 1027, "1.75", platform),
+            holding("ethereum", 1027, "0.75", secondPlatform),
+        )
+        every { cryptoService.retrieveCryptoById("ethereum") } returns crypto
+
+        val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
+
+        assertThat(result).isEqualTo(
+            CryptoInsightsResponse(
+                cryptoInfo = CryptoInsightsInfoResponse(
+                    coingeckoId = "ethereum",
+                    name = "Ethereum",
+                    symbol = "ETH",
+                    image = "https://example.com/ethereum.png",
+                    price = CryptoInsightsPriceResponse("3500.125"),
+                ),
+                quantity = "2.50",
+                balances = CryptoInsightsBalanceResponse("8750.31"),
+                platforms = listOf(
+                    CryptoPlatformInsightResponse(
+                        platformId = checkNotNull(platform.id),
+                        platformName = "BINANCE",
+                        quantity = "1.75",
+                        balances = CryptoInsightsBalanceResponse("6125.22"),
+                        allocationPercentage = 70.0,
+                    ),
+                    CryptoPlatformInsightResponse(
+                        platformId = checkNotNull(secondPlatform.id),
+                        platformName = "COLD WALLET",
+                        quantity = "0.75",
+                        balances = CryptoInsightsBalanceResponse("2625.09"),
+                        allocationPercentage = 30.0,
+                    ),
+                ),
+            ),
+        )
+        verify(exactly = 1) { cryptoHoldingRepository.findAllByCoinGeckoId("ethereum") }
+        verify(exactly = 1) { cryptoService.retrieveCryptoById("ethereum") }
+    }
+
+    @Test
+    fun `should return not found when crypto has no positive holdings`() {
+        every { cryptoHoldingRepository.findAllByCoinGeckoId("ethereum") } returns emptyList()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoInsightsService.retrieveCryptoInsights("ethereum")
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        verify(exactly = 0) { cryptoService.retrieveCryptoById(any()) }
+    }
+
+    @Test
+    fun `should reject invalid USD price from crypto service`() {
+        every {
+            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+        } returns listOf(holding("ethereum", 1027, "1", platform))
+        every { cryptoService.retrieveCryptoById("ethereum") } returns crypto("ethereum", "ETH", "invalid")
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoInsightsService.retrieveCryptoInsights("ethereum")
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+    }
 
     @Test
     fun `should aggregate holdings across platforms and return cryptos in USD balance order`() {
