@@ -7,6 +7,10 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoRe
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptoInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoInsightsService
 import com.ninjasquad.springmockk.MockkBean
@@ -29,6 +33,8 @@ import java.util.UUID
 private const val TOP_CRYPTOS_ENDPOINT = "/v1/top-cryptos"
 private const val CRYPTO_CHANGES_ENDPOINT = "/v1/cryptos/change"
 private const val CRYPTO_INSIGHTS_ENDPOINT = "/v1/insights/cryptos/ethereum"
+private const val PLATFORM_ID = "8b91be13-9e2f-4d33-91a6-284467c12df0"
+private const val PLATFORM_INSIGHTS_ENDPOINT = "/v1/insights/platforms/$PLATFORM_ID"
 
 @ExtendWith(SpringExtension::class)
 @WebMvcTest(CryptoInsightsController::class)
@@ -197,5 +203,97 @@ class CryptoInsightsControllerMvcTest {
         }
 
         verify(exactly = 1) { cryptoInsightsService.retrieveCryptoInsights("ethereum") }
+    }
+
+    @Test
+    fun `should return platform insights with 200`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        val response = PlatformInsightsResponse(
+            platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
+            balances = PlatformInsightsBalanceResponse("7000.00"),
+            cryptos = listOf(
+                PlatformCryptoInsightResponse(
+                    holdingId = UUID.fromString("22fe40f0-8266-4cf5-bc99-0c25bb08f82c"),
+                    coingeckoId = "bitcoin",
+                    name = "Bitcoin",
+                    symbol = "BTC",
+                    image = "https://example.com/bitcoin.png",
+                    quantity = "0.1",
+                    balances = PlatformInsightsBalanceResponse("7000.00"),
+                    allocationPercentage = 100.0,
+                ),
+            ),
+        )
+        val expectedJson = """
+            {
+              "platformInfo": {
+                "id": "$PLATFORM_ID",
+                "name": "BINANCE",
+                "type": "CEX"
+              },
+              "balances": {
+                "usd": "7000.00"
+              },
+              "cryptos": [
+                {
+                  "holdingId": "22fe40f0-8266-4cf5-bc99-0c25bb08f82c",
+                  "coingeckoId": "bitcoin",
+                  "name": "Bitcoin",
+                  "symbol": "BTC",
+                  "image": "https://example.com/bitcoin.png",
+                  "quantity": "0.1",
+                  "balances": {
+                    "usd": "7000.00"
+                  },
+                  "allocationPercentage": 100.0
+                }
+              ]
+            }
+        """
+
+        every { cryptoInsightsService.retrievePlatformInsights(platformId) } returns response
+
+        mockMvc.get(PLATFORM_INSIGHTS_ENDPOINT).andExpect {
+            status { isOk() }
+            content {
+                json(expectedJson, JsonCompareMode.STRICT)
+            }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrievePlatformInsights(platformId) }
+    }
+
+    @Test
+    fun `should return platform insights with no cryptos and 200`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        val response = PlatformInsightsResponse(
+            platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
+            balances = PlatformInsightsBalanceResponse("0.00"),
+            cryptos = emptyList(),
+        )
+        val expectedJson = """
+            {
+              "platformInfo": {
+                "id": "$PLATFORM_ID",
+                "name": "BINANCE",
+                "type": "CEX"
+              },
+              "balances": {
+                "usd": "0.00"
+              },
+              "cryptos": []
+            }
+        """
+
+        every { cryptoInsightsService.retrievePlatformInsights(platformId) } returns response
+
+        mockMvc.get(PLATFORM_INSIGHTS_ENDPOINT).andExpect {
+            status { isOk() }
+            content {
+                json(expectedJson, JsonCompareMode.STRICT)
+            }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrievePlatformInsights(platformId) }
     }
 }

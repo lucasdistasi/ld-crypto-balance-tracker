@@ -2,14 +2,20 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
+import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptoInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -19,13 +25,21 @@ import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.math.RoundingMode
+import java.util.UUID
 
 private const val TOP_CRYPTOS_LIMIT = 10
+
+private data class PricedPlatformCrypto(
+    val holding: CryptoHoldingEntity,
+    val crypto: CryptoResponse,
+    val usdBalance: BigDecimal,
+)
 
 @Service
 class CryptoInsightsService(
     private val cryptoHoldingRepository: CryptoHoldingRepository,
     private val cryptoService: CryptoService,
+    private val platformService: PlatformService,
 ) {
 
     private val log = KotlinLogging.logger("CryptoInsightsService")
@@ -34,8 +48,7 @@ class CryptoInsightsService(
     fun retrieveTopCryptos(): List<TopCryptoBalanceResponse> {
         log.debug { "Retrieving top $TOP_CRYPTOS_LIMIT cryptos by USD balance" }
 
-        val holdingsByCryptoId = cryptoHoldingRepository.findAll()
-            .filter { it.holding > BigDecimal.ZERO }
+        val holdingsByCryptoId = positiveHoldings(cryptoHoldingRepository.findAll(), "top crypto insights")
             .groupBy(CryptoHoldingEntity::coinGeckoId)
 
         if (holdingsByCryptoId.isEmpty()) {
@@ -79,8 +92,7 @@ class CryptoInsightsService(
     fun retrieveCryptoChanges(): List<CryptoChangeResponse> {
         log.debug { "Retrieving 24-hour changes for owned cryptos" }
 
-        val holdingsByCryptoId = cryptoHoldingRepository.findAll()
-            .filter { it.holding > BigDecimal.ZERO }
+        val holdingsByCryptoId = positiveHoldings(cryptoHoldingRepository.findAll(), "crypto changes")
             .groupBy(CryptoHoldingEntity::coinGeckoId)
 
         if (holdingsByCryptoId.isEmpty()) {
@@ -121,8 +133,10 @@ class CryptoInsightsService(
     fun retrieveCryptoInsights(coingeckoCryptoId: String): CryptoInsightsResponse {
         log.debug { "Retrieving insights for crypto with coingeckoId=$coingeckoCryptoId" }
 
-        val holdings = cryptoHoldingRepository.findAllByCoinGeckoId(coingeckoCryptoId)
-            .filter { it.holding > BigDecimal.ZERO }
+        val holdings = positiveHoldings(
+            cryptoHoldingRepository.findAllByCoinGeckoId(coingeckoCryptoId),
+            "crypto insights for coingeckoId=$coingeckoCryptoId",
+        )
 
         if (holdings.isEmpty()) {
             throw ResponseStatusException(
@@ -178,6 +192,110 @@ class CryptoInsightsService(
             balances = CryptoInsightsBalanceResponse(totalUsdBalance.toUsdString()),
             platforms = platformInsights,
         )
+    }
+
+    @Cacheable(cacheNames = [PLATFORM_INSIGHTS_CACHE], key = "#platformId.toString()", sync = true)
+    fun retrievePlatformInsights(platformId: UUID): PlatformInsightsResponse {
+        log.debug { "Retrieving insights for platform with id=$platformId" }
+
+        val platform = platformService.getPlatformEntityByIdOrThrow(platformId)
+        val holdings = positiveHoldings(
+            cryptoHoldingRepository.findAllByPlatform(platform),
+            "platform insights for platformId=$platformId",
+        )
+
+        if (holdings.isEmpty()) {
+            return PlatformInsightsResponse(
+                platformInfo = PlatformInsightsInfoResponse(
+                    id = platform.id ?: throw IllegalStateException("Platform ID is missing for a persisted platform"),
+                    name = platform.name,
+                    type = platform.type,
+                ),
+                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO.toUsdString()),
+                cryptos = emptyList(),
+            )
+        }
+
+        val cryptosById = cryptoService.retrieveAllByIds(holdings.mapTo(mutableSetOf()) { it.coinGeckoId })
+            .associateBy { it.coingeckoId }
+
+        val pricedCryptos = holdings.map { holding ->
+            val crypto = cryptosById[holding.coinGeckoId]
+                ?: run {
+                    log.warn {
+                        "Crypto with coingeckoId=${holding.coinGeckoId} was not found in ld-crypto-service; " +
+                                "cannot calculate platform insights for platformId=$platformId"
+                    }
+                    throw ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Crypto with id '${holding.coinGeckoId}' was not found while retrieving platform insights",
+                    )
+                }
+
+            val price = crypto.price.toBigDecimalOrNull()
+                ?.takeIf { it > BigDecimal.ZERO }
+                ?: run {
+                    log.warn {
+                        "Invalid USD price '${crypto.price}' for coingeckoId=${holding.coinGeckoId}; " +
+                                "cannot calculate platform insights for platformId=$platformId"
+                    }
+                    throw ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Invalid USD price received for crypto with id '${holding.coinGeckoId}'",
+                    )
+                }
+
+            PricedPlatformCrypto(
+                holding = holding,
+                crypto = crypto,
+                usdBalance = holding.holding * price,
+            )
+        }
+
+        val totalUsdBalance = pricedCryptos.sumOf(PricedPlatformCrypto::usdBalance)
+        val cryptos = pricedCryptos
+            .map { pricedCrypto ->
+                val holding = pricedCrypto.holding
+                val crypto = pricedCrypto.crypto
+                PlatformCryptoInsightResponse(
+                    holdingId = holding.id
+                        ?: throw IllegalStateException("Holding ID is missing for a persisted crypto holding"),
+                    coingeckoId = crypto.coingeckoId,
+                    name = crypto.name,
+                    symbol = crypto.symbol,
+                    image = crypto.image,
+                    quantity = holding.holding.toPlainString(),
+                    balances = PlatformInsightsBalanceResponse(pricedCrypto.usdBalance.toUsdString()),
+                    allocationPercentage = calculateAllocationPercentage(totalUsdBalance, pricedCrypto.usdBalance),
+                )
+            }
+            .sortedWith(
+                compareByDescending(PlatformCryptoInsightResponse::allocationPercentage)
+                    .thenBy(PlatformCryptoInsightResponse::name)
+            )
+
+        return PlatformInsightsResponse(
+            platformInfo = PlatformInsightsInfoResponse(
+                id = platform.id ?: throw IllegalStateException("Platform ID is missing for a persisted platform"),
+                name = platform.name,
+                type = platform.type,
+            ),
+            balances = PlatformInsightsBalanceResponse(totalUsdBalance.toUsdString()),
+            cryptos = cryptos,
+        )
+    }
+
+    private fun positiveHoldings(holdings: List<CryptoHoldingEntity>, context: String): List<CryptoHoldingEntity> {
+        val (positiveHoldings, ignoredHoldings) = holdings.partition { it.holding > BigDecimal.ZERO }
+
+        ignoredHoldings.forEach { holding ->
+            log.warn {
+                "Ignoring non-positive holding id=${holding.id} coingeckoId=${holding.coinGeckoId} " +
+                        "quantity=${holding.holding} during $context"
+            }
+        }
+
+        return positiveHoldings
     }
 
     private fun calculateAllocationPercentage(totalBalance: BigDecimal, platformBalance: BigDecimal): Double =
