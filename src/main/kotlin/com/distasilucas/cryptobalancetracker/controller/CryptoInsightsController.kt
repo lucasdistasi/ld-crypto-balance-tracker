@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.controller.swagger.CryptoInsightsControllerAPI
+import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoInsightsService
 import org.springframework.http.ResponseEntity
@@ -18,5 +19,11 @@ class CryptoInsightsController(
     override fun retrieveTopCryptos(): ResponseEntity<List<TopCryptoBalanceResponse>> {
         val topCryptos = cryptoInsightsService.retrieveTopCryptos()
         return if (topCryptos.isEmpty()) ResponseEntity.noContent().build() else ResponseEntity.ok(topCryptos)
+    }
+
+    @GetMapping("/cryptos/change")
+    override fun retrieveCryptoChanges(): ResponseEntity<List<CryptoChangeResponse>> {
+        val cryptoChanges = cryptoInsightsService.retrieveCryptoChanges()
+        return if (cryptoChanges.isEmpty()) ResponseEntity.noContent().build() else ResponseEntity.ok(cryptoChanges)
     }
 }

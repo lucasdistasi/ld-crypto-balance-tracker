@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller.mvc
 
 import com.distasilucas.cryptobalancetracker.controller.CryptoInsightsController
+import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoInsightsService
 import com.ninjasquad.springmockk.MockkBean
@@ -20,6 +21,7 @@ import org.springframework.test.web.servlet.get
 import java.math.BigDecimal
 
 private const val TOP_CRYPTOS_ENDPOINT = "/v1/top-cryptos"
+private const val CRYPTO_CHANGES_ENDPOINT = "/v1/cryptos/change"
 
 @ExtendWith(SpringExtension::class)
 @WebMvcTest(CryptoInsightsController::class)
@@ -78,5 +80,50 @@ class CryptoInsightsControllerMvcTest {
         }
 
         verify(exactly = 1) { cryptoInsightsService.retrieveTopCryptos() }
+    }
+
+    @Test
+    fun `should return crypto changes with 200`() {
+        val expectedJson = """
+            [
+              {
+                "symbol": "BTC",
+                "price": 67250.25,
+                "percentageChange": 2.45
+              },
+              {
+                "symbol": "ETH",
+                "price": 3520.10,
+                "percentageChange": -1.20
+              }
+            ]
+        """
+
+        every {
+            cryptoInsightsService.retrieveCryptoChanges()
+        } returns listOf(
+            CryptoChangeResponse("BTC", BigDecimal("67250.25"), 2.45),
+            CryptoChangeResponse("ETH", BigDecimal("3520.10"), -1.20),
+        )
+
+        mockMvc.get(CRYPTO_CHANGES_ENDPOINT).andExpect {
+            status { isOk() }
+            content {
+                json(expectedJson, JsonCompareMode.STRICT)
+            }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrieveCryptoChanges() }
+    }
+
+    @Test
+    fun `should return no content when there are no crypto changes`() {
+        every { cryptoInsightsService.retrieveCryptoChanges() } returns emptyList()
+
+        mockMvc.get(CRYPTO_CHANGES_ENDPOINT).andExpect {
+            status { isNoContent() }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrieveCryptoChanges() }
     }
 }
