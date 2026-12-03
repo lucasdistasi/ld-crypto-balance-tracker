@@ -4,6 +4,7 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORM_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
@@ -23,6 +24,10 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBala
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptosOthersInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionOthersResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionPlatformResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -35,6 +40,7 @@ import java.math.RoundingMode
 import java.util.UUID
 
 private const val TOP_CRYPTOS_LIMIT = 10
+private const val TOP_PLATFORMS_LIMIT = 10
 private const val TOP_INSIGHT_ITEMS_LIMIT = 10
 
 private data class PricedCryptoPlatformInsight(
@@ -58,6 +64,13 @@ private data class RankedPlatformCrypto(
 
 private data class PricedDistributionCrypto(
     val crypto: CryptoResponse,
+    val usdBalance: BigDecimal,
+)
+
+private data class PricedPlatformDistribution(
+    val platformId: UUID,
+    val platformName: String,
+    val platformType: String,
     val usdBalance: BigDecimal,
 )
 
@@ -201,6 +214,107 @@ class CryptoInsightsService(
             balances = CryptoDistributionBalanceResponse(totalUsdBalance.toUsdString()),
             topCryptosLimit = TOP_CRYPTOS_LIMIT,
             cryptos = cryptoResponses,
+            others = others,
+        )
+    }
+
+    @Cacheable(cacheNames = [PLATFORM_DISTRIBUTION_CACHE], sync = true)
+    fun retrievePlatformsDistribution(): PlatformDistributionResponse {
+        log.debug { "Retrieving full platform portfolio distribution" }
+
+        val holdings = positiveHoldings(
+            cryptoHoldingRepository.findAllWithPlatform(),
+            "platform distribution",
+        )
+
+        if (holdings.isEmpty()) {
+            return PlatformDistributionResponse(
+                balances = PlatformDistributionBalanceResponse(BigDecimal.ZERO.toUsdString()),
+                topPlatformsLimit = TOP_PLATFORMS_LIMIT,
+                platforms = emptyList(),
+                others = null,
+            )
+        }
+
+        val holdingsByPlatformId = holdings.groupBy {
+            it.platform.id ?: throw IllegalStateException("Platform ID is missing for a persisted crypto holding")
+        }
+        val cryptosById = cryptoService
+            .retrieveAllByIds(holdings.mapTo(mutableSetOf(), CryptoHoldingEntity::coinGeckoId))
+            .associateBy(CryptoResponse::coingeckoId)
+
+        val usdPricesByCryptoId = holdings.map(CryptoHoldingEntity::coinGeckoId).distinct().associateWith { coingeckoId ->
+            val crypto = cryptosById[coingeckoId]
+                ?: run {
+                    log.warn {
+                        "Crypto with coingeckoId=$coingeckoId was not found in ld-crypto-service; " +
+                                "cannot calculate platform distribution"
+                    }
+                    throw ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Crypto with id '$coingeckoId' was not found while retrieving platform distribution",
+                    )
+                }
+
+            crypto.price.toBigDecimalOrNull()
+                ?.takeIf { it > BigDecimal.ZERO }
+                ?: run {
+                    log.warn {
+                        "Invalid USD price '${crypto.price}' for coingeckoId=$coingeckoId; " +
+                                "cannot calculate platform distribution"
+                    }
+                    throw ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Invalid USD price received for crypto with id '$coingeckoId'",
+                    )
+                }
+        }
+
+        val rankedPlatforms = holdingsByPlatformId.map { (platformId, platformHoldings) ->
+            val platform = platformHoldings.first().platform
+            val usdBalance = platformHoldings.sumOf { holding ->
+                holding.holding * checkNotNull(usdPricesByCryptoId[holding.coinGeckoId])
+            }
+
+            PricedPlatformDistribution(
+                platformId = platformId,
+                platformName = platform.name,
+                platformType = platform.type,
+                usdBalance = usdBalance,
+            )
+        }.sortedWith(
+            compareByDescending<PricedPlatformDistribution> { it.usdBalance }
+                .thenBy(PricedPlatformDistribution::platformName)
+                .thenBy(PricedPlatformDistribution::platformId)
+        )
+
+        val totalUsdBalance = rankedPlatforms.sumOf(PricedPlatformDistribution::usdBalance)
+        val platformResponses = rankedPlatforms.take(TOP_PLATFORMS_LIMIT).map { platform ->
+            PlatformDistributionPlatformResponse(
+                id = platform.platformId,
+                name = platform.platformName,
+                type = platform.platformType,
+                balances = PlatformDistributionBalanceResponse(platform.usdBalance.toUsdString()),
+                allocationPercentage = calculateAllocationPercentage(totalUsdBalance, platform.usdBalance),
+            )
+        }
+        val remainingPlatforms = rankedPlatforms.drop(TOP_PLATFORMS_LIMIT)
+        val others = if (remainingPlatforms.isEmpty()) {
+            null
+        } else {
+            val othersUsdBalance = remainingPlatforms.sumOf(PricedPlatformDistribution::usdBalance)
+            PlatformDistributionOthersResponse(
+                name = "Others",
+                balances = PlatformDistributionBalanceResponse(othersUsdBalance.toUsdString()),
+                allocationPercentage = calculateAllocationPercentage(totalUsdBalance, othersUsdBalance),
+                platformCount = remainingPlatforms.size,
+            )
+        }
+
+        return PlatformDistributionResponse(
+            balances = PlatformDistributionBalanceResponse(totalUsdBalance.toUsdString()),
+            topPlatformsLimit = TOP_PLATFORMS_LIMIT,
+            platforms = platformResponses,
             others = others,
         )
     }

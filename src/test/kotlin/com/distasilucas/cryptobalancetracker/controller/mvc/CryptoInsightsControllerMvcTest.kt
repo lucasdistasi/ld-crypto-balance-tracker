@@ -11,6 +11,9 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceR
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptoInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionPlatformResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
@@ -36,6 +39,7 @@ import java.util.UUID
 private const val TOP_CRYPTOS_ENDPOINT = "/v1/top-cryptos"
 private const val CRYPTO_CHANGES_ENDPOINT = "/v1/cryptos/change"
 private const val CRYPTO_DISTRIBUTION_ENDPOINT = "/v1/insights/cryptos/balances"
+private const val PLATFORM_DISTRIBUTION_ENDPOINT = "/v1/insights/platforms/balances"
 private const val CRYPTO_INSIGHTS_ENDPOINT = "/v1/insights/cryptos/ethereum"
 private const val PLATFORM_ID = "8b91be13-9e2f-4d33-91a6-284467c12df0"
 private const val PLATFORM_INSIGHTS_ENDPOINT = "/v1/insights/platforms/$PLATFORM_ID"
@@ -179,6 +183,87 @@ class CryptoInsightsControllerMvcTest {
         }
 
         verify(exactly = 1) { cryptoInsightsService.retrieveCryptoDistribution() }
+    }
+
+    @Test
+    fun `should return platform distribution with 200`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        val response = PlatformDistributionResponse(
+            balances = PlatformDistributionBalanceResponse("7000.00"),
+            topPlatformsLimit = 10,
+            platforms = listOf(
+                PlatformDistributionPlatformResponse(
+                    id = platformId,
+                    name = "BINANCE",
+                    type = "CEX",
+                    balances = PlatformDistributionBalanceResponse("7000.00"),
+                    allocationPercentage = 100.0,
+                ),
+            ),
+            others = null,
+        )
+        val expectedJson = """
+            {
+              "balances": {
+                "usd": "7000.00"
+              },
+              "topPlatformsLimit": 10,
+              "platforms": [
+                {
+                  "id": "$PLATFORM_ID",
+                  "name": "BINANCE",
+                  "type": "CEX",
+                  "balances": {
+                    "usd": "7000.00"
+                  },
+                  "allocationPercentage": 100.0
+                }
+              ],
+              "others": null
+            }
+        """
+
+        every { cryptoInsightsService.retrievePlatformsDistribution() } returns response
+
+        mockMvc.get(PLATFORM_DISTRIBUTION_ENDPOINT).andExpect {
+            status { isOk() }
+            content {
+                json(expectedJson, JsonCompareMode.STRICT)
+            }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrievePlatformsDistribution() }
+    }
+
+    @Test
+    fun `should return empty platform distribution with 200`() {
+        val response = PlatformDistributionResponse(
+            balances = PlatformDistributionBalanceResponse("0.00"),
+            topPlatformsLimit = 10,
+            platforms = emptyList(),
+            others = null,
+        )
+        val expectedJson = """
+            {
+              "balances": {
+                "usd": "0.00"
+              },
+              "topPlatformsLimit": 10,
+              "platforms": [],
+              "others": null
+            }
+        """
+
+        every { cryptoInsightsService.retrievePlatformsDistribution() } returns response
+
+        mockMvc.get(PLATFORM_DISTRIBUTION_ENDPOINT).andExpect {
+            status { isOk() }
+            content {
+                json(expectedJson, JsonCompareMode.STRICT)
+            }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrievePlatformsDistribution() }
     }
 
     @Test

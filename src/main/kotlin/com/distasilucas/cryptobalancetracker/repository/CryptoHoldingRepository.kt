@@ -16,6 +16,10 @@ import java.util.UUID
 interface CryptoHoldingRepository : JpaRepository<CryptoHoldingEntity, UUID> {
 
     @EntityGraph(attributePaths = ["platform"])
+    @Query("SELECT holding FROM CryptoHoldingEntity holding")
+    fun findAllWithPlatform(): List<CryptoHoldingEntity>
+
+    @EntityGraph(attributePaths = ["platform"])
     fun findAllByCoinGeckoId(coinGeckoId: String): List<CryptoHoldingEntity>
 
     fun findAllByPlatform(platform: PlatformEntity): List<CryptoHoldingEntity>
