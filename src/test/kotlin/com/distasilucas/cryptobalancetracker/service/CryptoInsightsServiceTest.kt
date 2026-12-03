@@ -24,6 +24,7 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformDistribution
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionOthersResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionPlatformResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.mockk.every
@@ -411,6 +412,114 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
+    fun `should return every platform including platforms with no positive balance`() {
+        val emptyPlatform = PlatformEntity(UUID.randomUUID(), "KRAKEN", "CEX")
+
+        every { platformService.getAllPlatforms() } returns listOf(platform, emptyPlatform)
+        every {
+            cryptoHoldingRepository.findAllWithPlatform()
+        } returns listOf(holding("tether", 825, "100", platform))
+        every {
+            cryptoService.retrieveAllByIds(setOf("tether"))
+        } returns listOf(crypto("tether", "USDT", "1"))
+
+        val result = cryptoInsightsService.retrievePlatformsBalanceInsights()
+
+        assertThat(result).containsExactly(
+            PlatformBalanceInsightResponse(
+                id = checkNotNull(platform.id),
+                name = "BINANCE",
+                type = "CEX",
+                balances = PlatformInsightsBalanceResponse("100.00"),
+                allocationPercentage = 100.0,
+            ),
+            PlatformBalanceInsightResponse(
+                id = checkNotNull(emptyPlatform.id),
+                name = "KRAKEN",
+                type = "CEX",
+                balances = PlatformInsightsBalanceResponse("0.00"),
+                allocationPercentage = 0.0,
+            ),
+        )
+    }
+
+    @Test
+    fun `should order platform balance rows by balance then name`() {
+        val zuluPlatform = PlatformEntity(UUID.randomUUID(), "ZULU", "CEX")
+        val alphaPlatform = PlatformEntity(UUID.randomUUID(), "ALPHA", "DEX")
+
+        every { platformService.getAllPlatforms() } returns listOf(zuluPlatform, alphaPlatform)
+        every {
+            cryptoHoldingRepository.findAllWithPlatform()
+        } returns listOf(
+            holding("tether", 825, "100", zuluPlatform),
+            holding("tether", 825, "100", alphaPlatform),
+        )
+        every {
+            cryptoService.retrieveAllByIds(setOf("tether"))
+        } returns listOf(crypto("tether", "USDT", "1"))
+
+        val result = cryptoInsightsService.retrievePlatformsBalanceInsights()
+
+        assertThat(result.map { it.name }).containsExactly("ALPHA", "ZULU")
+    }
+
+    @Test
+    fun `should return zero allocations when all platforms have no positive balance`() {
+        val secondPlatform = PlatformEntity(UUID.randomUUID(), "KRAKEN", "CEX")
+
+        every { platformService.getAllPlatforms() } returns listOf(secondPlatform, platform)
+        every {
+            cryptoHoldingRepository.findAllWithPlatform()
+        } returns listOf(
+            holding("zero", 1, "0", platform),
+            holding("negative", 2, "-1", secondPlatform),
+        )
+
+        assertThat(cryptoInsightsService.retrievePlatformsBalanceInsights()).containsExactly(
+            PlatformBalanceInsightResponse(
+                id = checkNotNull(platform.id),
+                name = "BINANCE",
+                type = "CEX",
+                balances = PlatformInsightsBalanceResponse("0.00"),
+                allocationPercentage = 0.0,
+            ),
+            PlatformBalanceInsightResponse(
+                id = checkNotNull(secondPlatform.id),
+                name = "KRAKEN",
+                type = "CEX",
+                balances = PlatformInsightsBalanceResponse("0.00"),
+                allocationPercentage = 0.0,
+            ),
+        )
+        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+    }
+
+    @Test
+    fun `should return an empty platform table without querying holdings when no platforms exist`() {
+        every { platformService.getAllPlatforms() } returns emptyList()
+
+        assertThat(cryptoInsightsService.retrievePlatformsBalanceInsights()).isEmpty()
+        verify(exactly = 0) { cryptoHoldingRepository.findAllWithPlatform() }
+        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+    }
+
+    @Test
+    fun `should fail the platform table when crypto metadata is missing`() {
+        every { platformService.getAllPlatforms() } returns listOf(platform)
+        every {
+            cryptoHoldingRepository.findAllWithPlatform()
+        } returns listOf(holding("missing", 1, "1", platform))
+        every { cryptoService.retrieveAllByIds(setOf("missing")) } returns emptyList()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoInsightsService.retrievePlatformsBalanceInsights()
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+    }
+
+    @Test
     fun `should return current prices and 24-hour changes ordered by percentage descending`() {
         every {
             cryptoHoldingRepository.findAll()
@@ -573,6 +682,25 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
+    fun `should prioritize exact platform balance when rounded allocations tie`() {
+        val alphaPlatform = PlatformEntity(UUID.randomUUID(), "ALPHA WALLET", "CEX")
+        val zuluPlatform = PlatformEntity(UUID.randomUUID(), "ZULU WALLET", "CEX")
+
+        every {
+            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+        } returns listOf(
+            holding("ethereum", 1027, "100", alphaPlatform),
+            holding("ethereum", 1027, "100.01", zuluPlatform),
+        )
+        every { cryptoService.retrieveCryptoById("ethereum") } returns crypto("ethereum", "ETH", "1")
+
+        val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
+
+        assertThat(result.platforms.map { it.platformName }).containsExactly("ZULU WALLET", "ALPHA WALLET")
+        assertThat(result.platforms.map { it.allocationPercentage }).containsExactly(50.0, 50.0)
+    }
+
+    @Test
     fun `should return all crypto platforms and aggregate those beyond the top ten`() {
         val platforms = (1..11).map { index ->
             PlatformEntity(UUID.randomUUID(), "PLATFORM-$index", "CEX")
@@ -634,7 +762,7 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
-    fun `should return platform total and crypto insights ordered by allocation then name`() {
+    fun `should return platform total and crypto insights ordered by balance then name`() {
         val bitcoinHoldingId = UUID.fromString("323e4567-e89b-12d3-a456-426614174000")
         val ethereumHoldingId = UUID.fromString("423e4567-e89b-12d3-a456-426614174000")
         val cardanoHoldingId = UUID.fromString("523e4567-e89b-12d3-a456-426614174000")
@@ -699,6 +827,30 @@ class CryptoInsightsServiceTest {
         verify(exactly = 1) { platformService.getPlatformEntityByIdOrThrow(platformId) }
         verify(exactly = 1) { cryptoHoldingRepository.findAllByPlatform(platform) }
         verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("ethereum", "bitcoin", "cardano")) }
+    }
+
+    @Test
+    fun `should prioritize exact crypto balance when rounded allocations tie`() {
+        val platformId = checkNotNull(platform.id)
+        val zuluHoldingId = UUID.randomUUID()
+        val alphaHoldingId = UUID.randomUUID()
+
+        every { platformService.getPlatformEntityByIdOrThrow(platformId) } returns platform
+        every { cryptoHoldingRepository.findAllByPlatform(platform) } returns listOf(
+            holding("alpha-crypto", 1, "1", platform, alphaHoldingId),
+            holding("zulu-crypto", 2, "1", platform, zuluHoldingId),
+        )
+        every {
+            cryptoService.retrieveAllByIds(setOf("alpha-crypto", "zulu-crypto"))
+        } returns listOf(
+            crypto("alpha-crypto", "ALP", "100").copy(name = "Alpha"),
+            crypto("zulu-crypto", "ZUL", "100.01").copy(name = "Zulu"),
+        )
+
+        val result = cryptoInsightsService.retrievePlatformInsights(platformId)
+
+        assertThat(result.cryptos.map { it.coingeckoId }).containsExactly("zulu-crypto", "alpha-crypto")
+        assertThat(result.cryptos.map { it.allocationPercentage }).containsExactly(50.0, 50.0)
     }
 
     @Test

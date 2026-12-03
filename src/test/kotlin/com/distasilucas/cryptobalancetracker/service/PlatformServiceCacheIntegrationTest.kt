@@ -4,10 +4,13 @@ import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_BALANCE_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
+import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
@@ -72,6 +75,18 @@ class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
         every { platformRepositoryMock.findByNameIgnoreCase("COINBASE") } returns null
         every { platformRepositoryMock.save(any()) } returns savedPlatform
 
+        cacheManager.getCache(PLATFORMS_BALANCE_INSIGHTS_CACHE)?.put(
+            SimpleKey.EMPTY,
+            listOf(
+                PlatformBalanceInsightResponse(
+                    id = existingPlatform.id!!,
+                    name = existingPlatform.name,
+                    type = existingPlatform.type,
+                    balances = PlatformInsightsBalanceResponse("100.00"),
+                    allocationPercentage = 100.0,
+                ),
+            ),
+        )
         assertEquals(1, platformService.getAllPlatforms().size)
         assertThat(platformService.getAllPlatforms())
             .extracting<String> { it.name }
@@ -83,6 +98,7 @@ class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
         assertThat(platformService.getAllPlatforms())
             .extracting<String> { it.name }
             .containsExactly("BINANCE", "COINBASE")
+        assertThat(cacheManager.getCache(PLATFORMS_BALANCE_INSIGHTS_CACHE)?.get(SimpleKey.EMPTY)).isNull()
 
         verifySequence {
             platformRepositoryMock.findAll()

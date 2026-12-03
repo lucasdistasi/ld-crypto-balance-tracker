@@ -19,7 +19,7 @@ data class PlatformDistributionResponse(
     val topPlatformsLimit: Int,
 
     @field:Schema(
-        description = "Up to topPlatformsLimit platforms with positive crypto holdings, ordered by USD balance descending, then name and ID",
+        description = "Up to topPlatformsLimit platforms with positive crypto holdings, ordered by USD balance descending, allocation descending, then name and ID",
     )
     val platforms: List<PlatformDistributionPlatformResponse>,
 

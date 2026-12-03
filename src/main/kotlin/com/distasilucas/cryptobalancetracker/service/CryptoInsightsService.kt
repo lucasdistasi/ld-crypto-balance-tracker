@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_DISTRIBUTION_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_BALANCE_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
@@ -28,6 +29,7 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformDistribution
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionOthersResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionPlatformResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
@@ -67,11 +69,21 @@ private data class PricedDistributionCrypto(
     val usdBalance: BigDecimal,
 )
 
+private data class RankedDistributionCrypto(
+    val pricedCrypto: PricedDistributionCrypto,
+    val allocationPercentage: Double,
+)
+
 private data class PricedPlatformDistribution(
     val platformId: UUID,
     val platformName: String,
     val platformType: String,
     val usdBalance: BigDecimal,
+)
+
+private data class RankedPlatformDistribution(
+    val platform: PricedPlatformDistribution,
+    val allocationPercentage: Double,
 )
 
 @Service
@@ -179,29 +191,36 @@ class CryptoInsightsService(
                 crypto = crypto,
                 usdBalance = quantity * price,
             )
-        }.sortedWith(
-            compareByDescending<PricedDistributionCrypto> { it.usdBalance }
-                .thenBy { it.crypto.name }
-                .thenBy { it.crypto.coingeckoId }
-        )
-
+        }
         val totalUsdBalance = pricedCryptos.sumOf(PricedDistributionCrypto::usdBalance)
-        val cryptoResponses = pricedCryptos.take(TOP_CRYPTOS_LIMIT).map { pricedCrypto ->
+        val rankedCryptos = pricedCryptos.map { pricedCrypto ->
+            RankedDistributionCrypto(
+                pricedCrypto = pricedCrypto,
+                allocationPercentage = calculateAllocationPercentage(totalUsdBalance, pricedCrypto.usdBalance),
+            )
+        }.sortedWith(
+            compareByDescending<RankedDistributionCrypto> { it.pricedCrypto.usdBalance }
+                .thenByDescending(RankedDistributionCrypto::allocationPercentage)
+                .thenBy { it.pricedCrypto.crypto.name }
+                .thenBy { it.pricedCrypto.crypto.coingeckoId }
+        )
+        val cryptoResponses = rankedCryptos.take(TOP_CRYPTOS_LIMIT).map { rankedCrypto ->
+            val pricedCrypto = rankedCrypto.pricedCrypto
             CryptoDistributionCryptoResponse(
                 coingeckoId = pricedCrypto.crypto.coingeckoId,
                 name = pricedCrypto.crypto.name,
                 symbol = pricedCrypto.crypto.symbol,
                 image = pricedCrypto.crypto.image,
                 balances = CryptoDistributionBalanceResponse(pricedCrypto.usdBalance.toUsdString()),
-                allocationPercentage = calculateAllocationPercentage(totalUsdBalance, pricedCrypto.usdBalance),
+                allocationPercentage = rankedCrypto.allocationPercentage,
             )
         }
 
-        val remainingCryptos = pricedCryptos.drop(TOP_CRYPTOS_LIMIT)
+        val remainingCryptos = rankedCryptos.drop(TOP_CRYPTOS_LIMIT)
         val others = if (remainingCryptos.isEmpty()) {
             null
         } else {
-            val othersUsdBalance = remainingCryptos.sumOf(PricedDistributionCrypto::usdBalance)
+            val othersUsdBalance = remainingCryptos.sumOf { it.pricedCrypto.usdBalance }
             CryptoDistributionOthersResponse(
                 name = "Others",
                 balances = CryptoDistributionBalanceResponse(othersUsdBalance.toUsdString()),
@@ -239,38 +258,12 @@ class CryptoInsightsService(
         val holdingsByPlatformId = holdings.groupBy {
             it.platform.id ?: throw IllegalStateException("Platform ID is missing for a persisted crypto holding")
         }
-        val cryptosById = cryptoService
-            .retrieveAllByIds(holdings.mapTo(mutableSetOf(), CryptoHoldingEntity::coinGeckoId))
-            .associateBy(CryptoResponse::coingeckoId)
+        val usdPricesByCryptoId = retrieveUsdPricesByCryptoId(
+            coingeckoIds = holdings.mapTo(mutableSetOf(), CryptoHoldingEntity::coinGeckoId),
+            context = "platform distribution",
+        )
 
-        val usdPricesByCryptoId = holdings.map(CryptoHoldingEntity::coinGeckoId).distinct().associateWith { coingeckoId ->
-            val crypto = cryptosById[coingeckoId]
-                ?: run {
-                    log.warn {
-                        "Crypto with coingeckoId=$coingeckoId was not found in ld-crypto-service; " +
-                                "cannot calculate platform distribution"
-                    }
-                    throw ResponseStatusException(
-                        HttpStatus.BAD_GATEWAY,
-                        "Crypto with id '$coingeckoId' was not found while retrieving platform distribution",
-                    )
-                }
-
-            crypto.price.toBigDecimalOrNull()
-                ?.takeIf { it > BigDecimal.ZERO }
-                ?: run {
-                    log.warn {
-                        "Invalid USD price '${crypto.price}' for coingeckoId=$coingeckoId; " +
-                                "cannot calculate platform distribution"
-                    }
-                    throw ResponseStatusException(
-                        HttpStatus.BAD_GATEWAY,
-                        "Invalid USD price received for crypto with id '$coingeckoId'",
-                    )
-                }
-        }
-
-        val rankedPlatforms = holdingsByPlatformId.map { (platformId, platformHoldings) ->
+        val pricedPlatforms = holdingsByPlatformId.map { (platformId, platformHoldings) ->
             val platform = platformHoldings.first().platform
             val usdBalance = platformHoldings.sumOf { holding ->
                 holding.holding * checkNotNull(usdPricesByCryptoId[holding.coinGeckoId])
@@ -282,27 +275,24 @@ class CryptoInsightsService(
                 platformType = platform.type,
                 usdBalance = usdBalance,
             )
-        }.sortedWith(
-            compareByDescending<PricedPlatformDistribution> { it.usdBalance }
-                .thenBy(PricedPlatformDistribution::platformName)
-                .thenBy(PricedPlatformDistribution::platformId)
-        )
-
-        val totalUsdBalance = rankedPlatforms.sumOf(PricedPlatformDistribution::usdBalance)
-        val platformResponses = rankedPlatforms.take(TOP_PLATFORMS_LIMIT).map { platform ->
+        }
+        val totalUsdBalance = pricedPlatforms.sumOf(PricedPlatformDistribution::usdBalance)
+        val rankedPlatforms = rankPlatformsByBalance(pricedPlatforms, totalUsdBalance)
+        val platformResponses = rankedPlatforms.take(TOP_PLATFORMS_LIMIT).map { rankedPlatform ->
+            val platform = rankedPlatform.platform
             PlatformDistributionPlatformResponse(
                 id = platform.platformId,
                 name = platform.platformName,
                 type = platform.platformType,
                 balances = PlatformDistributionBalanceResponse(platform.usdBalance.toUsdString()),
-                allocationPercentage = calculateAllocationPercentage(totalUsdBalance, platform.usdBalance),
+                allocationPercentage = rankedPlatform.allocationPercentage,
             )
         }
         val remainingPlatforms = rankedPlatforms.drop(TOP_PLATFORMS_LIMIT)
         val others = if (remainingPlatforms.isEmpty()) {
             null
         } else {
-            val othersUsdBalance = remainingPlatforms.sumOf(PricedPlatformDistribution::usdBalance)
+            val othersUsdBalance = remainingPlatforms.sumOf { it.platform.usdBalance }
             PlatformDistributionOthersResponse(
                 name = "Others",
                 balances = PlatformDistributionBalanceResponse(othersUsdBalance.toUsdString()),
@@ -317,6 +307,61 @@ class CryptoInsightsService(
             platforms = platformResponses,
             others = others,
         )
+    }
+
+    @Cacheable(cacheNames = [PLATFORMS_BALANCE_INSIGHTS_CACHE], sync = true)
+    fun retrievePlatformsBalanceInsights(): List<PlatformBalanceInsightResponse> {
+        log.debug { "Retrieving balance insights for all platforms" }
+
+        val platforms = platformService.getAllPlatforms()
+        if (platforms.isEmpty()) {
+            return emptyList()
+        }
+
+        val holdings = positiveHoldings(
+            cryptoHoldingRepository.findAllWithPlatform(),
+            "all-platform balance insights",
+        )
+        val usdPricesByCryptoId = if (holdings.isEmpty()) {
+            emptyMap()
+        } else {
+            retrieveUsdPricesByCryptoId(
+                coingeckoIds = holdings.mapTo(mutableSetOf(), CryptoHoldingEntity::coinGeckoId),
+                context = "all-platform balance insights",
+            )
+        }
+        val usdBalancesByPlatformId = holdings
+            .groupBy {
+                it.platform.id ?: throw IllegalStateException("Platform ID is missing for a persisted crypto holding")
+            }
+            .mapValues { (_, platformHoldings) ->
+                platformHoldings.sumOf { holding ->
+                    holding.holding * checkNotNull(usdPricesByCryptoId[holding.coinGeckoId])
+                }
+            }
+        val totalUsdBalance = usdBalancesByPlatformId.values.sumOf { it }
+        val pricedPlatforms = platforms.map { platform ->
+            val platformId = platform.id
+                ?: throw IllegalStateException("Platform ID is missing for a persisted platform")
+            PricedPlatformDistribution(
+                platformId = platformId,
+                platformName = platform.name,
+                platformType = platform.type,
+                usdBalance = usdBalancesByPlatformId[platformId] ?: BigDecimal.ZERO,
+            )
+        }
+        val rankedPlatforms = rankPlatformsByBalance(pricedPlatforms, totalUsdBalance)
+
+        return rankedPlatforms.map { rankedPlatform ->
+            val platform = rankedPlatform.platform
+            PlatformBalanceInsightResponse(
+                id = platform.platformId,
+                name = platform.platformName,
+                type = platform.platformType,
+                balances = PlatformInsightsBalanceResponse(platform.usdBalance.toUsdString()),
+                allocationPercentage = rankedPlatform.allocationPercentage,
+            )
+        }
     }
 
     @Cacheable(cacheNames = [CRYPTO_CHANGES_CACHE], sync = true)
@@ -407,8 +452,10 @@ class CryptoInsightsService(
                 )
             }
             .sortedWith(
-                compareByDescending(PricedCryptoPlatformInsight::allocationPercentage)
+                compareByDescending(PricedCryptoPlatformInsight::usdBalance)
+                    .thenByDescending(PricedCryptoPlatformInsight::allocationPercentage)
                     .thenBy(PricedCryptoPlatformInsight::platformName)
+                    .thenBy(PricedCryptoPlatformInsight::platformId)
             )
         val platformInsights = rankedPlatforms.map { platform ->
             CryptoPlatformInsightResponse(
@@ -520,7 +567,8 @@ class CryptoInsightsService(
                 )
             }
             .sortedWith(
-                compareByDescending<RankedPlatformCrypto>(RankedPlatformCrypto::allocationPercentage)
+                compareByDescending<RankedPlatformCrypto> { it.pricedCrypto.usdBalance }
+                    .thenByDescending(RankedPlatformCrypto::allocationPercentage)
                     .thenBy { it.pricedCrypto.crypto.name }
                     .thenBy { it.pricedCrypto.crypto.coingeckoId }
             )
@@ -567,6 +615,26 @@ class CryptoInsightsService(
         )
     }
 
+    private fun rankPlatformsByBalance(
+        platforms: List<PricedPlatformDistribution>,
+        totalUsdBalance: BigDecimal,
+    ): List<RankedPlatformDistribution> =
+        platforms.map { platform ->
+            RankedPlatformDistribution(
+                platform = platform,
+                allocationPercentage = if (totalUsdBalance == BigDecimal.ZERO) {
+                    0.0
+                } else {
+                    calculateAllocationPercentage(totalUsdBalance, platform.usdBalance)
+                },
+            )
+        }.sortedWith(
+            compareByDescending<RankedPlatformDistribution> { it.platform.usdBalance }
+                .thenByDescending(RankedPlatformDistribution::allocationPercentage)
+                .thenBy { it.platform.platformName }
+                .thenBy { it.platform.platformId }
+        )
+
     private fun positiveHoldings(holdings: List<CryptoHoldingEntity>, context: String): List<CryptoHoldingEntity> {
         val (positiveHoldings, ignoredHoldings) = holdings.partition { it.holding > BigDecimal.ZERO }
 
@@ -578,6 +646,40 @@ class CryptoInsightsService(
         }
 
         return positiveHoldings
+    }
+
+    private fun retrieveUsdPricesByCryptoId(
+        coingeckoIds: Set<String>,
+        context: String,
+    ): Map<String, BigDecimal> {
+        val cryptosById = cryptoService.retrieveAllByIds(coingeckoIds)
+            .associateBy(CryptoResponse::coingeckoId)
+
+        return coingeckoIds.associateWith { coingeckoId ->
+            val crypto = cryptosById[coingeckoId]
+                ?: run {
+                    log.warn {
+                        "Crypto with coingeckoId=$coingeckoId was not found in ld-crypto-service; " +
+                                "cannot calculate $context"
+                    }
+                    throw ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Crypto with id '$coingeckoId' was not found while retrieving $context",
+                    )
+                }
+
+            crypto.price.toBigDecimalOrNull()
+                ?.takeIf { it > BigDecimal.ZERO }
+                ?: run {
+                    log.warn {
+                        "Invalid USD price '${crypto.price}' for coingeckoId=$coingeckoId; cannot calculate $context"
+                    }
+                    throw ResponseStatusException(
+                        HttpStatus.BAD_GATEWAY,
+                        "Invalid USD price received for crypto with id '$coingeckoId'",
+                    )
+                }
+        }
     }
 
     private fun calculateAllocationPercentage(totalBalance: BigDecimal, platformBalance: BigDecimal): Double =

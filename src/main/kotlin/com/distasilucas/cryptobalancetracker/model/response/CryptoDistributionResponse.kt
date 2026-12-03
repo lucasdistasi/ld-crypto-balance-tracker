@@ -18,7 +18,7 @@ data class CryptoDistributionResponse(
     val topCryptosLimit: Int,
 
     @field:Schema(
-        description = "Up to topCryptosLimit positive cryptos, ordered by USD balance descending, then name and CoinGecko ID",
+        description = "Up to topCryptosLimit positive cryptos, ordered by USD balance descending, allocation descending, then name and CoinGecko ID",
     )
     val cryptos: List<CryptoDistributionCryptoResponse>,
 
