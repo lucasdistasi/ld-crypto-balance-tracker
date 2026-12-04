@@ -19,18 +19,18 @@ import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
-import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
-import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
-import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.TopCryptosResponse
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty
 import org.springframework.cache.CacheManager
 import org.springframework.cache.annotation.EnableCaching
@@ -86,12 +86,12 @@ class RedisCacheConfig {
         CRYPTO_DISTRIBUTION_CACHE to cacheConfig<CryptoDistributionResponse>(objectMapper, Duration.ofSeconds(210)),
         PLATFORM_INSIGHTS_CACHE to cacheConfig<PlatformInsightsResponse>(objectMapper, Duration.ofSeconds(210)),
         PLATFORM_DISTRIBUTION_CACHE to cacheConfig<PlatformDistributionResponse>(objectMapper, Duration.ofSeconds(210)),
-        PLATFORMS_BALANCE_INSIGHTS_CACHE to cacheConfig<List<PlatformBalanceInsightResponse>>(
+        PLATFORMS_BALANCE_INSIGHTS_CACHE to cacheConfig<PlatformsBalanceInsightsResponse>(
             objectMapper,
             Duration.ofSeconds(210),
         ),
-        TOP_CRYPTOS_CACHE to cacheConfig<List<TopCryptoBalanceResponse>>(objectMapper, Duration.ofSeconds(210)),
-        CRYPTO_CHANGES_CACHE to cacheConfig<List<CryptoChangeResponse>>(objectMapper, Duration.ofSeconds(210)),
+        TOP_CRYPTOS_CACHE to cacheConfig<TopCryptosResponse>(objectMapper, Duration.ofSeconds(210)),
+        CRYPTO_CHANGES_CACHE to cacheConfig<CryptoChangesResponse>(objectMapper, Duration.ofSeconds(210)),
         BALANCE_SUMMARY_CACHE to cacheConfig<BalanceSummaryResponse>(objectMapper, Duration.ofMinutes(5)),
         DATE_BALANCE_RANGE_CACHE to cacheConfig<HistoricalBalanceResponse>(objectMapper, Duration.ofMinutes(5)),
     )

@@ -13,7 +13,7 @@ data class AllCryptoInsightsResponse(
         description = "Present only when one or more owned cryptos could not be valued",
         nullable = true,
     )
-    val valuation: CryptoInsightsValuationResponse?,
+    val valuation: CryptoInsightsValuationResponse? = null,
 
     @field:Schema(description = "One entry per crypto with positive holdings across all platforms")
     val cryptos: List<AllCryptoInsightResponse>,

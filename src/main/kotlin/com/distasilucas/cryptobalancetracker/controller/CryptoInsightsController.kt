@@ -2,13 +2,13 @@ package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.controller.swagger.CryptoInsightsControllerAPI
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
-import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
-import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.TopCryptosResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoInsightsService
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -24,10 +24,8 @@ class CryptoInsightsController(
 ) : CryptoInsightsControllerAPI {
 
     @GetMapping("/top-cryptos")
-    override fun retrieveTopCryptos(): ResponseEntity<List<TopCryptoBalanceResponse>> {
-        val topCryptos = cryptoInsightsService.retrieveTopCryptos()
-        return if (topCryptos.isEmpty()) ResponseEntity.noContent().build() else ResponseEntity.ok(topCryptos)
-    }
+    override fun retrieveTopCryptos(): ResponseEntity<TopCryptosResponse> =
+        ResponseEntity.ok(cryptoInsightsService.retrieveTopCryptos())
 
     @GetMapping("/insights/cryptos")
     override fun retrieveAllCryptoInsights(): ResponseEntity<AllCryptoInsightsResponse> =
@@ -42,14 +40,12 @@ class CryptoInsightsController(
         ResponseEntity.ok(cryptoInsightsService.retrievePlatformsDistribution())
 
     @GetMapping("/insights/platforms")
-    override fun retrievePlatformsBalanceInsights(): ResponseEntity<List<PlatformBalanceInsightResponse>> =
+    override fun retrievePlatformsBalanceInsights(): ResponseEntity<PlatformsBalanceInsightsResponse> =
         ResponseEntity.ok(cryptoInsightsService.retrievePlatformsBalanceInsights())
 
     @GetMapping("/cryptos/change")
-    override fun retrieveCryptoChanges(): ResponseEntity<List<CryptoChangeResponse>> {
-        val cryptoChanges = cryptoInsightsService.retrieveCryptoChanges()
-        return if (cryptoChanges.isEmpty()) ResponseEntity.noContent().build() else ResponseEntity.ok(cryptoChanges)
-    }
+    override fun retrieveCryptoChanges(): ResponseEntity<CryptoChangesResponse> =
+        ResponseEntity.ok(cryptoInsightsService.retrieveCryptoChanges())
 
     @GetMapping("/insights/cryptos/{coingeckoCryptoId}")
     override fun retrieveCryptoInsights(

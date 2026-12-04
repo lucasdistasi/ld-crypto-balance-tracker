@@ -1,16 +1,15 @@
 package com.distasilucas.cryptobalancetracker.controller.swagger
 
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
-import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
-import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.TopCryptosResponse
 import io.swagger.v3.oas.annotations.Operation
-import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
@@ -28,6 +27,8 @@ interface CryptoInsightsControllerAPI {
             Aggregates each crypto's holdings across platforms and ranks them by current USD value, returning at most
             10 entries. Each entry contains only a ticker and USD balance. This endpoint does not return crypto names,
             images, allocation percentages, the full crypto list, or an Others aggregate.
+            Unpriced cryptos are excluded from the ranking and counted in an optional response-level valuation object.
+            The object is omitted when all owned cryptos have valid prices. Empty portfolios return an empty cryptos array.
 
             Use GET /v1/insights/cryptos/balances for the top-10 portfolio distribution, including crypto metadata,
             allocation percentages, and a precomputed Others aggregate for chart use.
@@ -35,27 +36,52 @@ interface CryptoInsightsControllerAPI {
     )
     @ApiResponse(
         responseCode = "200",
-        description = "Top cryptos returned successfully",
+        description = "Top crypto response returned successfully, including for an empty or partially valued portfolio",
         content = [Content(
             mediaType = "application/json",
-            array = ArraySchema(schema = Schema(implementation = TopCryptoBalanceResponse::class)),
-            examples = [ExampleObject(
-                value = """
-                    [
-                      {
-                        "ticker": "BTC",
-                        "balance": 1000.00
-                      },
-                      {
-                        "ticker": "ETH",
-                        "balance": 750.00
-                      }
-                    ]
+            schema = Schema(implementation = TopCryptosResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "Complete valuation",
+                    value = """
+                    {
+                      "cryptos": [
+                        {
+                          "ticker": "BTC",
+                          "balance": 1000.00
+                        },
+                        {
+                          "ticker": "ETH",
+                          "balance": 750.00
+                        }
+                      ]
+                    }
                 """,
-            )],
+                ),
+                ExampleObject(
+                    name = "Partial valuation",
+                    value = """
+                    {
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      },
+                      "cryptos": [
+                        {
+                          "ticker": "BTC",
+                          "balance": 1000.00
+                        }
+                      ]
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Empty portfolio",
+                    value = """{"cryptos": []}""",
+                ),
+            ],
         )],
     )
-    @ApiResponse(responseCode = "204", description = "No positive crypto balances found")
     @ApiResponse(
         responseCode = "500",
         description = "Unknown error",
@@ -94,7 +120,7 @@ interface CryptoInsightsControllerAPI {
             )],
         )],
     )
-    fun retrieveTopCryptos(): ResponseEntity<List<TopCryptoBalanceResponse>>
+    fun retrieveTopCryptos(): ResponseEntity<TopCryptosResponse>
 
     @Operation(
         summary = "Retrieve insights for all owned cryptos",
@@ -198,6 +224,17 @@ interface CryptoInsightsControllerAPI {
                     }
                     """,
                 ),
+                ExampleObject(
+                    name = "Empty portfolio",
+                    value = """
+                    {
+                      "balances": {
+                        "usd": "0.00"
+                      },
+                      "cryptos": []
+                    }
+                    """,
+                ),
             ],
         )],
     )
@@ -254,11 +291,14 @@ interface CryptoInsightsControllerAPI {
             represented by Others.
             The backend computes portfolio and Others balances and allocation percentages using precise decimal arithmetic.
             Monetary values are returned as decimal strings; allocation percentages are rounded to two decimals.
+            Cryptos with missing metadata or invalid prices are excluded from the chart rows and Others calculation,
+            logged at WARN, and counted in an optional response-level valuation object. When no cryptos can be valued,
+            balances.usd is null. A complete response omits valuation.
         """,
     )
     @ApiResponse(
         responseCode = "200",
-        description = "Crypto distribution returned successfully, including when there are no positive holdings",
+        description = "Crypto distribution returned successfully, including empty and partially valued portfolios",
         content = [Content(
             mediaType = "application/json",
             schema = Schema(implementation = CryptoDistributionResponse::class),
@@ -397,44 +437,61 @@ interface CryptoInsightsControllerAPI {
                     }
                     """,
                 ),
+                ExampleObject(
+                    name = "Partial valuation (unpriced cryptos excluded)",
+                    value = """
+                    {
+                      "balances": {
+                        "usd": "10000.00"
+                      },
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      },
+                      "topCryptosLimit": 10,
+                      "cryptos": [
+                        {
+                          "coingeckoId": "bitcoin",
+                          "name": "Bitcoin",
+                          "symbol": "BTC",
+                          "image": "https://example.com/bitcoin.png",
+                          "balances": {
+                            "usd": "10000.00"
+                          },
+                          "allocationPercentage": 100.0
+                        }
+                      ],
+                      "others": null
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "No cryptos could be valued",
+                    value = """
+                    {
+                      "balances": {
+                        "usd": null
+                      },
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      },
+                      "topCryptosLimit": 10,
+                      "cryptos": [],
+                      "others": null
+                    }
+                    """,
+                ),
             ],
         )],
     )
     @ApiResponse(
         responseCode = "502",
-        description = "Crypto metadata or a valid USD price is unavailable; partial portfolio results are not returned",
+        description = "The downstream crypto service request failed",
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [
-                ExampleObject(
-                    name = "Crypto metadata unavailable",
-                    value = """
-                    {
-                      "type": "about:blank",
-                      "title": "Bad Gateway",
-                      "status": 502,
-                      "detail": "Crypto with id 'ethereum' was not found while retrieving crypto distribution",
-                      "errors": [
-                        "Crypto with id 'ethereum' was not found while retrieving crypto distribution"
-                      ]
-                    }
-                    """,
-                ),
-                ExampleObject(
-                    name = "Invalid USD price",
-                    value = """
-                    {
-                      "type": "about:blank",
-                      "title": "Bad Gateway",
-                      "status": 502,
-                      "detail": "Invalid USD price received for crypto with id 'ethereum'",
-                      "errors": [
-                        "Invalid USD price received for crypto with id 'ethereum'"
-                      ]
-                    }
-                    """,
-                ),
                 ExampleObject(
                     name = "Downstream service unavailable",
                     value = """
@@ -487,11 +544,14 @@ interface CryptoInsightsControllerAPI {
             USD balance and allocation percentage for platforms ranked after that limit, plus platformCount.
             It is null when there are 10 or fewer platforms. Platforms with no positive crypto holdings are omitted.
             Monetary balances are decimal strings; allocation percentages are rounded to two decimals.
+            Holdings with unavailable metadata/prices are excluded from numeric platform totals and Others, logged at
+            WARN, and counted in an optional response-level valuation object. If no platforms can be valued,
+            balances.usd is null. A complete response omits valuation.
         """,
     )
     @ApiResponse(
         responseCode = "200",
-        description = "Platform distribution returned successfully, including when there are no positive holdings",
+        description = "Platform distribution returned successfully, including empty and partially valued portfolios",
         content = [Content(
             mediaType = "application/json",
             schema = Schema(implementation = PlatformDistributionResponse::class),
@@ -620,6 +680,50 @@ interface CryptoInsightsControllerAPI {
                     }
                     """,
                 ),
+                ExampleObject(
+                    name = "Partial valuation (platforms with no priced holdings are excluded)",
+                    value = """
+                    {
+                      "balances": {
+                        "usd": "10000.00"
+                      },
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      },
+                      "topPlatformsLimit": 10,
+                      "platforms": [
+                        {
+                          "id": "00000000-0000-0000-0000-000000000001",
+                          "name": "BINANCE",
+                          "type": "CEX",
+                          "balances": {
+                            "usd": "10000.00"
+                          },
+                          "allocationPercentage": 100.0
+                        }
+                      ],
+                      "others": null
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "No platforms could be valued",
+                    value = """
+                    {
+                      "balances": {
+                        "usd": null
+                      },
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      },
+                      "topPlatformsLimit": 10,
+                      "platforms": [],
+                      "others": null
+                    }
+                    """,
+                ),
             ],
         )],
     )
@@ -646,39 +750,11 @@ interface CryptoInsightsControllerAPI {
     )
     @ApiResponse(
         responseCode = "502",
-        description = "Crypto metadata or a valid USD price is unavailable; partial platform totals are not returned",
+        description = "The downstream crypto service request failed",
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [
-                ExampleObject(
-                    name = "Crypto metadata unavailable",
-                    value = """
-                    {
-                      "type": "about:blank",
-                      "title": "Bad Gateway",
-                      "status": 502,
-                      "detail": "Crypto with id 'ethereum' was not found while retrieving platform distribution",
-                      "errors": [
-                        "Crypto with id 'ethereum' was not found while retrieving platform distribution"
-                      ]
-                    }
-                    """,
-                ),
-                ExampleObject(
-                    name = "Invalid USD price",
-                    value = """
-                    {
-                      "type": "about:blank",
-                      "title": "Bad Gateway",
-                      "status": 502,
-                      "detail": "Invalid USD price received for crypto with id 'ethereum'",
-                      "errors": [
-                        "Invalid USD price received for crypto with id 'ethereum'"
-                      ]
-                    }
-                    """,
-                ),
                 ExampleObject(
                     name = "Downstream service unavailable",
                     value = """
@@ -709,44 +785,89 @@ interface CryptoInsightsControllerAPI {
             Platforms without positive holdings have a zero USD balance and zero allocation. If the portfolio total is
             zero, every allocation is zero. This endpoint does not aggregate platforms into Others; use
             GET /v1/insights/platforms/balances for the top-10-plus-Others radial-chart distribution.
+            When metadata or a price is unavailable for individual cryptos, platform totals contain only valued
+            holdings and the response includes valuation metadata. A platform with holdings but no valued holdings
+            has null balance/allocation rather than a fabricated zero.
             GET /v1/platforms remains the metadata-only endpoint.
         """,
     )
     @ApiResponse(
         responseCode = "200",
-        description = "Platform balance insights returned successfully, including an empty list when no platforms exist",
+        description = "Platform balance insights returned successfully, including an empty platform list",
         content = [Content(
             mediaType = "application/json",
-            array = ArraySchema(schema = Schema(implementation = PlatformBalanceInsightResponse::class)),
+            schema = Schema(implementation = PlatformsBalanceInsightsResponse::class),
             examples = [
                 ExampleObject(
                     name = "Platforms with balances and an empty platform",
                     value = """
-                    [
-                      {
-                        "id": "8b91be13-9e2f-4d33-91a6-284467c12df0",
-                        "name": "BINANCE",
-                        "type": "CEX",
-                        "balances": {
-                          "usd": "7000.00"
+                    {
+                      "platforms": [
+                        {
+                          "id": "8b91be13-9e2f-4d33-91a6-284467c12df0",
+                          "name": "BINANCE",
+                          "type": "CEX",
+                          "balances": {
+                            "usd": "7000.00"
+                          },
+                          "allocationPercentage": 100.0
                         },
-                        "allocationPercentage": 100.0
-                      },
-                      {
-                        "id": "7c6f5d4e-3b2a-1c0d-9e8f-7a6b5c4d3e2f",
-                        "name": "COLD WALLET",
-                        "type": "COLD_WALLET",
-                        "balances": {
-                          "usd": "0.00"
-                        },
-                        "allocationPercentage": 0.0
-                      }
-                    ]
+                        {
+                          "id": "7c6f5d4e-3b2a-1c0d-9e8f-7a6b5c4d3e2f",
+                          "name": "COLD WALLET",
+                          "type": "COLD_WALLET",
+                          "balances": {
+                            "usd": "0.00"
+                          },
+                          "allocationPercentage": 0.0
+                        }
+                      ]
+                    }
                     """,
                 ),
                 ExampleObject(
                     name = "No platforms",
-                    value = "[]",
+                    value = """{"platforms": []}""",
+                ),
+                ExampleObject(
+                    name = "Partial valuation",
+                    value = """
+                    {
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      },
+                      "platforms": [
+                        {
+                          "id": "8b91be13-9e2f-4d33-91a6-284467c12df0",
+                          "name": "BINANCE",
+                          "type": "CEX",
+                          "balances": {
+                            "usd": "7000.00"
+                          },
+                          "allocationPercentage": 100.0
+                        },
+                        {
+                          "id": "7c6f5d4e-3b2a-1c0d-9e8f-7a6b5c4d3e2f",
+                          "name": "COLD WALLET",
+                          "type": "COLD_WALLET",
+                          "balances": {
+                            "usd": "0.00"
+                          },
+                          "allocationPercentage": 0.0
+                        },
+                        {
+                          "id": "00000000-0000-0000-0000-000000000003",
+                          "name": "UNPRICED WALLET",
+                          "type": "HOT_WALLET",
+                          "balances": {
+                            "usd": null
+                          },
+                          "allocationPercentage": null
+                        }
+                      ]
+                    }
+                    """,
                 ),
             ],
         )],
@@ -774,73 +895,98 @@ interface CryptoInsightsControllerAPI {
     )
     @ApiResponse(
         responseCode = "502",
-        description = "Crypto metadata or USD price is unavailable or invalid; partial platform rows are not returned",
+        description = "The downstream crypto service request failed",
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [
                 ExampleObject(
-                    name = "Crypto metadata unavailable",
+                    name = "Downstream service unavailable",
                     value = """
                     {
                       "type": "about:blank",
                       "title": "Bad Gateway",
                       "status": 502,
-                      "detail": "Crypto with id 'ethereum' was not found while retrieving all-platform balance insights",
-                      "errors": [
-                        "Crypto with id 'ethereum' was not found while retrieving all-platform balance insights"
-                      ]
-                    }
-                    """,
-                ),
-                ExampleObject(
-                    name = "Invalid USD price",
-                    value = """
-                    {
-                      "type": "about:blank",
-                      "title": "Bad Gateway",
-                      "status": 502,
-                      "detail": "Invalid USD price received for crypto with id 'ethereum'",
-                      "errors": [
-                        "Invalid USD price received for crypto with id 'ethereum'"
-                      ]
+                      "detail": "Downstream service is currently unavailable",
+                      "errors": ["Downstream service is currently unavailable"]
                     }
                     """,
                 ),
             ],
         )],
     )
-    fun retrievePlatformsBalanceInsights(): ResponseEntity<List<PlatformBalanceInsightResponse>>
+    fun retrievePlatformsBalanceInsights(): ResponseEntity<PlatformsBalanceInsightsResponse>
 
     @Operation(
         summary = "Retrieve the current price and 24-hour change for owned cryptos",
-        description = "Returns one entry per crypto with a positive holding, ordered by 24-hour percentage change descending, then symbol.",
+        description = """
+            Returns one entry per crypto with a positive holding, ordered by available 24-hour percentage change
+            descending, then symbol. Each entry includes its CoinGecko ID. An unavailable
+            price or metadata is logged and represented with null fields and valuationStatus UNAVAILABLE. The
+            response-level valuation object is present only when partial; an absent marker means all assets are valued.
+        """,
     )
     @ApiResponse(
         responseCode = "200",
-        description = "Crypto changes returned successfully",
+        description = "Crypto changes returned successfully, including when empty or partially valued",
         content = [Content(
             mediaType = "application/json",
-            array = ArraySchema(schema = Schema(implementation = CryptoChangeResponse::class)),
-            examples = [ExampleObject(
-                value = """
-                    [
-                      {
-                        "symbol": "BTC",
-                        "price": 67250.25,
-                        "percentageChange": 2.45
-                      },
-                      {
-                        "symbol": "ETH",
-                        "price": 3520.10,
-                        "percentageChange": -1.20
-                      }
-                    ]
+            schema = Schema(implementation = CryptoChangesResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "Complete valuation",
+                    value = """
+                    {
+                      "cryptos": [
+                        {
+                          "coingeckoId": "bitcoin",
+                          "symbol": "BTC",
+                          "price": 67250.25,
+                          "percentageChange": 2.45
+                        },
+                        {
+                          "coingeckoId": "ethereum",
+                          "symbol": "ETH",
+                          "price": 3520.10,
+                          "percentageChange": -1.20
+                        }
+                      ]
+                    }
                 """,
-            )],
+                ),
+                ExampleObject(
+                    name = "Partial valuation",
+                    value = """
+                    {
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      },
+                      "cryptos": [
+                        {
+                          "coingeckoId": "bitcoin",
+                          "symbol": "BTC",
+                          "price": 67250.25,
+                          "percentageChange": 2.45
+                        },
+                        {
+                          "coingeckoId": "unknown-coin",
+                          "symbol": null,
+                          "price": null,
+                          "percentageChange": null,
+                          "valuationStatus": "UNAVAILABLE"
+                        }
+                      ]
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "No positive holdings",
+                    value = """{"cryptos": []}""",
+                ),
+            ],
         )],
     )
-    @ApiResponse(responseCode = "204", description = "No crypto changes are available")
     @ApiResponse(
         responseCode = "500",
         description = "Unknown error",
@@ -879,7 +1025,7 @@ interface CryptoInsightsControllerAPI {
             )],
         )],
     )
-    fun retrieveCryptoChanges(): ResponseEntity<List<CryptoChangeResponse>>
+    fun retrieveCryptoChanges(): ResponseEntity<CryptoChangesResponse>
 
     @Operation(
         summary = "Retrieve crypto balance and platform allocation insights",
@@ -890,6 +1036,9 @@ interface CryptoInsightsControllerAPI {
             append others when it is non-null. Others aggregates all remaining platforms and includes their count,
             total quantity, USD balance, and allocation percentage. It is null when there are 10 or fewer platforms.
             Decimal quantities and balances are returned as strings to preserve precision.
+            If the crypto has missing metadata or an invalid price, the known quantity and platform quantities are
+            still returned; uncomputable monetary fields are null. The response includes optional partial-valuation
+            metadata and logs a WARN. When the crypto is valued, those markers are omitted.
         """,
     )
     @ApiResponse(
@@ -898,8 +1047,10 @@ interface CryptoInsightsControllerAPI {
         content = [Content(
             mediaType = "application/json",
             schema = Schema(implementation = CryptoInsightsResponse::class),
-            examples = [ExampleObject(
-                value = """
+            examples = [
+                ExampleObject(
+                    name = "Complete valuation",
+                    value = """
                     {
                       "cryptoInfo": {
                         "coingeckoId": "ethereum",
@@ -938,12 +1089,51 @@ interface CryptoInsightsControllerAPI {
                       "others": null
                     }
                 """,
-            )],
+                ),
+                ExampleObject(
+                    name = "Unavailable crypto valuation",
+                    value = """
+                    {
+                      "cryptoInfo": {
+                        "coingeckoId": "unknown-coin",
+                        "name": null,
+                        "symbol": null,
+                        "image": null,
+                        "price": {
+                          "usd": null
+                        },
+                        "valuationStatus": "UNAVAILABLE"
+                      },
+                      "quantity": "5",
+                      "balances": {
+                        "usd": null
+                      },
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      },
+                      "topPlatformsLimit": 10,
+                      "platforms": [
+                        {
+                          "platformId": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                          "platformName": "BINANCE",
+                          "quantity": "5",
+                          "balances": {
+                            "usd": null
+                          },
+                          "allocationPercentage": null
+                        }
+                      ],
+                      "others": null
+                    }
+                    """,
+                ),
+            ],
         )],
     )
     @ApiResponse(
         responseCode = "404",
-        description = "No positive holdings or crypto metadata were found",
+        description = "No positive holdings were found for the requested crypto",
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
@@ -981,7 +1171,7 @@ interface CryptoInsightsControllerAPI {
     )
     @ApiResponse(
         responseCode = "502",
-        description = "The crypto service returned an invalid USD price",
+        description = "The downstream crypto service request failed",
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
@@ -991,8 +1181,8 @@ interface CryptoInsightsControllerAPI {
                       "type": "about:blank",
                       "title": "Bad Gateway",
                       "status": 502,
-                      "detail": "Invalid USD price received for crypto with id 'ethereum'",
-                      "errors": ["Invalid USD price received for crypto with id 'ethereum'"]
+                      "detail": "Downstream service is currently unavailable",
+                      "errors": ["Downstream service is currently unavailable"]
                     }
                 """,
             )],
@@ -1009,11 +1199,15 @@ interface CryptoInsightsControllerAPI {
             it is non-null. Others aggregates all remaining cryptos and includes their count, USD balance, and
             allocation percentage. It is null when there are 10 or fewer cryptos.
             Decimal quantities and balances are returned as strings to preserve precision.
+            Cryptos with unavailable prices remain in the full cryptos list with null monetary values and
+            valuationStatus UNAVAILABLE. They are excluded from the portfolio total, allocations, and Others
+            aggregate. The response-level valuation object reports the number of unpriced crypto IDs.
+            platformId must be a UUID; malformed path values result in a 400 response.
         """,
     )
     @ApiResponse(
         responseCode = "200",
-        description = "Platform insights returned successfully, including when there are no positive holdings",
+        description = "Platform insights returned successfully, including when empty or partially valued",
         content = [Content(
             mediaType = "application/json",
             schema = Schema(implementation = PlatformInsightsResponse::class),
@@ -1079,6 +1273,54 @@ interface CryptoInsightsControllerAPI {
                         }
                     """,
                 ),
+                ExampleObject(
+                    name = "Partial valuation",
+                    value = """
+                    {
+                      "platformInfo": {
+                        "id": "8b91be13-9e2f-4d33-91a6-284467c12df0",
+                        "name": "BINANCE",
+                        "type": "CEX"
+                      },
+                      "balances": {
+                        "usd": "7000.00"
+                      },
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      },
+                      "topCryptosLimit": 10,
+                      "cryptos": [
+                        {
+                          "holdingId": "22fe40f0-8266-4cf5-bc99-0c25bb08f82c",
+                          "coingeckoId": "bitcoin",
+                          "name": "Bitcoin",
+                          "symbol": "BTC",
+                          "image": "https://example.com/bitcoin.png",
+                          "quantity": "0.1",
+                          "balances": {
+                            "usd": "7000.00"
+                          },
+                          "allocationPercentage": 100.0
+                        },
+                        {
+                          "holdingId": "be8ec91e-8c0a-4cf0-8d16-017c7db60c5c",
+                          "coingeckoId": "unknown-coin",
+                          "name": null,
+                          "symbol": null,
+                          "image": null,
+                          "quantity": "5",
+                          "balances": {
+                            "usd": null
+                          },
+                          "allocationPercentage": null,
+                          "valuationStatus": "UNAVAILABLE"
+                        }
+                      ],
+                      "others": null
+                    }
+                    """,
+                ),
             ],
         )],
     )
@@ -1096,6 +1338,25 @@ interface CryptoInsightsControllerAPI {
                       "status": 404,
                       "detail": "Platform with id 8b91be13-9e2f-4d33-91a6-284467c12df0 not found",
                       "errors": ["Platform with id 8b91be13-9e2f-4d33-91a6-284467c12df0 not found"]
+                    }
+                """,
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "The platformId path parameter is not a valid UUID",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Invalid value not-a-uuid for platformId",
+                      "errors": ["Invalid value not-a-uuid for platformId"]
                     }
                 """,
             )],
@@ -1122,35 +1383,11 @@ interface CryptoInsightsControllerAPI {
     )
     @ApiResponse(
         responseCode = "502",
-        description = "Crypto metadata or USD price is unavailable or invalid",
+        description = "The downstream crypto service request failed",
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [
-                ExampleObject(
-                    name = "Crypto metadata unavailable",
-                    value = """
-                        {
-                          "type": "about:blank",
-                          "title": "Bad Gateway",
-                          "status": 502,
-                          "detail": "Crypto with id 'ethereum' was not found while retrieving platform insights",
-                          "errors": ["Crypto with id 'ethereum' was not found while retrieving platform insights"]
-                        }
-                    """,
-                ),
-                ExampleObject(
-                    name = "Invalid USD price",
-                    value = """
-                        {
-                          "type": "about:blank",
-                          "title": "Bad Gateway",
-                          "status": 502,
-                          "detail": "Invalid USD price received for crypto with id 'ethereum'",
-                          "errors": ["Invalid USD price received for crypto with id 'ethereum'"]
-                        }
-                    """,
-                ),
                 ExampleObject(
                     name = "Downstream service unavailable",
                     value = """

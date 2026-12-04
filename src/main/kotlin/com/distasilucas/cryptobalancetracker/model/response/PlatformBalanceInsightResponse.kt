@@ -21,6 +21,7 @@ data class PlatformBalanceInsightResponse(
         example = "40.0",
         minimum = "0",
         maximum = "100",
+        nullable = true,
     )
-    val allocationPercentage: Double,
+    val allocationPercentage: Double?,
 )

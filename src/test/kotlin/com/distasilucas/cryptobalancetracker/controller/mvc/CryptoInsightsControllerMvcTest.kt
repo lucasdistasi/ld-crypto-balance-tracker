@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResp
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoPriceChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
@@ -21,10 +22,12 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformDistribution
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionPlatformResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.TopCryptosResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoInsightsService
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.checkUnnecessaryStub
@@ -72,23 +75,27 @@ class CryptoInsightsControllerMvcTest {
     @Test
     fun `should return top cryptos with 200`() {
         val expectedJson = """
-            [
-              {
-                "ticker": "BTC",
-                "balance":1000.00
-              },
-              {
-                "ticker":"ETH",
-                "balance":750.00
-              }
-            ]
+            {
+              "cryptos": [
+                {
+                  "ticker": "BTC",
+                  "balance":1000.00
+                },
+                {
+                  "ticker":"ETH",
+                  "balance":750.00
+                }
+              ]
+            }
         """
 
         every {
             cryptoInsightsService.retrieveTopCryptos()
-        } returns listOf(
-            TopCryptoBalanceResponse("BTC", BigDecimal("1000.00")),
-            TopCryptoBalanceResponse("ETH", BigDecimal("750.00")),
+        } returns TopCryptosResponse(
+            cryptos = listOf(
+                TopCryptoBalanceResponse("BTC", BigDecimal("1000.00")),
+                TopCryptoBalanceResponse("ETH", BigDecimal("750.00")),
+            ),
         )
 
         mockMvc.get(TOP_CRYPTOS_ENDPOINT).andExpect {
@@ -102,11 +109,14 @@ class CryptoInsightsControllerMvcTest {
     }
 
     @Test
-    fun `should return no content when there are no top cryptos`() {
-        every { cryptoInsightsService.retrieveTopCryptos() } returns emptyList()
+    fun `should return empty top crypto envelope with 200`() {
+        every {
+            cryptoInsightsService.retrieveTopCryptos()
+        } returns TopCryptosResponse(cryptos = emptyList())
 
         mockMvc.get(TOP_CRYPTOS_ENDPOINT).andExpect {
-            status { isNoContent() }
+            status { isOk() }
+            content { json("""{"cryptos": []}""", JsonCompareMode.STRICT) }
         }
 
         verify(exactly = 1) { cryptoInsightsService.retrieveTopCryptos() }
@@ -207,7 +217,6 @@ class CryptoInsightsControllerMvcTest {
     fun `should omit valuation markers when all crypto valuations are available`() {
         val response = AllCryptoInsightsResponse(
             balances = CryptoInsightsBalanceResponse("10.00"),
-            valuation = null,
             cryptos = listOf(
                 AllCryptoInsightResponse(
                     coingeckoId = "bitcoin",
@@ -428,27 +437,31 @@ class CryptoInsightsControllerMvcTest {
     @Test
     fun `should return all platform balance insights with 200`() {
         val platformId = UUID.fromString(PLATFORM_ID)
-        val response = listOf(
-            PlatformBalanceInsightResponse(
-                id = platformId,
-                name = "BINANCE",
-                type = "CEX",
-                balances = PlatformInsightsBalanceResponse("7000.00"),
-                allocationPercentage = 100.0,
+        val response = PlatformsBalanceInsightsResponse(
+            platforms = listOf(
+                PlatformBalanceInsightResponse(
+                    id = platformId,
+                    name = "BINANCE",
+                    type = "CEX",
+                    balances = PlatformInsightsBalanceResponse("7000.00"),
+                    allocationPercentage = 100.0,
+                ),
             ),
         )
         val expectedJson = """
-            [
-              {
-                "id": "$PLATFORM_ID",
-                "name": "BINANCE",
-                "type": "CEX",
-                "balances": {
-                  "usd": "7000.00"
-                },
-                "allocationPercentage": 100.0
-              }
-            ]
+            {
+              "platforms": [
+                {
+                  "id": "$PLATFORM_ID",
+                  "name": "BINANCE",
+                  "type": "CEX",
+                  "balances": {
+                    "usd": "7000.00"
+                  },
+                  "allocationPercentage": 100.0
+                }
+              ]
+            }
         """
 
         every { cryptoInsightsService.retrievePlatformsBalanceInsights() } returns response
@@ -464,13 +477,15 @@ class CryptoInsightsControllerMvcTest {
     }
 
     @Test
-    fun `should return an empty platform balance list with 200`() {
-        every { cryptoInsightsService.retrievePlatformsBalanceInsights() } returns emptyList()
+    fun `should return an empty platform balance envelope with 200`() {
+        every {
+            cryptoInsightsService.retrievePlatformsBalanceInsights()
+        } returns PlatformsBalanceInsightsResponse(platforms = emptyList())
 
         mockMvc.get(PLATFORMS_BALANCE_INSIGHTS_ENDPOINT).andExpect {
             status { isOk() }
             content {
-                json("[]", JsonCompareMode.STRICT)
+                json("""{"platforms": []}""", JsonCompareMode.STRICT)
             }
         }
 
@@ -480,25 +495,31 @@ class CryptoInsightsControllerMvcTest {
     @Test
     fun `should return crypto changes with 200`() {
         val expectedJson = """
-            [
-              {
-                "symbol": "BTC",
-                "price": 67250.25,
+            {
+              "cryptos": [
+                {
+                          "coingeckoId": "bitcoin",
+                          "symbol": "BTC",
+                          "price": 67250.25,
                 "percentageChange": 2.45
               },
               {
-                "symbol": "ETH",
-                "price": 3520.10,
+                          "coingeckoId": "ethereum",
+                          "symbol": "ETH",
+                          "price": 3520.10,
                 "percentageChange": -1.20
               }
-            ]
+              ]
+            }
         """
 
         every {
             cryptoInsightsService.retrieveCryptoChanges()
-        } returns listOf(
-            CryptoChangeResponse("BTC", BigDecimal("67250.25"), 2.45),
-            CryptoChangeResponse("ETH", BigDecimal("3520.10"), -1.20),
+        } returns CryptoChangesResponse(
+            cryptos = listOf(
+                CryptoChangeResponse("bitcoin", "BTC", BigDecimal("67250.25"), 2.45, null),
+                CryptoChangeResponse("ethereum", "ETH", BigDecimal("3520.10"), -1.20, null),
+            ),
         )
 
         mockMvc.get(CRYPTO_CHANGES_ENDPOINT).andExpect {
@@ -512,11 +533,14 @@ class CryptoInsightsControllerMvcTest {
     }
 
     @Test
-    fun `should return no content when there are no crypto changes`() {
-        every { cryptoInsightsService.retrieveCryptoChanges() } returns emptyList()
+    fun `should return empty crypto changes envelope with 200`() {
+        every {
+            cryptoInsightsService.retrieveCryptoChanges()
+        } returns CryptoChangesResponse(cryptos = emptyList())
 
         mockMvc.get(CRYPTO_CHANGES_ENDPOINT).andExpect {
-            status { isNoContent() }
+            status { isOk() }
+            content { json("""{"cryptos": []}""", JsonCompareMode.STRICT) }
         }
 
         verify(exactly = 1) { cryptoInsightsService.retrieveCryptoChanges() }
