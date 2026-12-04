@@ -1,6 +1,9 @@
 package com.distasilucas.cryptobalancetracker.controller.mvc
 
 import com.distasilucas.cryptobalancetracker.controller.CryptoInsightsController
+import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.AllCryptoPriceChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
@@ -9,6 +12,9 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanc
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsValuationResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptoInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionBalanceResponse
@@ -39,6 +45,7 @@ import java.util.UUID
 
 private const val TOP_CRYPTOS_ENDPOINT = "/v1/top-cryptos"
 private const val CRYPTO_CHANGES_ENDPOINT = "/v1/cryptos/change"
+private const val ALL_CRYPTO_INSIGHTS_ENDPOINT = "/v1/insights/cryptos"
 private const val CRYPTO_DISTRIBUTION_ENDPOINT = "/v1/insights/cryptos/balances"
 private const val PLATFORM_DISTRIBUTION_ENDPOINT = "/v1/insights/platforms/balances"
 private const val PLATFORMS_BALANCE_INSIGHTS_ENDPOINT = "/v1/insights/platforms"
@@ -103,6 +110,156 @@ class CryptoInsightsControllerMvcTest {
         }
 
         verify(exactly = 1) { cryptoInsightsService.retrieveTopCryptos() }
+    }
+
+    @Test
+    fun `should return all crypto insights including unavailable valuations`() {
+        val response = AllCryptoInsightsResponse(
+            balances = CryptoInsightsBalanceResponse("10000.00"),
+            valuation = CryptoInsightsValuationResponse(complete = false, unpricedCryptoCount = 1),
+            cryptos = listOf(
+                AllCryptoInsightResponse(
+                    coingeckoId = "bitcoin",
+                    name = "Bitcoin",
+                    symbol = "BTC",
+                    image = null,
+                    quantity = "0.1",
+                    price = CryptoInsightUsdValueResponse("100000"),
+                    balances = CryptoInsightUsdValueResponse("10000.00"),
+                    allocationPercentage = 100.0,
+                    priceChange = AllCryptoPriceChangeResponse(2.41, -1.2, 8.73),
+                    valuationStatus = null,
+                ),
+                AllCryptoInsightResponse(
+                    coingeckoId = "unknown-coin",
+                    name = null,
+                    symbol = null,
+                    image = null,
+                    quantity = "5",
+                    price = CryptoInsightUsdValueResponse(null),
+                    balances = CryptoInsightUsdValueResponse(null),
+                    allocationPercentage = null,
+                    priceChange = null,
+                    valuationStatus = CryptoValuationStatus.UNAVAILABLE,
+                ),
+            ),
+        )
+        val expectedJson = """
+            {
+              "balances": {
+                "usd": "10000.00"
+              },
+              "valuation": {
+                "complete": false,
+                "unpricedCryptoCount": 1
+              },
+              "cryptos": [
+                {
+                  "coingeckoId": "bitcoin",
+                  "name": "Bitcoin",
+                  "symbol": "BTC",
+                  "image": null,
+                  "quantity": "0.1",
+                  "price": {
+                    "usd": "100000"
+                  },
+                  "balances": {
+                    "usd": "10000.00"
+                  },
+                  "allocationPercentage": 100.0,
+                  "priceChange": {
+                    "changePercentageIn24h": 2.41,
+                    "changePercentageIn7d": -1.2,
+                    "changePercentageIn30d": 8.73
+                  }
+                },
+                {
+                  "coingeckoId": "unknown-coin",
+                  "name": null,
+                  "symbol": null,
+                  "image": null,
+                  "quantity": "5",
+                  "price": {
+                    "usd": null
+                  },
+                  "balances": {
+                    "usd": null
+                  },
+                  "allocationPercentage": null,
+                  "priceChange": null,
+                  "valuationStatus": "UNAVAILABLE"
+                }
+              ]
+            }
+        """
+
+        every { cryptoInsightsService.retrieveAllCryptoInsights() } returns response
+
+        mockMvc.get(ALL_CRYPTO_INSIGHTS_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrieveAllCryptoInsights() }
+    }
+
+    @Test
+    fun `should omit valuation markers when all crypto valuations are available`() {
+        val response = AllCryptoInsightsResponse(
+            balances = CryptoInsightsBalanceResponse("10.00"),
+            valuation = null,
+            cryptos = listOf(
+                AllCryptoInsightResponse(
+                    coingeckoId = "bitcoin",
+                    name = "Bitcoin",
+                    symbol = "BTC",
+                    image = null,
+                    quantity = "1",
+                    price = CryptoInsightUsdValueResponse("10"),
+                    balances = CryptoInsightUsdValueResponse("10.00"),
+                    allocationPercentage = 100.0,
+                    priceChange = AllCryptoPriceChangeResponse(1.0, 2.0, 3.0),
+                    valuationStatus = null,
+                ),
+            ),
+        )
+        val expectedJson = """
+            {
+              "balances": {
+                "usd": "10.00"
+              },
+              "cryptos": [
+                {
+                  "coingeckoId": "bitcoin",
+                  "name": "Bitcoin",
+                  "symbol": "BTC",
+                  "image": null,
+                  "quantity": "1",
+                  "price": {
+                    "usd": "10"
+                  },
+                  "balances": {
+                    "usd": "10.00"
+                  },
+                  "allocationPercentage": 100.0,
+                  "priceChange": {
+                    "changePercentageIn24h": 1.0,
+                    "changePercentageIn7d": 2.0,
+                    "changePercentageIn30d": 3.0
+                  }
+                }
+              ]
+            }
+        """
+
+        every { cryptoInsightsService.retrieveAllCryptoInsights() } returns response
+
+        mockMvc.get(ALL_CRYPTO_INSIGHTS_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrieveAllCryptoInsights() }
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.config
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.constants.BALANCE_SUMMARY_CACHE
+import com.distasilucas.cryptobalancetracker.constants.ALL_CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
@@ -41,6 +42,7 @@ class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
             TOP_24H_GAINER_CACHE,
             CRYPTO_TRANSACTION_HOLDINGS_CACHE,
             CRYPTO_INSIGHTS_CACHE,
+            ALL_CRYPTO_INSIGHTS_CACHE,
             CRYPTO_DISTRIBUTION_CACHE,
             PLATFORM_INSIGHTS_CACHE,
             PLATFORM_DISTRIBUTION_CACHE,

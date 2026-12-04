@@ -4,35 +4,41 @@ import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
+import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.AllCryptoPriceChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionOthersResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsValuationResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformsOthersInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
+import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptoInsightResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptosOthersInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionOthersResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionPlatformResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
-import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
@@ -136,6 +142,145 @@ class CryptoInsightsServiceTest {
         )
 
         assertThat(cryptoInsightsService.retrieveTopCryptos()).isEmpty()
+        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+    }
+
+    @Test
+    fun `should aggregate all crypto insights and return partial valuation when metadata or price is unavailable`() {
+        val secondPlatform = PlatformEntity(
+            UUID.fromString("223e4567-e89b-12d3-a456-426614174000"),
+            "KRAKEN",
+            "CEX",
+        )
+        val cryptoIds = setOf("bitcoin", "ethereum", "tether", "missing", "invalid", "zero-price")
+
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns listOf(
+            holding("bitcoin", 1, "0.1", platform),
+            holding("bitcoin", 1, "0.2", secondPlatform),
+            holding("ethereum", 1027, "2", platform),
+            holding("tether", 825, "1500", platform),
+            holding("missing", 2, "5", platform),
+            holding("invalid", 3, "4", platform),
+            holding("zero-price", 5, "1", platform),
+            holding("zero", 4, "0", platform),
+        )
+        every {
+            cryptoService.retrieveAllByIds(cryptoIds)
+        } returns listOf(
+            crypto("bitcoin", "BTC", "100000").copy(name = "Bitcoin", image = "https://example.com/bitcoin.png"),
+            crypto("ethereum", "ETH", "3000").copy(name = "Ethereum"),
+            crypto("tether", "USDT", "1").copy(name = "Tether", isStablecoin = true),
+            crypto("invalid", "BAD", "not-a-price", change24h = 1.5)
+                .copy(
+                    name = "Invalid Coin",
+                    priceChange = PriceChange(0.0, 1.5, -0.5, 3.2),
+                ),
+            crypto("zero-price", "ZERO", "0").copy(name = "Zero Price"),
+        )
+
+        val result = cryptoInsightsService.retrieveAllCryptoInsights()
+
+        assertThat(result).isEqualTo(
+            AllCryptoInsightsResponse(
+                balances = CryptoInsightsBalanceResponse("37500.00"),
+                valuation = CryptoInsightsValuationResponse(complete = false, unpricedCryptoCount = 3),
+                cryptos = listOf(
+                    AllCryptoInsightResponse(
+                        coingeckoId = "bitcoin",
+                        name = "Bitcoin",
+                        symbol = "BTC",
+                        image = "https://example.com/bitcoin.png",
+                        quantity = "0.3",
+                        price = CryptoInsightUsdValueResponse("100000"),
+                        balances = CryptoInsightUsdValueResponse("30000.00"),
+                        allocationPercentage = 80.0,
+                        priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
+                        valuationStatus = null,
+                    ),
+                    AllCryptoInsightResponse(
+                        coingeckoId = "ethereum",
+                        name = "Ethereum",
+                        symbol = "ETH",
+                        image = null,
+                        quantity = "2",
+                        price = CryptoInsightUsdValueResponse("3000"),
+                        balances = CryptoInsightUsdValueResponse("6000.00"),
+                        allocationPercentage = 16.0,
+                        priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
+                        valuationStatus = null,
+                    ),
+                    AllCryptoInsightResponse(
+                        coingeckoId = "tether",
+                        name = "Tether",
+                        symbol = "USDT",
+                        image = null,
+                        quantity = "1500",
+                        price = CryptoInsightUsdValueResponse("1"),
+                        balances = CryptoInsightUsdValueResponse("1500.00"),
+                        allocationPercentage = 4.0,
+                        priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
+                        valuationStatus = null,
+                    ),
+                    AllCryptoInsightResponse(
+                        coingeckoId = "missing",
+                        name = null,
+                        symbol = null,
+                        image = null,
+                        quantity = "5",
+                        price = CryptoInsightUsdValueResponse(null),
+                        balances = CryptoInsightUsdValueResponse(null),
+                        allocationPercentage = null,
+                        priceChange = null,
+                        valuationStatus = CryptoValuationStatus.UNAVAILABLE,
+                    ),
+                    AllCryptoInsightResponse(
+                        coingeckoId = "invalid",
+                        name = "Invalid Coin",
+                        symbol = "BAD",
+                        image = null,
+                        quantity = "4",
+                        price = CryptoInsightUsdValueResponse(null),
+                        balances = CryptoInsightUsdValueResponse(null),
+                        allocationPercentage = null,
+                        priceChange = AllCryptoPriceChangeResponse(1.5, -0.5, 3.2),
+                        valuationStatus = CryptoValuationStatus.UNAVAILABLE,
+                    ),
+                    AllCryptoInsightResponse(
+                        coingeckoId = "zero-price",
+                        name = "Zero Price",
+                        symbol = "ZERO",
+                        image = null,
+                        quantity = "1",
+                        price = CryptoInsightUsdValueResponse(null),
+                        balances = CryptoInsightUsdValueResponse(null),
+                        allocationPercentage = null,
+                        priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
+                        valuationStatus = CryptoValuationStatus.UNAVAILABLE,
+                    ),
+                ),
+            ),
+        )
+        verify(exactly = 1) { cryptoService.retrieveAllByIds(cryptoIds) }
+    }
+
+    @Test
+    fun `should return complete zero balance when there are no positive crypto holdings`() {
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns listOf(
+            holding("zero", 1, "0", platform),
+            holding("negative", 2, "-1", platform),
+        )
+
+        assertThat(cryptoInsightsService.retrieveAllCryptoInsights()).isEqualTo(
+            AllCryptoInsightsResponse(
+                balances = CryptoInsightsBalanceResponse("0.00"),
+                valuation = null,
+                cryptos = emptyList(),
+            ),
+        )
         verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
     }
 
