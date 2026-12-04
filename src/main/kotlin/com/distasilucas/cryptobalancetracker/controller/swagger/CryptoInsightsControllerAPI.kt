@@ -1,5 +1,6 @@
 package com.distasilucas.cryptobalancetracker.controller.swagger
 
+import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
@@ -94,6 +95,151 @@ interface CryptoInsightsControllerAPI {
         )],
     )
     fun retrieveTopCryptos(): ResponseEntity<List<TopCryptoBalanceResponse>>
+
+    @Operation(
+        summary = "Retrieve insights for all owned cryptos",
+        description = """
+            Returns one entry per crypto with positive holdings, aggregated across all platforms. Stablecoins are included.
+            No pagination or server-side sorting/filtering is applied; the frontend can sort and filter the complete list.
+            Each allocation percentage is the crypto's share of the valued total portfolio USD balance.
+            Missing crypto metadata or an invalid/non-positive USD price is logged and represented with null valuation
+            fields and valuationStatus UNAVAILABLE. The request returns partial results instead of failing because of
+            an individual crypto. valuation is present only for partial results; valuationStatus is present only on
+            affected crypto rows. An absent marker means valuation is complete/available.
+            Monetary values and quantities are decimal strings.
+        """,
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "All crypto insights returned, including an empty portfolio or partial valuation",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = AllCryptoInsightsResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "Complete valuation",
+                    value = """
+                    {
+                      "balances": {
+                        "usd": "10000.00"
+                      },
+                      "cryptos": [
+                        {
+                          "coingeckoId": "bitcoin",
+                          "name": "Bitcoin",
+                          "symbol": "BTC",
+                          "image": "https://example.com/bitcoin.png",
+                          "quantity": "0.2",
+                          "price": {
+                            "usd": "50000.00"
+                          },
+                          "balances": {
+                            "usd": "10000.00"
+                          },
+                          "allocationPercentage": 100.0,
+                          "priceChange": {
+                            "changePercentageIn24h": 2.41,
+                            "changePercentageIn7d": -1.2,
+                            "changePercentageIn30d": 8.73
+                          }
+                        }
+                      ]
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Partial valuation",
+                    value = """
+                    {
+                      "balances": {
+                        "usd": "10000.00"
+                      },
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      },
+                      "cryptos": [
+                        {
+                          "coingeckoId": "bitcoin",
+                          "name": "Bitcoin",
+                          "symbol": "BTC",
+                          "image": null,
+                          "quantity": "0.1",
+                          "price": {
+                            "usd": "100000.00"
+                          },
+                          "balances": {
+                            "usd": "10000.00"
+                          },
+                          "allocationPercentage": 100.0,
+                          "priceChange": {
+                            "changePercentageIn24h": 2.41,
+                            "changePercentageIn7d": -1.2,
+                            "changePercentageIn30d": 8.73
+                          }
+                        },
+                        {
+                          "coingeckoId": "unknown-coin",
+                          "name": null,
+                          "symbol": null,
+                          "image": null,
+                          "quantity": "5",
+                          "price": {
+                            "usd": null
+                          },
+                          "balances": {
+                            "usd": null
+                          },
+                          "allocationPercentage": null,
+                          "priceChange": null,
+                          "valuationStatus": "UNAVAILABLE"
+                        }
+                      ]
+                    }
+                    """,
+                ),
+            ],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """,
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "The downstream crypto service request failed",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Downstream service is currently unavailable",
+                      "errors": ["Downstream service is currently unavailable"]
+                    }
+                """,
+            )],
+        )],
+    )
+    fun retrieveAllCryptoInsights(): ResponseEntity<AllCryptoInsightsResponse>
 
     @Operation(
         summary = "Retrieve the full crypto distribution with a top-10 chart aggregate",
