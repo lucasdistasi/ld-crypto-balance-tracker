@@ -1,5 +1,6 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
 import java.util.UUID
 
@@ -7,6 +8,10 @@ import java.util.UUID
 data class PlatformDistributionResponse(
     @field:Schema(description = "Total portfolio balance denominated in supported currencies")
     val balances: PlatformDistributionBalanceResponse,
+
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Schema(description = "Present only when one or more owned cryptos could not be valued", nullable = true)
+    val valuation: CryptoInsightsValuationResponse? = null,
 
     @field:Schema(
         description = """
@@ -73,6 +78,6 @@ data class PlatformDistributionOthersResponse(
 
 @Schema(description = "Balance denominated in supported currencies")
 data class PlatformDistributionBalanceResponse(
-    @field:Schema(description = "USD balance as a decimal string", example = "40000.00")
-    val usd: String,
+    @field:Schema(description = "USD balance as a decimal string; null when no assets could be valued", example = "40000.00", nullable = true)
+    val usd: String?,
 )

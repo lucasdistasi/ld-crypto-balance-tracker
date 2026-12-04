@@ -1,5 +1,6 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
 import java.util.UUID
 
@@ -9,6 +10,10 @@ data class PlatformInsightsResponse(
 
     @field:Schema(description = "Total platform balance denominated in supported currencies")
     val balances: PlatformInsightsBalanceResponse,
+
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Schema(description = "Present only when one or more cryptos on this platform could not be valued", nullable = true)
+    val valuation: CryptoInsightsValuationResponse? = null,
 
     @field:Schema(
         description = "Number of leading cryptos to show individually in a chart; the cryptos list still contains all entries",
@@ -43,8 +48,8 @@ data class PlatformInsightsInfoResponse(
 
 @Schema(description = "Platform balance denominated in supported currencies")
 data class PlatformInsightsBalanceResponse(
-    @field:Schema(description = "USD balance as a decimal string", example = "10000.00")
-    val usd: String,
+    @field:Schema(description = "USD balance as a decimal string; null when no holdings could be valued", example = "10000.00", nullable = true)
+    val usd: String?,
 )
 
 @Schema(description = "A crypto holding and its allocation on a platform")
@@ -55,11 +60,11 @@ data class PlatformCryptoInsightResponse(
     @field:Schema(description = "CoinGecko crypto ID", example = "bitcoin")
     val coingeckoId: String,
 
-    @field:Schema(description = "Full crypto name", example = "Bitcoin")
-    val name: String,
+    @field:Schema(description = "Full crypto name; null when metadata is unavailable", example = "Bitcoin", nullable = true)
+    val name: String?,
 
-    @field:Schema(description = "Crypto ticker symbol", example = "BTC")
-    val symbol: String,
+    @field:Schema(description = "Crypto ticker symbol; null when metadata is unavailable", example = "BTC", nullable = true)
+    val symbol: String?,
 
     @field:Schema(description = "Crypto image URL", example = "https://example.com/bitcoin.png", nullable = true)
     val image: String?,
@@ -75,8 +80,13 @@ data class PlatformCryptoInsightResponse(
         example = "70.0",
         minimum = "0",
         maximum = "100",
+        nullable = true,
     )
-    val allocationPercentage: Double,
+    val allocationPercentage: Double?,
+
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Schema(description = "Present as UNAVAILABLE when this crypto could not be valued", nullable = true)
+    val valuationStatus: CryptoValuationStatus? = null,
 )
 
 @Schema(description = "Aggregate of crypto holdings below the chart's individual-crypto limit")

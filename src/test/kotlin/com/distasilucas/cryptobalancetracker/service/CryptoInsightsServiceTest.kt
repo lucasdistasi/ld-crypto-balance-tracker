@@ -8,6 +8,7 @@ import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResp
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoPriceChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionOthersResponse
@@ -22,6 +23,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsigh
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformsOthersInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
 import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptoInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptosOthersInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionBalanceResponse
@@ -32,6 +34,7 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBala
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.TopCryptosResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.mockk.every
 import io.mockk.mockk
@@ -83,11 +86,12 @@ class CryptoInsightsServiceTest {
 
         val result = cryptoInsightsService.retrieveTopCryptos()
 
-        assertThat(result).containsExactly(
+        assertThat(result.cryptos).containsExactly(
             TopCryptoBalanceResponse("BTC", BigDecimal("30000.00")),
             TopCryptoBalanceResponse("ETH", BigDecimal("6000.00")),
             TopCryptoBalanceResponse("USDT", BigDecimal("1500.00")),
         )
+        assertThat(result.valuation).isNull()
         verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum", "tether")) }
     }
 
@@ -108,9 +112,9 @@ class CryptoInsightsServiceTest {
 
         val result = cryptoInsightsService.retrieveTopCryptos()
 
-        assertThat(result).hasSize(10)
-        assertThat(result.first()).isEqualTo(TopCryptoBalanceResponse("T11", BigDecimal("11.00")))
-        assertThat(result.last()).isEqualTo(TopCryptoBalanceResponse("T2", BigDecimal("2.00")))
+        assertThat(result.cryptos).hasSize(10)
+        assertThat(result.cryptos.first()).isEqualTo(TopCryptoBalanceResponse("T11", BigDecimal("11.00")))
+        assertThat(result.cryptos.last()).isEqualTo(TopCryptoBalanceResponse("T2", BigDecimal("2.00")))
     }
 
     @Test
@@ -129,7 +133,9 @@ class CryptoInsightsServiceTest {
             crypto("ethereum", "ETH", "0"),
         )
 
-        assertThat(cryptoInsightsService.retrieveTopCryptos()).isEmpty()
+        val result = cryptoInsightsService.retrieveTopCryptos()
+        assertThat(result.cryptos).isEmpty()
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 3))
     }
 
     @Test
@@ -141,7 +147,7 @@ class CryptoInsightsServiceTest {
             holding("negative", 2, "-1", platform),
         )
 
-        assertThat(cryptoInsightsService.retrieveTopCryptos()).isEmpty()
+        assertThat(cryptoInsightsService.retrieveTopCryptos().cryptos).isEmpty()
         verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
     }
 
@@ -277,7 +283,6 @@ class CryptoInsightsServiceTest {
         assertThat(cryptoInsightsService.retrieveAllCryptoInsights()).isEqualTo(
             AllCryptoInsightsResponse(
                 balances = CryptoInsightsBalanceResponse("0.00"),
-                valuation = null,
                 cryptos = emptyList(),
             ),
         )
@@ -448,21 +453,22 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
-    fun `should fail the distribution when crypto metadata is missing`() {
+    fun `should return partial distribution when crypto metadata is missing`() {
         every {
             cryptoHoldingRepository.findAll()
         } returns listOf(holding("missing", 1, "1", platform))
         every { cryptoService.retrieveAllByIds(setOf("missing")) } returns emptyList()
 
-        val exception = assertThrows<ResponseStatusException> {
-            cryptoInsightsService.retrieveCryptoDistribution()
-        }
+        val result = cryptoInsightsService.retrieveCryptoDistribution()
 
-        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        assertThat(result.balances.usd).isNull()
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
+        assertThat(result.cryptos).isEmpty()
+        assertThat(result.others).isNull()
     }
 
     @Test
-    fun `should fail the distribution when a USD price is invalid`() {
+    fun `should return partial distribution when a USD price is invalid`() {
         every {
             cryptoHoldingRepository.findAll()
         } returns listOf(holding("bitcoin", 1, "1", platform))
@@ -470,11 +476,12 @@ class CryptoInsightsServiceTest {
             cryptoService.retrieveAllByIds(setOf("bitcoin"))
         } returns listOf(crypto("bitcoin", "BTC", "0"))
 
-        val exception = assertThrows<ResponseStatusException> {
-            cryptoInsightsService.retrieveCryptoDistribution()
-        }
+        val result = cryptoInsightsService.retrieveCryptoDistribution()
 
-        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        assertThat(result.balances.usd).isNull()
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
+        assertThat(result.cryptos).isEmpty()
+        assertThat(result.others).isNull()
     }
 
     @Test
@@ -543,17 +550,18 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
-    fun `should fail platform distribution when crypto metadata is missing`() {
+    fun `should return partial platform distribution when crypto metadata is missing`() {
         every {
             cryptoHoldingRepository.findAllWithPlatform()
         } returns listOf(holding("missing", 1, "1", platform))
         every { cryptoService.retrieveAllByIds(setOf("missing")) } returns emptyList()
 
-        val exception = assertThrows<ResponseStatusException> {
-            cryptoInsightsService.retrievePlatformsDistribution()
-        }
+        val result = cryptoInsightsService.retrievePlatformsDistribution()
 
-        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        assertThat(result.balances.usd).isNull()
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
+        assertThat(result.platforms).isEmpty()
+        assertThat(result.others).isNull()
     }
 
     @Test
@@ -570,7 +578,7 @@ class CryptoInsightsServiceTest {
 
         val result = cryptoInsightsService.retrievePlatformsBalanceInsights()
 
-        assertThat(result).containsExactly(
+        assertThat(result.platforms).containsExactly(
             PlatformBalanceInsightResponse(
                 id = checkNotNull(platform.id),
                 name = "BINANCE",
@@ -606,7 +614,7 @@ class CryptoInsightsServiceTest {
 
         val result = cryptoInsightsService.retrievePlatformsBalanceInsights()
 
-        assertThat(result.map { it.name }).containsExactly("ALPHA", "ZULU")
+        assertThat(result.platforms.map { it.name }).containsExactly("ALPHA", "ZULU")
     }
 
     @Test
@@ -621,7 +629,7 @@ class CryptoInsightsServiceTest {
             holding("negative", 2, "-1", secondPlatform),
         )
 
-        assertThat(cryptoInsightsService.retrievePlatformsBalanceInsights()).containsExactly(
+        assertThat(cryptoInsightsService.retrievePlatformsBalanceInsights().platforms).containsExactly(
             PlatformBalanceInsightResponse(
                 id = checkNotNull(platform.id),
                 name = "BINANCE",
@@ -644,24 +652,31 @@ class CryptoInsightsServiceTest {
     fun `should return an empty platform table without querying holdings when no platforms exist`() {
         every { platformService.getAllPlatforms() } returns emptyList()
 
-        assertThat(cryptoInsightsService.retrievePlatformsBalanceInsights()).isEmpty()
+        assertThat(cryptoInsightsService.retrievePlatformsBalanceInsights().platforms).isEmpty()
         verify(exactly = 0) { cryptoHoldingRepository.findAllWithPlatform() }
         verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
     }
 
     @Test
-    fun `should fail the platform table when crypto metadata is missing`() {
+    fun `should return partial platform table when crypto metadata is missing`() {
         every { platformService.getAllPlatforms() } returns listOf(platform)
         every {
             cryptoHoldingRepository.findAllWithPlatform()
         } returns listOf(holding("missing", 1, "1", platform))
         every { cryptoService.retrieveAllByIds(setOf("missing")) } returns emptyList()
 
-        val exception = assertThrows<ResponseStatusException> {
-            cryptoInsightsService.retrievePlatformsBalanceInsights()
-        }
+        val result = cryptoInsightsService.retrievePlatformsBalanceInsights()
 
-        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
+        assertThat(result.platforms).containsExactly(
+            PlatformBalanceInsightResponse(
+                id = checkNotNull(platform.id),
+                name = platform.name,
+                type = platform.type,
+                balances = PlatformInsightsBalanceResponse(null),
+                allocationPercentage = null,
+            ),
+        )
     }
 
     @Test
@@ -682,9 +697,13 @@ class CryptoInsightsServiceTest {
 
         val result = cryptoInsightsService.retrieveCryptoChanges()
 
-        assertThat(result).containsExactly(
-            CryptoChangeResponse("ETH", BigDecimal("3000.50"), 3.25),
-            CryptoChangeResponse("BTC", BigDecimal("40000.125"), -1.75),
+        assertThat(result).isEqualTo(
+            CryptoChangesResponse(
+                cryptos = listOf(
+                    CryptoChangeResponse("ethereum", "ETH", BigDecimal("3000.50"), 3.25, null),
+                    CryptoChangeResponse("bitcoin", "BTC", BigDecimal("40000.125"), -1.75, null),
+                ),
+            ),
         )
         verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum")) }
     }
@@ -704,14 +723,14 @@ class CryptoInsightsServiceTest {
             crypto("alpha", "ADA", "0.50", change24h = 1.5),
         )
 
-        assertThat(cryptoInsightsService.retrieveCryptoChanges()).containsExactly(
-            CryptoChangeResponse("ADA", BigDecimal("0.50"), 1.5),
-            CryptoChangeResponse("ZED", BigDecimal("10.00"), 1.5),
+        assertThat(cryptoInsightsService.retrieveCryptoChanges().cryptos).containsExactly(
+            CryptoChangeResponse("alpha", "ADA", BigDecimal("0.50"), 1.5, null),
+            CryptoChangeResponse("zeta", "ZED", BigDecimal("10.00"), 1.5, null),
         )
     }
 
     @Test
-    fun `should exclude cryptos with missing metadata or invalid prices from changes`() {
+    fun `should include unavailable cryptos and mark partial changes valuation`() {
         every {
             cryptoHoldingRepository.findAll()
         } returns listOf(
@@ -726,7 +745,32 @@ class CryptoInsightsServiceTest {
             crypto("ethereum", "ETH", "0", change24h = 2.0),
         )
 
-        assertThat(cryptoInsightsService.retrieveCryptoChanges()).isEmpty()
+        val result = cryptoInsightsService.retrieveCryptoChanges()
+
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 3))
+        assertThat(result.cryptos).containsExactly(
+            CryptoChangeResponse(
+                coingeckoId = "ethereum",
+                symbol = "ETH",
+                price = null,
+                percentageChange = 2.0,
+                valuationStatus = CryptoValuationStatus.UNAVAILABLE,
+            ),
+            CryptoChangeResponse(
+                coingeckoId = "bitcoin",
+                symbol = "BTC",
+                price = null,
+                percentageChange = 1.0,
+                valuationStatus = CryptoValuationStatus.UNAVAILABLE,
+            ),
+            CryptoChangeResponse(
+                coingeckoId = "missing",
+                symbol = null,
+                price = null,
+                percentageChange = null,
+                valuationStatus = CryptoValuationStatus.UNAVAILABLE,
+            ),
+        )
     }
 
     @Test
@@ -738,7 +782,9 @@ class CryptoInsightsServiceTest {
             holding("negative", 2, "-1", platform),
         )
 
-        assertThat(cryptoInsightsService.retrieveCryptoChanges()).isEmpty()
+        assertThat(cryptoInsightsService.retrieveCryptoChanges()).isEqualTo(
+            CryptoChangesResponse(cryptos = emptyList()),
+        )
         verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
     }
 
@@ -760,7 +806,7 @@ class CryptoInsightsServiceTest {
             holding("ethereum", 1027, "1.75", platform),
             holding("ethereum", 1027, "0.75", secondPlatform),
         )
-        every { cryptoService.retrieveCryptoById("ethereum") } returns crypto
+        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto)
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -796,7 +842,7 @@ class CryptoInsightsServiceTest {
             ),
         )
         verify(exactly = 1) { cryptoHoldingRepository.findAllByCoinGeckoId("ethereum") }
-        verify(exactly = 1) { cryptoService.retrieveCryptoById("ethereum") }
+        verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("ethereum")) }
     }
 
     @Test
@@ -818,7 +864,7 @@ class CryptoInsightsServiceTest {
             holding("ethereum", 1027, "1", zuluPlatform),
             holding("ethereum", 1027, "1", alphaPlatform),
         )
-        every { cryptoService.retrieveCryptoById("ethereum") } returns crypto("ethereum", "ETH", "100")
+        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", "100"))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -837,7 +883,7 @@ class CryptoInsightsServiceTest {
             holding("ethereum", 1027, "100", alphaPlatform),
             holding("ethereum", 1027, "100.01", zuluPlatform),
         )
-        every { cryptoService.retrieveCryptoById("ethereum") } returns crypto("ethereum", "ETH", "1")
+        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", "1"))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -856,7 +902,7 @@ class CryptoInsightsServiceTest {
         } returns platforms.mapIndexed { index, platform ->
             holding("ethereum", 1027, (index + 1).toString(), platform)
         }
-        every { cryptoService.retrieveCryptoById("ethereum") } returns crypto("ethereum", "ETH", "1")
+        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", "1"))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -889,21 +935,42 @@ class CryptoInsightsServiceTest {
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-        verify(exactly = 0) { cryptoService.retrieveCryptoById(any()) }
+        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
     }
 
     @Test
-    fun `should reject invalid USD price from crypto service`() {
+    fun `should return partial crypto detail when USD price is invalid`() {
         every {
             cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
         } returns listOf(holding("ethereum", 1027, "1", platform))
-        every { cryptoService.retrieveCryptoById("ethereum") } returns crypto("ethereum", "ETH", "invalid")
+        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", "invalid"))
 
-        val exception = assertThrows<ResponseStatusException> {
-            cryptoInsightsService.retrieveCryptoInsights("ethereum")
-        }
+        val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
-        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
+        assertThat(result.cryptoInfo.valuationStatus).isEqualTo(CryptoValuationStatus.UNAVAILABLE)
+        assertThat(result.cryptoInfo.price.usd).isNull()
+        assertThat(result.balances.usd).isNull()
+        assertThat(result.platforms.single().quantity).isEqualTo("1")
+        assertThat(result.platforms.single().balances.usd).isNull()
+        assertThat(result.platforms.single().allocationPercentage).isNull()
+    }
+
+    @Test
+    fun `should return partial crypto detail when metadata is missing`() {
+        every {
+            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+        } returns listOf(holding("ethereum", 1027, "1", platform))
+        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns emptyList()
+
+        val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
+
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
+        assertThat(result.cryptoInfo.coingeckoId).isEqualTo("ethereum")
+        assertThat(result.cryptoInfo.name).isNull()
+        assertThat(result.cryptoInfo.symbol).isNull()
+        assertThat(result.cryptoInfo.valuationStatus).isEqualTo(CryptoValuationStatus.UNAVAILABLE)
+        assertThat(result.quantity).isEqualTo("1")
     }
 
     @Test
@@ -972,6 +1039,42 @@ class CryptoInsightsServiceTest {
         verify(exactly = 1) { platformService.getPlatformEntityByIdOrThrow(platformId) }
         verify(exactly = 1) { cryptoHoldingRepository.findAllByPlatform(platform) }
         verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("ethereum", "bitcoin", "cardano")) }
+    }
+
+    @Test
+    fun `should keep unpriced platform holdings and return partial valuation`() {
+        val platformId = checkNotNull(platform.id)
+        val bitcoinHoldingId = UUID.randomUUID()
+        val missingHoldingId = UUID.randomUUID()
+        val invalidHoldingId = UUID.randomUUID()
+
+        every { platformService.getPlatformEntityByIdOrThrow(platformId) } returns platform
+        every { cryptoHoldingRepository.findAllByPlatform(platform) } returns listOf(
+            holding("bitcoin", 1, "0.1", platform, bitcoinHoldingId),
+            holding("missing", 2, "5", platform, missingHoldingId),
+            holding("invalid", 3, "2", platform, invalidHoldingId),
+        )
+        every {
+            cryptoService.retrieveAllByIds(setOf("bitcoin", "missing", "invalid"))
+        } returns listOf(
+            crypto("bitcoin", "BTC", "1000").copy(name = "Bitcoin"),
+            crypto("invalid", "BAD", "invalid").copy(name = "Invalid Coin"),
+        )
+
+        val result = cryptoInsightsService.retrievePlatformInsights(platformId)
+
+        assertThat(result.balances.usd).isEqualTo("100.00")
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 2))
+        assertThat(result.cryptos.map { it.coingeckoId }).containsExactly("bitcoin", "missing", "invalid")
+        assertThat(result.cryptos.first().allocationPercentage).isEqualTo(100.0)
+        assertThat(result.cryptos[1].quantity).isEqualTo("5")
+        assertThat(result.cryptos[1].name).isNull()
+        assertThat(result.cryptos[1].balances.usd).isNull()
+        assertThat(result.cryptos[1].valuationStatus).isEqualTo(CryptoValuationStatus.UNAVAILABLE)
+        assertThat(result.cryptos[2].name).isEqualTo("Invalid Coin")
+        assertThat(result.cryptos[2].balances.usd).isNull()
+        assertThat(result.cryptos[2].allocationPercentage).isNull()
+        assertThat(result.cryptos[2].valuationStatus).isEqualTo(CryptoValuationStatus.UNAVAILABLE)
     }
 
     @Test
