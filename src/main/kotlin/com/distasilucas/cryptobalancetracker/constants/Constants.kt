@@ -1,5 +1,6 @@
 package com.distasilucas.cryptobalancetracker.constants
 
+// Cache names used by Spring's cache annotations and Redis configuration.
 const val PLATFORM_BY_ID_CACHE = "PLATFORM_BY_ID_CACHE"
 const val CEX_PLATFORM_BY_ID_CACHE = "CEX_PLATFORM_BY_ID_CACHE"
 const val PLATFORMS_CACHE = "PLATFORMS_CACHE"
@@ -8,9 +9,21 @@ const val CRYPTO_BY_IDS_CACHE = "CRYPTO_BY_IDS_CACHE"
 const val CRYPTOS_BY_IDS_CACHE = "CRYPTOS_BY_IDS_CACHE"
 const val TOP_24H_GAINER_CACHE = "TOP_24H_GAINER_CACHE"
 const val CRYPTO_TRANSACTION_HOLDINGS_CACHE = "CRYPTO_TRANSACTION_HOLDINGS_CACHE"
+const val CRYPTO_INSIGHTS_CACHE = "CRYPTO_INSIGHTS_CACHE"
+const val ALL_CRYPTO_INSIGHTS_CACHE = "ALL_CRYPTO_INSIGHTS_CACHE"
+const val PLATFORM_INSIGHTS_CACHE = "PLATFORM_INSIGHTS_CACHE"
+const val TOP_CRYPTOS_CACHE = "TOP_CRYPTOS_CACHE"
+const val CRYPTO_DISTRIBUTION_CACHE = "CRYPTO_DISTRIBUTION_CACHE"
+const val PLATFORM_DISTRIBUTION_CACHE = "PLATFORM_DISTRIBUTION_CACHE"
+const val PLATFORMS_BALANCE_INSIGHTS_CACHE = "PLATFORMS_BALANCE_INSIGHTS_CACHE"
+const val CRYPTO_CHANGES_CACHE = "CRYPTO_CHANGES_CACHE"
+const val BALANCE_SUMMARY_CACHE = "BALANCE_SUMMARY_CACHE"
+const val DATE_BALANCE_RANGE_CACHE = "DATE_BALANCE_RANGE_CACHE"
 
+// General error messages.
 const val UNKNOWN_ERROR = "An unknown error occurred"
 
+// Platform name validation constraints and messages.
 const val PLATFORM_NAME_NOT_BLANK = "Platform name cannot be null or blank"
 const val PLATFORM_NAME_MIN_LENGTH = 1
 const val PLATFORM_NAME_MAX_LENGTH = 64
@@ -18,6 +31,7 @@ const val PLATFORM_NAME_SIZE = "Platform name must be between {min} and {max} ch
 const val PLATFORM_NAME_PATTERN = "^[A-Za-z0-9 ]+$"
 const val PLATFORM_NAME_INVALID_CHARACTERS = "Platform name contains invalid characters"
 
+// Stablecoin holding validation constraints and messages.
 const val COINGECKO_ID_NOT_BLANK = "CoinGecko ID cannot be null or blank"
 const val COINGECKO_ID_SIZE = "CoinGecko ID must be at most {max} characters"
 const val COIN_MARKET_CAP_ID_NOT_NULL = "CoinMarketCap ID cannot be null"
@@ -26,13 +40,17 @@ const val QUANTITY_NOT_NULL = "Quantity cannot be null"
 const val QUANTITY_POSITIVE = "Quantity must be greater than zero"
 const val QUANTITY_DIGITS = "Quantity must have at most {integer} integer digits and {fraction} fraction digits"
 const val PLATFORM_ID_NOT_NULL = "Platform ID cannot be null"
+
+// Idempotency request header and validation messages.
 const val IDEMPOTENCY_KEY_HEADER = "Idempotency-Key"
 const val IDEMPOTENCY_KEY_NOT_BLANK = "Header $IDEMPOTENCY_KEY_HEADER cannot be null or blank"
 const val IDEMPOTENCY_KEY_MAX_LENGTH = 255
 const val IDEMPOTENCY_KEY_SIZE = "Header $IDEMPOTENCY_KEY_HEADER must be at most {max} characters"
 
+// Event type used when publishing a crypto transaction.
 const val CRYPTO_TRANSACTION_CREATED_TYPE = "CryptoTransactionCreated"
 
+// Crypto transaction validation constraints and messages.
 const val SIDE_NOT_NULL = "Side cannot be null"
 const val OCCURRED_AT_NOT_NULL = "Occurred at cannot be null"
 const val OCCURRED_AT_PAST_OR_PRESENT = "Occurred at must be in the past or present"

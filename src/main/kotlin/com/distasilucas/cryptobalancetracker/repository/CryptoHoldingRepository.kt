@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.repository
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import jakarta.persistence.LockModeType
+import org.springframework.data.jpa.repository.EntityGraph
 import org.springframework.data.jpa.repository.JpaRepository
 import org.springframework.data.jpa.repository.Lock
 import org.springframework.data.jpa.repository.Modifying
@@ -13,6 +14,13 @@ import java.math.BigDecimal
 import java.util.UUID
 
 interface CryptoHoldingRepository : JpaRepository<CryptoHoldingEntity, UUID> {
+
+    @EntityGraph(attributePaths = ["platform"])
+    @Query("SELECT holding FROM CryptoHoldingEntity holding")
+    fun findAllWithPlatform(): List<CryptoHoldingEntity>
+
+    @EntityGraph(attributePaths = ["platform"])
+    fun findAllByCoinGeckoId(coinGeckoId: String): List<CryptoHoldingEntity>
 
     fun findAllByPlatform(platform: PlatformEntity): List<CryptoHoldingEntity>
 

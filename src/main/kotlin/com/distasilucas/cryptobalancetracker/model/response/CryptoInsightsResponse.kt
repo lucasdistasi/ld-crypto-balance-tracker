@@ -1,0 +1,113 @@
+package com.distasilucas.cryptobalancetracker.model.response
+
+import com.fasterxml.jackson.annotation.JsonInclude
+import io.swagger.v3.oas.annotations.media.Schema
+import java.util.*
+
+@Schema(description = "Crypto balance and platform allocation insights")
+data class CryptoInsightsResponse(
+    val cryptoInfo: CryptoInsightsInfoResponse,
+
+    @field:Schema(description = "Total quantity held across all platforms", example = "2.5")
+    val quantity: String,
+    val balances: CryptoInsightsBalanceResponse,
+
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Schema(description = "Present only when this crypto could not be valued", nullable = true)
+    val valuation: CryptoInsightsValuationResponse? = null,
+
+    @field:Schema(
+        description = "Number of leading platforms to show individually in a chart; the platforms list still contains all entries",
+        example = "10",
+        minimum = "1",
+    )
+    val topPlatformsLimit: Int = 10,
+
+    @field:Schema(
+        description = "All positive platform allocations, ordered by USD balance descending, allocation descending, then platform name and ID",
+    )
+    val platforms: List<CryptoPlatformInsightResponse>,
+
+    @field:Schema(
+        description = "Aggregate of platforms ranked after topPlatformsLimit; null when there are no remaining platforms",
+        nullable = true,
+    )
+    val others: CryptoPlatformsOthersInsightResponse? = null,
+)
+
+@Schema(description = "Crypto metadata and current USD price")
+data class CryptoInsightsInfoResponse(
+    @field:Schema(description = "CoinGecko crypto ID", example = "ethereum")
+    val coingeckoId: String,
+
+    @field:Schema(description = "Full crypto name; null when metadata is unavailable", example = "Ethereum", nullable = true)
+    val name: String?,
+
+    @field:Schema(description = "Crypto ticker symbol; null when metadata is unavailable", example = "ETH", nullable = true)
+    val symbol: String?,
+
+    @field:Schema(description = "Crypto image URL", example = "https://example.com/ethereum.png", nullable = true)
+    val image: String?,
+    val price: CryptoInsightsPriceResponse,
+
+    @field:JsonInclude(JsonInclude.Include.NON_NULL)
+    @field:Schema(description = "Present as UNAVAILABLE when this crypto could not be valued", nullable = true)
+    val valuationStatus: CryptoValuationStatus? = null,
+)
+
+@Schema(description = "Crypto unit price")
+data class CryptoInsightsPriceResponse(
+    @field:Schema(description = "Current USD price as a decimal string; null when unavailable", example = "3500.00", nullable = true)
+    val usd: String?,
+)
+
+@Schema(description = "Crypto balance denominated in supported currencies")
+data class CryptoInsightsBalanceResponse(
+    @field:Schema(description = "USD balance as a decimal string; null when unavailable", example = "8750.00", nullable = true)
+    val usd: String?,
+)
+
+@Schema(description = "A platform's holdings and allocation for this crypto")
+data class CryptoPlatformInsightResponse(
+    @field:Schema(description = "Unique platform ID")
+    val platformId: UUID,
+
+    @field:Schema(description = "Platform name", example = "BINANCE")
+    val platformName: String,
+
+    @field:Schema(description = "Quantity held on this platform as a decimal string", example = "1.75")
+    val quantity: String,
+    val balances: CryptoInsightsBalanceResponse,
+
+    @field:Schema(
+        description = "Percentage of this crypto's total USD balance held on this platform",
+        example = "70.0",
+        minimum = "0",
+        maximum = "100",
+        nullable = true,
+    )
+    val allocationPercentage: Double?,
+)
+
+@Schema(description = "Aggregate of platform allocations below the chart's individual-platform limit")
+data class CryptoPlatformsOthersInsightResponse(
+    @field:Schema(description = "Aggregate label", example = "Others")
+    val name: String,
+
+    @field:Schema(description = "Total quantity of this crypto held on the aggregated platforms", example = "0.5")
+    val quantity: String,
+
+    val balances: CryptoInsightsBalanceResponse,
+
+    @field:Schema(
+        description = "Percentage of this crypto's total USD balance held on the aggregated platforms",
+        example = "3.8",
+        minimum = "0",
+        maximum = "100",
+        nullable = true,
+    )
+    val allocationPercentage: Double?,
+
+    @field:Schema(description = "Number of platforms represented by this aggregate", example = "2", minimum = "1")
+    val platformCount: Int,
+)

@@ -15,6 +15,8 @@ class CryptoService(
     fun retrieveCryptoByIds(coingeckoId: String, coinMarketCapId: Long): CryptoResponse =
         cryptoServiceClient.retrieveCryptoByIds(coingeckoId, coinMarketCapId)
 
+    fun retrieveCryptoById(coingeckoId: String) = retrieveStoredCryptoOrThrow(coingeckoId)
+
     fun retrieveAllByIds(ids: Set<String>): List<CryptoResponse> =
         cryptoServiceClient.retrieveAllByIds(ids)
 
