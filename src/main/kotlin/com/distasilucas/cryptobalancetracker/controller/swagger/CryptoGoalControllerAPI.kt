@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller.swagger
 
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoGoalRequest
+import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoGoalRequest
 import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
 import io.swagger.v3.oas.annotations.Operation
@@ -11,8 +12,9 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
+import java.util.UUID
 
-@Tag(name = "Crypto Goal Controller", description = "Endpoints for creating crypto goals")
+@Tag(name = "Crypto Goal Controller", description = "Endpoints for managing crypto goals")
 interface CryptoGoalControllerAPI {
 
     @Operation(summary = "Create a crypto goal")
@@ -145,4 +147,126 @@ interface CryptoGoalControllerAPI {
         )],
     )
     fun saveGoal(@Valid request: CreateCryptoGoalRequest): ResponseEntity<CryptoGoalResponse>
+
+    @Operation(summary = "Update a crypto goal's target quantity")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Crypto goal updated successfully",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = CryptoGoalResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+                      "crypto": {
+                        "coinGeckoId": "bitcoin",
+                        "coinMarketCapId": 1,
+                        "name": "Bitcoin",
+                        "symbol": "BTC",
+                        "image": "https://example.com/bitcoin.png"
+                      },
+                      "targetQuantity": "1.5",
+                      "currentQuantity": "0.5",
+                      "completionPercentage": 33.33,
+                      "remainingQuantity": "1",
+                      "remainingValue": {
+                        "usd": "50000.00"
+                      }
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "Invalid goal ID or target quantity",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Invalid target quantity",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Validation failed for request body",
+                      "errors": ["Target quantity must be greater than zero"]
+                    }
+                """
+            ), ExampleObject(
+                name = "Invalid goal ID",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Invalid value not-a-uuid for goalId",
+                      "errors": ["Invalid value not-a-uuid for goalId"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "Goal or associated crypto was not found",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Goal not found",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "Crypto goal with id 8c2c82e3-1d07-4d6c-bd78-071e265c5c3c not found",
+                      "errors": ["Crypto goal with id 8c2c82e3-1d07-4d6c-bd78-071e265c5c3c not found"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
+        )]
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "Downstream crypto service unavailable",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Downstream service unavailable",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Downstream service is currently unavailable",
+                      "errors": ["Downstream service is currently unavailable"]
+                    }
+                """
+            )]
+        )],
+    )
+    fun updateGoal(goalId: UUID, @Valid request: UpdateCryptoGoalRequest): ResponseEntity<CryptoGoalResponse>
 }

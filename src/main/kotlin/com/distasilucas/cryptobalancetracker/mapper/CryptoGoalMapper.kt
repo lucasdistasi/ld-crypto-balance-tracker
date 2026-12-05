@@ -2,7 +2,9 @@ package com.distasilucas.cryptobalancetracker.mapper
 
 import com.distasilucas.cryptobalancetracker.model.CryptoGoal
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoGoalCommand
+import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoGoalCommand
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoGoalRequest
+import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoGoalRequest
 import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalValueResponse
@@ -15,6 +17,8 @@ fun CreateCryptoGoalRequest.toCommand() = CreateCryptoGoalCommand.create(
     coinMarketCapId = coinMarketCapId,
     targetQuantity = targetQuantity,
 )
+
+fun UpdateCryptoGoalRequest.toCommand() = UpdateCryptoGoalCommand.create(targetQuantity)
 
 fun CryptoGoal.toResponse() = CryptoGoalResponse(
     id = requireNotNull(id) { "Persisted crypto goal must have an ID" },
