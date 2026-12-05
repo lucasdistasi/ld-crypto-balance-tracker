@@ -66,6 +66,21 @@ class CryptoServiceTest {
     }
 
     @Test
+    fun `should preserve CoinMarketCap IDs larger than Int max when saving crypto`() {
+        val coinMarketCapId = 3_000_000_000L
+
+        every {
+            cryptoServiceClientMock.saveCrypto(CryptoRequest("bitcoin", coinMarketCapId))
+        } returns Unit
+
+        cryptoService.saveCrypto("bitcoin", coinMarketCapId)
+
+        verify(exactly = 1) {
+            cryptoServiceClientMock.saveCrypto(CryptoRequest("bitcoin", coinMarketCapId))
+        }
+    }
+
+    @Test
     fun `should validate stored stablecoin`() {
         every { cryptoServiceClientMock.retrieveCrypto("tether") } returns cryptoResponse()
 

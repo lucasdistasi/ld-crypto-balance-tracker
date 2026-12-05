@@ -188,8 +188,7 @@ class CryptoInsightsService(
                 )
             }
 
-            val usdPrice = crypto.price.toBigDecimalOrNull()
-                ?.takeIf { it > BigDecimal.ZERO }
+            val usdPrice = crypto.price.toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO }
             if (usdPrice == null) {
                 log.warn {
                     "Invalid USD price '${crypto.price}' for coingeckoId=$coingeckoId; " +

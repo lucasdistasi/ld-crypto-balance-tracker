@@ -21,7 +21,8 @@ class CryptoService(
         cryptoServiceClient.retrieveAllByIds(ids)
 
     fun saveCrypto(coingeckoId: String, coinMarketCapId: Long) {
-        cryptoServiceClient.saveCrypto(CryptoRequest(coingeckoId, coinMarketCapId.toInt()))
+        val cryptoRequest = CryptoRequest(coingeckoId, coinMarketCapId)
+        cryptoServiceClient.saveCrypto(cryptoRequest)
     }
 
     fun validateIsStablecoin(coingeckoId: String) {

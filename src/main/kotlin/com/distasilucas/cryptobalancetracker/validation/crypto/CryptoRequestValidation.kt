@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.validation.crypto
 
 import com.distasilucas.cryptobalancetracker.model.request.AssetRequest
+import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoGoalRequest
 import com.distasilucas.cryptobalancetracker.model.request.CryptoTransactionRequest
 import com.distasilucas.cryptobalancetracker.model.request.FeeRequest
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
@@ -10,6 +11,29 @@ import jakarta.validation.ConstraintValidator
 import jakarta.validation.ConstraintValidatorContext
 import jakarta.validation.Payload
 import kotlin.reflect.KClass
+
+@Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+@MustBeDocumented
+@Constraint(validatedBy = [CreateCryptoGoalRequestValidator::class])
+annotation class ValidCreateCryptoGoalRequest(
+    val message: String = "Invalid crypto goal request",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = [],
+)
+
+class CreateCryptoGoalRequestValidator :
+    ConstraintValidator<ValidCreateCryptoGoalRequest, CreateCryptoGoalRequest> {
+
+    override fun isValid(value: CreateCryptoGoalRequest?, context: ConstraintValidatorContext): Boolean =
+        context.addViolations(
+            CryptoInputRules.cryptoGoalViolations(
+                coinGeckoId = value?.coinGeckoId,
+                coinMarketCapId = value?.coinMarketCapId,
+                targetQuantity = value?.targetQuantity,
+            )
+        )
+}
 
 @Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)
 @Retention(AnnotationRetention.RUNTIME)

@@ -39,6 +39,11 @@ const val COIN_MARKET_CAP_ID_POSITIVE = "CoinMarketCap ID must be a positive num
 const val QUANTITY_NOT_NULL = "Quantity cannot be null"
 const val QUANTITY_POSITIVE = "Quantity must be greater than zero"
 const val QUANTITY_DIGITS = "Quantity must have at most {integer} integer digits and {fraction} fraction digits"
+const val GOAL_TARGET_QUANTITY_NOT_NULL = "Target quantity cannot be null"
+const val GOAL_TARGET_QUANTITY_INVALID = "Target quantity must be a valid decimal string"
+const val GOAL_TARGET_QUANTITY_POSITIVE = "Target quantity must be greater than zero"
+const val GOAL_TARGET_QUANTITY_DIGITS =
+    "Target quantity must have at most {integer} integer digits and {fraction} fraction digits"
 const val PLATFORM_ID_NOT_NULL = "Platform ID cannot be null"
 
 // Idempotency request header and validation messages.
