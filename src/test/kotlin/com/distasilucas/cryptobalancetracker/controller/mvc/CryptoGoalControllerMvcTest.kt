@@ -1,0 +1,297 @@
+package com.distasilucas.cryptobalancetracker.controller.mvc
+
+import com.distasilucas.cryptobalancetracker.controller.CryptoGoalController
+import com.distasilucas.cryptobalancetracker.model.CryptoGoal
+import com.distasilucas.cryptobalancetracker.model.CryptoGoalCrypto
+import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoGoalCommand
+import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoGoalRequest
+import com.distasilucas.cryptobalancetracker.service.CryptoGoalService
+import com.ninjasquad.springmockk.MockkBean
+import io.mockk.checkUnnecessaryStub
+import io.mockk.confirmVerified
+import io.mockk.every
+import io.mockk.verify
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.extension.ExtendWith
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.http.MediaType.APPLICATION_JSON
+import org.springframework.test.context.junit.jupiter.SpringExtension
+import org.springframework.test.json.JsonCompareMode
+import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.post
+import java.math.BigDecimal
+import java.util.UUID
+
+private const val ENDPOINT = "/v1/goals"
+private const val GOAL_ID = "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c"
+
+@ExtendWith(SpringExtension::class)
+@WebMvcTest(CryptoGoalController::class)
+class CryptoGoalControllerMvcTest {
+
+    @Autowired
+    private lateinit var mockMvc: MockMvc
+
+    @MockkBean
+    private lateinit var cryptoGoalServiceMock: CryptoGoalService
+
+    @AfterEach
+    fun enforceStrictMocking() {
+        confirmVerified(cryptoGoalServiceMock)
+        checkUnnecessaryStub(cryptoGoalServiceMock)
+    }
+
+    @Test
+    fun `should create goal and return response with 201`() {
+        val command = CreateCryptoGoalCommand("bitcoin", 1L, BigDecimal.ONE)
+        val goal = CryptoGoal(
+            id = UUID.fromString(GOAL_ID),
+            crypto = CryptoGoalCrypto(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetQuantity = BigDecimal.ONE,
+            currentQuantity = BigDecimal("0.5"),
+            completionPercentage = 50.0,
+            remainingQuantity = BigDecimal("0.5"),
+            remainingValueUsd = BigDecimal("25000.00"),
+            usdPriceAvailable = true,
+        )
+        val payload = """
+            {
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": 1,
+              "targetQuantity": "1"
+            }
+        """
+        val expectedJson = """
+            {
+              "id": "$GOAL_ID",
+              "crypto": {
+                "coinGeckoId": "bitcoin",
+                "coinMarketCapId": 1,
+                "name": "Bitcoin",
+                "symbol": "BTC",
+                "image": "https://example.com/bitcoin.png"
+              },
+              "targetQuantity": "1",
+              "currentQuantity": "0.5",
+              "completionPercentage": 50.0,
+              "remainingQuantity": "0.5",
+              "remainingValue": {
+                "usd": "25000.00"
+              }
+            }
+        """
+
+        every { cryptoGoalServiceMock.saveGoal(command) } returns goal
+
+        mockMvc.post(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isCreated() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoGoalServiceMock.saveGoal(command) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["0", "-1"])
+    fun `should reject non-positive CoinMarketCap IDs`(coinMarketCapId: String) {
+        val payload = """
+            {
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": $coinMarketCapId,
+              "targetQuantity": "1"
+            }
+        """
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["CoinMarketCap ID must be a positive number"]
+            }
+        """
+
+        mockMvc.post(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should reject CoinMarketCap ID greater than Long max value`() {
+        val payload = """
+            {
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": 9223372036854775808,
+              "targetQuantity": "1"
+            }
+        """
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Malformed JSON syntax",
+              "errors": ["Malformed JSON syntax"]
+            }
+        """
+
+        mockMvc.post(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should reject fractional CoinMarketCap IDs`() {
+        val payload = """
+            {
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": 1.5,
+              "targetQuantity": "1"
+            }
+        """
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Value must be provided as a JSON integer",
+              "errors": ["Value must be provided as a JSON integer"]
+            }
+        """
+
+        mockMvc.post(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should require target quantity to be sent as a JSON string`() {
+        val payload = """
+            {
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": 1,
+              "targetQuantity": 0.33
+            }
+        """
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Decimal value must be provided as a JSON string",
+              "errors": ["Decimal value must be provided as a JSON string"]
+            }
+        """
+
+        mockMvc.post(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["0", "-0.1"])
+    fun `should reject non-positive target quantities`(targetQuantity: String) {
+        val payload = """
+            {
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": 1,
+              "targetQuantity": "$targetQuantity"
+            }
+        """
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["Target quantity must be greater than zero"]
+            }
+        """
+
+        mockMvc.post(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should reject target quantity that is not a decimal string`() {
+        val payload = """
+            {
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": 1,
+              "targetQuantity": "not-a-number"
+            }
+        """
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["Target quantity must be a valid decimal string"]
+            }
+        """
+
+        mockMvc.post(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should reject target quantity with more than 18 fraction digits`() {
+        val payload = """
+            {
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": 1,
+              "targetQuantity": "0.0000000000000000001"
+            }
+        """
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["Target quantity must have at most 20 integer digits and 18 fraction digits"]
+            }
+        """
+
+        mockMvc.post(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+}

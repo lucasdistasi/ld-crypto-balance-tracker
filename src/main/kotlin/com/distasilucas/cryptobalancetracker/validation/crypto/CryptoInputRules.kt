@@ -13,6 +13,10 @@ import com.distasilucas.cryptobalancetracker.constants.FEE_AMOUNT_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.FEE_AMOUNT_POSITIVE
 import com.distasilucas.cryptobalancetracker.constants.FEE_ASSET_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.FEE_DEDUCTED_FROM_RECEIVED_AMOUNT_NOT_NULL
+import com.distasilucas.cryptobalancetracker.constants.GOAL_TARGET_QUANTITY_DIGITS
+import com.distasilucas.cryptobalancetracker.constants.GOAL_TARGET_QUANTITY_INVALID
+import com.distasilucas.cryptobalancetracker.constants.GOAL_TARGET_QUANTITY_NOT_NULL
+import com.distasilucas.cryptobalancetracker.constants.GOAL_TARGET_QUANTITY_POSITIVE
 import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_MAX_LENGTH
 import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_NOT_BLANK
 import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_SIZE
@@ -69,6 +73,36 @@ object CryptoInputRules {
         } else if (coinMarketCapId <= 0) {
             add(COIN_MARKET_CAP_ID_POSITIVE)
         }
+    }
+
+    fun cryptoGoalViolations(
+        coinGeckoId: String?,
+        coinMarketCapId: Long?,
+        targetQuantity: String?,
+    ): List<String> = buildList {
+        addAll(cryptoReferenceViolations(coinGeckoId, coinMarketCapId))
+
+        if (targetQuantity == null) {
+            add(GOAL_TARGET_QUANTITY_NOT_NULL)
+            return@buildList
+        }
+
+        val parsedTargetQuantity = targetQuantity.toBigDecimalOrNull()
+        if (parsedTargetQuantity == null) {
+            add(GOAL_TARGET_QUANTITY_INVALID)
+            return@buildList
+        }
+
+        addAll(
+            decimalViolations(
+                parsedTargetQuantity,
+                GOAL_TARGET_QUANTITY_NOT_NULL,
+                GOAL_TARGET_QUANTITY_POSITIVE,
+                GOAL_TARGET_QUANTITY_DIGITS,
+                integerDigits = 20,
+                fractionDigits = 18,
+            )
+        )
     }
 
     fun feeViolations(
