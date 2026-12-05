@@ -81,27 +81,23 @@ object CryptoInputRules {
         targetQuantity: String?,
     ): List<String> = buildList {
         addAll(cryptoReferenceViolations(coinGeckoId, coinMarketCapId))
+        addAll(cryptoGoalTargetQuantityViolations(targetQuantity))
+    }
 
+    fun cryptoGoalTargetQuantityViolations(targetQuantity: String?): List<String> {
         if (targetQuantity == null) {
-            add(GOAL_TARGET_QUANTITY_NOT_NULL)
-            return@buildList
+            return listOf(GOAL_TARGET_QUANTITY_NOT_NULL)
         }
 
-        val parsedTargetQuantity = targetQuantity.toBigDecimalOrNull()
-        if (parsedTargetQuantity == null) {
-            add(GOAL_TARGET_QUANTITY_INVALID)
-            return@buildList
-        }
+        val parsedTargetQuantity = targetQuantity.toBigDecimalOrNull() ?: return listOf(GOAL_TARGET_QUANTITY_INVALID)
 
-        addAll(
-            decimalViolations(
-                parsedTargetQuantity,
-                GOAL_TARGET_QUANTITY_NOT_NULL,
-                GOAL_TARGET_QUANTITY_POSITIVE,
-                GOAL_TARGET_QUANTITY_DIGITS,
-                integerDigits = 20,
-                fractionDigits = 18,
-            )
+        return decimalViolations(
+            parsedTargetQuantity,
+            GOAL_TARGET_QUANTITY_NOT_NULL,
+            GOAL_TARGET_QUANTITY_POSITIVE,
+            GOAL_TARGET_QUANTITY_DIGITS,
+            integerDigits = 20,
+            fractionDigits = 18,
         )
     }
 

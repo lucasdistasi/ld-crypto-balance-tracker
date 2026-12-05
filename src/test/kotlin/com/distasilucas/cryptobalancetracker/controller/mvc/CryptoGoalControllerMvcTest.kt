@@ -4,6 +4,7 @@ import com.distasilucas.cryptobalancetracker.controller.CryptoGoalController
 import com.distasilucas.cryptobalancetracker.model.CryptoGoal
 import com.distasilucas.cryptobalancetracker.model.CryptoGoalCrypto
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoGoalCommand
+import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoGoalCommand
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoGoalRequest
 import com.distasilucas.cryptobalancetracker.service.CryptoGoalService
 import com.ninjasquad.springmockk.MockkBean
@@ -22,6 +23,7 @@ import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import java.math.BigDecimal
 import java.util.UUID
@@ -287,6 +289,102 @@ class CryptoGoalControllerMvcTest {
         """
 
         mockMvc.post(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should update goal target and return recalculated goal with 200`() {
+        val command = UpdateCryptoGoalCommand(BigDecimal("1.5"))
+        val goal = CryptoGoal(
+            id = UUID.fromString(GOAL_ID),
+            crypto = CryptoGoalCrypto(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetQuantity = BigDecimal("1.5"),
+            currentQuantity = BigDecimal("0.5"),
+            completionPercentage = 33.33,
+            remainingQuantity = BigDecimal.ONE,
+            remainingValueUsd = BigDecimal("50000.00"),
+            usdPriceAvailable = true,
+        )
+        val payload = """{"targetQuantity":"1.5"}"""
+        val expectedJson = """
+            {
+              "id": "$GOAL_ID",
+              "crypto": {
+                "coinGeckoId": "bitcoin",
+                "coinMarketCapId": 1,
+                "name": "Bitcoin",
+                "symbol": "BTC",
+                "image": "https://example.com/bitcoin.png"
+              },
+              "targetQuantity": "1.5",
+              "currentQuantity": "0.5",
+              "completionPercentage": 33.33,
+              "remainingQuantity": "1",
+              "remainingValue": {
+                "usd": "50000.00"
+              }
+            }
+        """
+
+        every { cryptoGoalServiceMock.updateGoal(UUID.fromString(GOAL_ID), command) } returns goal
+
+        mockMvc.patch("$ENDPOINT/$GOAL_ID") {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoGoalServiceMock.updateGoal(UUID.fromString(GOAL_ID), command) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["0", "-1"])
+    fun `should reject non-positive target quantity when updating goal`(targetQuantity: String) {
+        val payload = """{"targetQuantity":"$targetQuantity"}"""
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["Target quantity must be greater than zero"]
+            }
+        """
+
+        mockMvc.patch("$ENDPOINT/$GOAL_ID") {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should require target quantity when updating goal`() {
+        val payload = """{}"""
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["Target quantity cannot be null"]
+            }
+        """
+
+        mockMvc.patch("$ENDPOINT/$GOAL_ID") {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {

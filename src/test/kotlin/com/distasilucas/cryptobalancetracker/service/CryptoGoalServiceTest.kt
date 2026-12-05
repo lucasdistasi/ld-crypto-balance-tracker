@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoGoalEntity
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoGoalCommand
+import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoGoalCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.repository.CryptoGoalRepository
@@ -17,6 +18,8 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import java.util.Optional
+import java.util.UUID
 
 class CryptoGoalServiceTest {
 
@@ -153,6 +156,105 @@ class CryptoGoalServiceTest {
         verify(exactly = 0) { cryptoService.saveCrypto(any(), any()) }
         verify(exactly = 0) { cryptoGoalRepository.save(any()) }
     }
+
+    @Test
+    fun `should update target quantity and return recalculated goal progress`() {
+        val goalId = UUID.randomUUID()
+        val existingGoal = goalEntity(goalId)
+        val savedGoal = slot<CryptoGoalEntity>()
+
+        every { cryptoGoalRepository.findById(goalId) } returns Optional.of(existingGoal)
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "50000")
+        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.5")
+        every { cryptoGoalRepository.save(capture(savedGoal)) } answers { firstArg() }
+
+        val response = cryptoGoalService.updateGoal(
+            goalId,
+            UpdateCryptoGoalCommand(BigDecimal("1.5")),
+        )
+
+        assertThat(savedGoal.captured.targetQuantity).isEqualByComparingTo("1.5")
+        assertThat(response.id).isEqualTo(goalId)
+        assertThat(response.targetQuantity).isEqualByComparingTo("1.5")
+        assertThat(response.currentQuantity).isEqualByComparingTo("0.5")
+        assertThat(response.completionPercentage).isEqualTo(33.33)
+        assertThat(response.remainingQuantity).isEqualByComparingTo("1")
+        assertThat(response.remainingValueUsd).isEqualByComparingTo("50000.00")
+        assertThat(response.usdPriceAvailable).isTrue()
+
+        verifyOrder {
+            cryptoGoalRepository.findById(goalId)
+            cryptoService.retrieveCryptoByIds("bitcoin", 1L)
+            cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin")
+            cryptoGoalRepository.save(any())
+        }
+    }
+
+    @Test
+    fun `should persist updated target with unavailable value when price is invalid`() {
+        val goalId = UUID.randomUUID()
+        val existingGoal = goalEntity(goalId)
+        val savedGoal = slot<CryptoGoalEntity>()
+
+        every { cryptoGoalRepository.findById(goalId) } returns Optional.of(existingGoal)
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "invalid")
+        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.5")
+        every { cryptoGoalRepository.save(capture(savedGoal)) } answers { firstArg() }
+
+        val response = cryptoGoalService.updateGoal(
+            goalId,
+            UpdateCryptoGoalCommand(BigDecimal.ONE),
+        )
+
+        assertThat(savedGoal.captured.targetQuantity).isEqualByComparingTo(BigDecimal.ONE)
+        assertThat(response.remainingQuantity).isEqualByComparingTo("0.5")
+        assertThat(response.remainingValueUsd).isNull()
+        assertThat(response.usdPriceAvailable).isFalse()
+    }
+
+    @Test
+    fun `should not update goal when downstream crypto lookup fails`() {
+        val goalId = UUID.randomUUID()
+        val existingGoal = goalEntity(goalId)
+
+        every { cryptoGoalRepository.findById(goalId) } returns Optional.of(existingGoal)
+        every {
+            cryptoService.retrieveCryptoByIds("bitcoin", 1L)
+        } throws ResponseStatusException(HttpStatus.BAD_GATEWAY, "Crypto service unavailable")
+
+        assertThrows<ResponseStatusException> {
+            cryptoGoalService.updateGoal(
+                goalId,
+                UpdateCryptoGoalCommand(BigDecimal("1.5")),
+            )
+        }
+
+        assertThat(existingGoal.targetQuantity).isEqualByComparingTo("0.33")
+        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId(any()) }
+        verify(exactly = 0) { cryptoGoalRepository.save(any()) }
+    }
+
+    @Test
+    fun `should return not found when updating an unknown goal`() {
+        val goalId = UUID.randomUUID()
+
+        every { cryptoGoalRepository.findById(goalId) } returns Optional.empty()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoGoalService.updateGoal(goalId, UpdateCryptoGoalCommand(BigDecimal("1.5")))
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
+        verify(exactly = 0) { cryptoGoalRepository.save(any()) }
+    }
+
+    private fun goalEntity(id: UUID) = CryptoGoalEntity(
+        id = id,
+        coinGeckoId = "bitcoin",
+        coinMarketCapId = 1L,
+        targetQuantity = BigDecimal("0.33"),
+    )
 
     private fun cryptoResponse(price: String) = CryptoResponse(
         name = "Bitcoin",
