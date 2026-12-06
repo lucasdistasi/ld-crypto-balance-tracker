@@ -9,6 +9,8 @@ import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.test.context.ActiveProfiles
 import java.math.BigDecimal
@@ -67,6 +69,31 @@ class CryptoPriceTargetRepositoryPostgresIntegrationTest : AbstractIntegrationTe
         cryptoPriceTargetRepository.saveAllAndFlush(targets)
 
         assertThat(cryptoPriceTargetRepository.countByCoinGeckoId("bitcoin")).isEqualTo(6L)
+    }
+
+    @Test
+    fun `should return target pages sorted by crypto and target price`() {
+        cryptoPriceTargetRepository.saveAllAndFlush(
+            listOf(
+                priceTarget("ethereum", BigDecimal("5000")),
+                priceTarget("bitcoin", BigDecimal("100000")),
+                priceTarget("bitcoin", BigDecimal("50000")),
+            )
+        )
+        val pageable = PageRequest.of(
+            0,
+            2,
+            Sort.by(Sort.Direction.ASC, "coinGeckoId", "targetPrice"),
+        )
+
+        val page = cryptoPriceTargetRepository.findAll(pageable)
+
+        assertThat(page.totalElements).isEqualTo(3)
+        assertThat(page.totalPages).isEqualTo(2)
+        assertThat(page.hasNext()).isTrue()
+        assertThat(page.content.map { it.coinGeckoId }).containsExactly("bitcoin", "bitcoin")
+        assertThat(page.content[0].targetPrice).isEqualByComparingTo("50000")
+        assertThat(page.content[1].targetPrice).isEqualByComparingTo("100000")
     }
 
     @Test

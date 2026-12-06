@@ -1,11 +1,11 @@
 package com.distasilucas.cryptobalancetracker.controller.swagger
 
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_MIN
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_MIN_MESSAGE
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MAX
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MAX_MESSAGE
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MIN
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MIN_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.PAGE_MIN
+import com.distasilucas.cryptobalancetracker.constants.PAGE_MIN_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MAX
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MAX_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MIN
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MIN_MESSAGE
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoGoalRequest
 import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoGoalRequest
 import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalResponse
@@ -129,11 +129,11 @@ interface CryptoGoalControllerAPI {
     )
     fun getGoals(
         @Parameter(description = "Zero-based page number; defaults to 0", example = "0")
-        @Min(value = GOAL_PAGE_MIN, message = GOAL_PAGE_MIN_MESSAGE)
+        @Min(value = PAGE_MIN, message = PAGE_MIN_MESSAGE)
         page: Int,
         @Parameter(description = "Page size from 5 to 100; defaults to 10", example = "10")
-        @Min(value = GOAL_PAGE_SIZE_MIN, message = GOAL_PAGE_SIZE_MIN_MESSAGE)
-        @Max(value = GOAL_PAGE_SIZE_MAX, message = GOAL_PAGE_SIZE_MAX_MESSAGE)
+        @Min(value = PAGE_SIZE_MIN, message = PAGE_SIZE_MIN_MESSAGE)
+        @Max(value = PAGE_SIZE_MAX, message = PAGE_SIZE_MAX_MESSAGE)
         size: Int,
     ): ResponseEntity<PageCryptoGoalResponse>
 

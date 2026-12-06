@@ -11,6 +11,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetCry
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetCurrentPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetValueResponse
+import com.distasilucas.cryptobalancetracker.model.response.PageCryptoPriceTargetResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoPriceTargetService
 import io.mockk.every
 import io.mockk.justRun
@@ -18,6 +19,8 @@ import io.mockk.mockk
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import java.math.BigDecimal
@@ -29,6 +32,33 @@ class CryptoPriceTargetControllerTest {
     private val controller = CryptoPriceTargetController(cryptoPriceTargetService)
 
     private val targetId = UUID.fromString("8c2c82e3-1d07-4d6c-bd78-071e265c5c3c")
+
+    @Test
+    fun `should return paginated price targets with status 200`() {
+        val pageable = PageRequest.of(
+            2,
+            5,
+            Sort.by(Sort.Direction.ASC, "coinGeckoId", "targetPrice"),
+        )
+        val page = PageCryptoPriceTargetResponse(
+            page = 2,
+            totalPages = 4,
+            totalElements = 19,
+            currentPageSize = 5,
+            hasNextPage = true,
+            hasPreviousPage = true,
+            content = emptyList(),
+        )
+
+        every { cryptoPriceTargetService.getPriceTargets(pageable) } returns page
+
+        val response = controller.getPriceTargets(page = 2, size = 5)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.ok(page))
+        verify(exactly = 1) { cryptoPriceTargetService.getPriceTargets(pageable) }
+    }
 
     @Test
     fun `should save a price target and return status 201`() {

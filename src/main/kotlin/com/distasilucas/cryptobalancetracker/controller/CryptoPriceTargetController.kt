@@ -1,13 +1,24 @@
 package com.distasilucas.cryptobalancetracker.controller
 
+import com.distasilucas.cryptobalancetracker.constants.PAGE_MIN
+import com.distasilucas.cryptobalancetracker.constants.PAGE_MIN_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MAX
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MAX_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MIN
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MIN_MESSAGE
 import com.distasilucas.cryptobalancetracker.controller.swagger.CryptoPriceTargetControllerAPI
 import com.distasilucas.cryptobalancetracker.mapper.toCommand
 import com.distasilucas.cryptobalancetracker.mapper.toResponse
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoPriceTargetRequest
 import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoPriceTargetRequest
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetResponse
+import com.distasilucas.cryptobalancetracker.model.response.PageCryptoPriceTargetResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoPriceTargetService
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.validation.annotation.Validated
@@ -18,6 +29,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
+import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 import java.util.UUID
 
@@ -27,6 +39,24 @@ import java.util.UUID
 class CryptoPriceTargetController(
     private val cryptoPriceTargetService: CryptoPriceTargetService,
 ) : CryptoPriceTargetControllerAPI {
+
+    @GetMapping
+    override fun getPriceTargets(
+        @RequestParam(defaultValue = "0")
+        @Min(value = PAGE_MIN, message = PAGE_MIN_MESSAGE)
+        page: Int,
+        @RequestParam(defaultValue = "10")
+        @Min(value = PAGE_SIZE_MIN, message = PAGE_SIZE_MIN_MESSAGE)
+        @Max(value = PAGE_SIZE_MAX, message = PAGE_SIZE_MAX_MESSAGE)
+        size: Int,
+    ): ResponseEntity<PageCryptoPriceTargetResponse> {
+        val pageable = PageRequest.of(
+            page,
+            size,
+            Sort.by(Sort.Direction.ASC, "coinGeckoId", "targetPrice"),
+        )
+        return ResponseEntity.ok(cryptoPriceTargetService.getPriceTargets(pageable))
+    }
 
     @PostMapping
     override fun savePriceTarget(

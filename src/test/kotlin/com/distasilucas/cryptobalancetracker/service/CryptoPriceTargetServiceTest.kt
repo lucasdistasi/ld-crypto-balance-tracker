@@ -16,6 +16,9 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
@@ -206,6 +209,84 @@ class CryptoPriceTargetServiceTest {
     }
 
     @Test
+    fun `should return a paginated list with target prices ordered as provided`() {
+        val firstTargetId = UUID.randomUUID()
+        val secondTargetId = UUID.randomUUID()
+        val firstTarget = priceTarget(firstTargetId)
+        val secondTarget = priceTarget(secondTargetId, targetPrice = BigDecimal("120000"))
+        val pageable = PageRequest.of(
+            0,
+            2,
+            Sort.by(Sort.Direction.ASC, "coinGeckoId", "targetPrice"),
+        )
+
+        every {
+            cryptoPriceTargetRepository.findAll(pageable)
+        } returns PageImpl(listOf(firstTarget, secondTarget), pageable, 3)
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = "95000"))
+
+        val response = cryptoPriceTargetService.getPriceTargets(pageable)
+
+        assertThat(response.page).isZero()
+        assertThat(response.totalPages).isEqualTo(2)
+        assertThat(response.totalElements).isEqualTo(3)
+        assertThat(response.currentPageSize).isEqualTo(2)
+        assertThat(response.hasNextPage).isTrue()
+        assertThat(response.hasPreviousPage).isFalse()
+        assertThat(response.content).hasSize(2)
+        assertThat(response.content.map { it.id }).containsExactly(firstTargetId, secondTargetId)
+        assertThat(response.content.map { it.targetPrice.usd }).containsExactly("100000", "120000")
+        assertThat(response.content.map { it.changeToTarget.usd }).containsExactly("5000", "25000")
+
+        verifyOrder {
+            cryptoPriceTargetRepository.findAll(pageable)
+            cryptoService.retrieveAllByIds(setOf("bitcoin"))
+        }
+        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
+        verify(exactly = 0) { cryptoPriceTargetRepository.save(any()) }
+    }
+
+    @Test
+    fun `should return an empty page without calling the crypto service`() {
+        val pageable = PageRequest.of(
+            2,
+            5,
+            Sort.by(Sort.Direction.ASC, "coinGeckoId", "targetPrice"),
+        )
+
+        every { cryptoPriceTargetRepository.findAll(pageable) } returns PageImpl(emptyList(), pageable, 0)
+
+        val response = cryptoPriceTargetService.getPriceTargets(pageable)
+
+        assertThat(response.page).isEqualTo(2)
+        assertThat(response.totalPages).isZero()
+        assertThat(response.totalElements).isZero()
+        assertThat(response.currentPageSize).isZero()
+        assertThat(response.hasNextPage).isFalse()
+        assertThat(response.hasPreviousPage).isTrue()
+        assertThat(response.content).isEmpty()
+        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+    }
+
+    @Test
+    fun `should fail the page when a target crypto is missing from the batch response`() {
+        val targetId = UUID.randomUUID()
+        val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId", "targetPrice"))
+
+        every {
+            cryptoPriceTargetRepository.findAll(pageable)
+        } returns PageImpl(listOf(priceTarget(targetId)), pageable, 1)
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns emptyList()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoPriceTargetService.getPriceTargets(pageable)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
+    }
+
+    @Test
     fun `should return not found for an unknown target without downstream calls`() {
         val targetId = UUID.randomUUID()
 
@@ -380,11 +461,16 @@ class CryptoPriceTargetServiceTest {
         verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
     }
 
-    private fun priceTarget(id: UUID) = CryptoPriceTargetEntity(
+    private fun priceTarget(
+        id: UUID,
+        coinGeckoId: String = "bitcoin",
+        coinMarketCapId: Long = 1L,
+        targetPrice: BigDecimal = BigDecimal("100000"),
+    ) = CryptoPriceTargetEntity(
         id = id,
-        coinGeckoId = "bitcoin",
-        coinMarketCapId = 1L,
-        targetPrice = BigDecimal("100000"),
+        coinGeckoId = coinGeckoId,
+        coinMarketCapId = coinMarketCapId,
+        targetPrice = targetPrice,
     )
 
     private fun cryptoResponse(price: String = "95000") = CryptoResponse(

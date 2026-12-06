@@ -1,10 +1,12 @@
 package com.distasilucas.cryptobalancetracker.controller.mvc
 
 import com.distasilucas.cryptobalancetracker.controller.CryptoPriceTargetController
+import com.distasilucas.cryptobalancetracker.mapper.toResponse
 import com.distasilucas.cryptobalancetracker.model.CryptoPriceTarget
 import com.distasilucas.cryptobalancetracker.model.CryptoPriceTargetCrypto
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoPriceTargetCommand
 import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoPriceTargetCommand
+import com.distasilucas.cryptobalancetracker.model.response.PageCryptoPriceTargetResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoPriceTargetService
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.checkUnnecessaryStub
@@ -18,6 +20,8 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.junit.jupiter.SpringExtension
@@ -48,6 +52,165 @@ class CryptoPriceTargetControllerMvcTest {
     fun enforceStrictMocking() {
         confirmVerified(cryptoPriceTargetServiceMock)
         checkUnnecessaryStub(cryptoPriceTargetServiceMock)
+    }
+
+    @Test
+    fun `should retrieve a page of price targets with requested pagination and ordering`() {
+        val pageable = PageRequest.of(
+            1,
+            5,
+            Sort.by(Sort.Direction.ASC, "coinGeckoId", "targetPrice"),
+        )
+        val target = CryptoPriceTarget(
+            id = UUID.fromString(PRICE_TARGET_ID),
+            crypto = CryptoPriceTargetCrypto(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetPrice = BigDecimal("100000"),
+            currentPriceUsd = BigDecimal("95000"),
+            changeToTargetUsd = BigDecimal("5000"),
+            changeToTargetPercentage = 5.26,
+            usdPriceAvailable = true,
+        )
+        val response = PageCryptoPriceTargetResponse(
+            page = 1,
+            totalPages = 2,
+            totalElements = 6,
+            currentPageSize = 1,
+            hasNextPage = true,
+            hasPreviousPage = true,
+            content = listOf(target.toResponse()),
+        )
+        val expectedJson = """
+            {
+              "page": 1,
+              "totalPages": 2,
+              "totalElements": 6,
+              "currentPageSize": 1,
+              "hasNextPage": true,
+              "hasPreviousPage": true,
+              "content": [
+                {
+                  "id": "$PRICE_TARGET_ID",
+                  "crypto": {
+                    "coinGeckoId": "bitcoin",
+                    "coinMarketCapId": 1,
+                    "name": "Bitcoin",
+                    "symbol": "BTC",
+                    "image": "https://example.com/bitcoin.png",
+                    "price": {
+                      "usd": "95000"
+                    }
+                  },
+                  "targetPrice": {
+                    "usd": "100000"
+                  },
+                  "changeToTarget": {
+                    "usd": "5000",
+                    "percentage": 5.26
+                  }
+                }
+              ]
+            }
+        """
+
+        every { cryptoPriceTargetServiceMock.getPriceTargets(pageable) } returns response
+
+        mockMvc.get(ENDPOINT) {
+            param("page", "1")
+            param("size", "5")
+        }.andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoPriceTargetServiceMock.getPriceTargets(pageable) }
+    }
+
+    @Test
+    fun `should use default pagination parameters and return an empty page`() {
+        val pageable = PageRequest.of(
+            0,
+            10,
+            Sort.by(Sort.Direction.ASC, "coinGeckoId", "targetPrice"),
+        )
+        val response = PageCryptoPriceTargetResponse(
+            page = 0,
+            totalPages = 0,
+            totalElements = 0,
+            currentPageSize = 0,
+            hasNextPage = false,
+            hasPreviousPage = false,
+            content = emptyList(),
+        )
+        val expectedJson = """
+            {
+              "page": 0,
+              "totalPages": 0,
+              "totalElements": 0,
+              "currentPageSize": 0,
+              "hasNextPage": false,
+              "hasPreviousPage": false,
+              "content": []
+            }
+        """
+
+        every { cryptoPriceTargetServiceMock.getPriceTargets(pageable) } returns response
+
+        mockMvc.get(ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoPriceTargetServiceMock.getPriceTargets(pageable) }
+    }
+
+    @Test
+    fun `should reject a negative price target page`() {
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Page must be greater than or equal to zero",
+              "errors": ["Page must be greater than or equal to zero"]
+            }
+        """
+
+        mockMvc.get(ENDPOINT) {
+            param("page", "-1")
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [4, 101])
+    fun `should reject price target page sizes outside the allowed range`(size: Int) {
+        val validationMessage = if (size < 5) {
+            "Page size must be at least 5"
+        } else {
+            "Page size must not exceed 100"
+        }
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$validationMessage",
+              "errors": ["$validationMessage"]
+            }
+        """
+
+        mockMvc.get(ENDPOINT) {
+            param("size", size.toString())
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
     }
 
     @Test
