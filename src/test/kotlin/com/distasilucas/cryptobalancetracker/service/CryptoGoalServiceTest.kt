@@ -8,6 +8,7 @@ import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.repository.CryptoGoalRepository
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.mockk.every
+import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
@@ -247,6 +248,19 @@ class CryptoGoalServiceTest {
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
         verify(exactly = 0) { cryptoGoalRepository.save(any()) }
+    }
+
+    @Test
+    fun `should delete a goal by ID without looking up crypto data`() {
+        val goalId = UUID.randomUUID()
+
+        justRun { cryptoGoalRepository.deleteById(goalId) }
+
+        cryptoGoalService.deleteGoal(goalId)
+
+        verify(exactly = 1) { cryptoGoalRepository.deleteById(goalId) }
+        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
+        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId(any()) }
     }
 
     private fun goalEntity(id: UUID) = CryptoGoalEntity(

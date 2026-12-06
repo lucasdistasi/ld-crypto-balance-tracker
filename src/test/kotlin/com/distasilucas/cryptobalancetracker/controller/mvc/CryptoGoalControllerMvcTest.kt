@@ -23,6 +23,7 @@ import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import java.math.BigDecimal
@@ -388,6 +389,36 @@ class CryptoGoalControllerMvcTest {
             contentType = APPLICATION_JSON
             content = payload
         }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should delete goal and return no content`() {
+        every { cryptoGoalServiceMock.deleteGoal(UUID.fromString(GOAL_ID)) } returns Unit
+
+        mockMvc.delete("$ENDPOINT/$GOAL_ID").andExpect {
+            status { isNoContent() }
+            content { string("") }
+        }
+
+        verify(exactly = 1) { cryptoGoalServiceMock.deleteGoal(UUID.fromString(GOAL_ID)) }
+    }
+
+    @Test
+    fun `should return bad request when deleting goal with malformed UUID`() {
+        val invalidId = "not-a-uuid"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Invalid value $invalidId for goalId",
+              "errors": ["Invalid value $invalidId for goalId"]
+            }
+        """
+
+        mockMvc.delete("$ENDPOINT/$invalidId").andExpect {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
