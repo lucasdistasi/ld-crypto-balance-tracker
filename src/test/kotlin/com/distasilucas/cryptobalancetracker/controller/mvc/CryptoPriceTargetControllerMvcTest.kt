@@ -4,6 +4,7 @@ import com.distasilucas.cryptobalancetracker.controller.CryptoPriceTargetControl
 import com.distasilucas.cryptobalancetracker.model.CryptoPriceTarget
 import com.distasilucas.cryptobalancetracker.model.CryptoPriceTargetCrypto
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoPriceTargetCommand
+import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoPriceTargetCommand
 import com.distasilucas.cryptobalancetracker.service.CryptoPriceTargetService
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.checkUnnecessaryStub
@@ -17,11 +18,14 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.http.HttpStatus
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
+import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.util.UUID
 
@@ -123,6 +127,13 @@ class CryptoPriceTargetControllerMvcTest {
             changeToTargetPercentage = null,
             usdPriceAvailable = false,
         )
+        val payload = """
+            {
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": 1,
+              "targetPrice": "100000"
+            }
+        """
         val expectedJson = """
             {
               "id": "$PRICE_TARGET_ID",
@@ -151,13 +162,7 @@ class CryptoPriceTargetControllerMvcTest {
 
         mockMvc.post(ENDPOINT) {
             contentType = APPLICATION_JSON
-            content = """
-                {
-                  "coinGeckoId": "bitcoin",
-                  "coinMarketCapId": 1,
-                  "targetPrice": "100000"
-                }
-            """
+            content = payload
         }.andExpect {
             status { isCreated() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
@@ -182,6 +187,33 @@ class CryptoPriceTargetControllerMvcTest {
               "status": 400,
               "detail": "Validation failed for request body",
               "errors": ["Target price must be greater than zero"]
+            }
+        """
+
+        mockMvc.post(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should reject non-numeric target price text`() {
+        val payload = """
+            {
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": 1,
+              "targetPrice": "not-a-number"
+            }
+        """
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["Target price must be a valid decimal string"]
             }
         """
 
@@ -245,6 +277,250 @@ class CryptoPriceTargetControllerMvcTest {
         }.andExpect {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should update target price and return the full response`() {
+        val targetId = UUID.fromString(PRICE_TARGET_ID)
+        val command = UpdateCryptoPriceTargetCommand(BigDecimal("120000.00"))
+        val target = CryptoPriceTarget(
+            id = targetId,
+            crypto = CryptoPriceTargetCrypto(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetPrice = BigDecimal("120000.00"),
+            currentPriceUsd = BigDecimal("95000"),
+            changeToTargetUsd = BigDecimal("25000"),
+            changeToTargetPercentage = 26.32,
+            usdPriceAvailable = true,
+        )
+        val payload = """{"targetPrice":"120000.00"}"""
+        val expectedJson = """
+            {
+              "id": "$PRICE_TARGET_ID",
+              "crypto": {
+                "coinGeckoId": "bitcoin",
+                "coinMarketCapId": 1,
+                "name": "Bitcoin",
+                "symbol": "BTC",
+                "image": "https://example.com/bitcoin.png",
+                "price": {
+                  "usd": "95000"
+                }
+              },
+              "targetPrice": {
+                "usd": "120000"
+              },
+              "changeToTarget": {
+                "usd": "25000",
+                "percentage": 26.32
+              }
+            }
+        """
+
+        every { cryptoPriceTargetServiceMock.updatePriceTarget(targetId, command) } returns target
+
+        mockMvc.patch("$ENDPOINT/$PRICE_TARGET_ID") {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoPriceTargetServiceMock.updatePriceTarget(targetId, command) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["0", "-1"])
+    fun `should reject non-positive target prices when updating`(targetPrice: String) {
+        val payload = """{"targetPrice":"$targetPrice"}"""
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["Target price must be greater than zero"]
+            }
+        """
+
+        mockMvc.patch("$ENDPOINT/$PRICE_TARGET_ID") {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should reject non-numeric target price text when updating`() {
+        val payload = """{"targetPrice":"not-a-number"}"""
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["Target price must be a valid decimal string"]
+            }
+        """
+
+        mockMvc.patch("$ENDPOINT/$PRICE_TARGET_ID") {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should require target price when updating`() {
+        val payload = "{}"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Validation failed for request body",
+              "errors": ["Target price cannot be null"]
+            }
+        """
+
+        mockMvc.patch("$ENDPOINT/$PRICE_TARGET_ID") {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should require target price to be sent as a JSON string when updating`() {
+        val payload = """{"targetPrice":120000}"""
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Decimal value must be provided as a JSON string",
+              "errors": ["Decimal value must be provided as a JSON string"]
+            }
+        """
+
+        mockMvc.patch("$ENDPOINT/$PRICE_TARGET_ID") {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should reject malformed price target UUID when updating`() {
+        val invalidId = "not-a-uuid"
+        val payload = """{"targetPrice":"120000"}"""
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Invalid value $invalidId for priceTargetId",
+              "errors": ["Invalid value $invalidId for priceTargetId"]
+            }
+        """
+
+        mockMvc.patch("$ENDPOINT/$invalidId") {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should return conflict when requested price already belongs to another target for the crypto`() {
+        val targetId = UUID.fromString(PRICE_TARGET_ID)
+        val reason = "A price target already exists for crypto 'bitcoin' at the requested price"
+        val payload = """{"targetPrice":"120000"}"""
+        every {
+            cryptoPriceTargetServiceMock.updatePriceTarget(
+                targetId,
+                UpdateCryptoPriceTargetCommand(BigDecimal("120000")),
+            )
+        } throws ResponseStatusException(HttpStatus.CONFLICT, reason)
+
+        mockMvc.patch("$ENDPOINT/$PRICE_TARGET_ID") {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isConflict() }
+            content {
+                json(
+                    """
+                        {
+                          "title": "Conflict",
+                          "status": 409,
+                          "detail": "$reason",
+                          "errors": ["$reason"]
+                        }
+                    """,
+                    JsonCompareMode.STRICT,
+                )
+            }
+        }
+
+        verify(exactly = 1) {
+            cryptoPriceTargetServiceMock.updatePriceTarget(
+                targetId,
+                UpdateCryptoPriceTargetCommand(BigDecimal("120000")),
+            )
+        }
+    }
+
+    @Test
+    fun `should return not found when updating an unknown price target`() {
+        val targetId = UUID.fromString(PRICE_TARGET_ID)
+        val reason = "Crypto price target with id $targetId not found"
+        val payload = """{"targetPrice":"120000"}"""
+
+        every {
+            cryptoPriceTargetServiceMock.updatePriceTarget(
+                targetId,
+                UpdateCryptoPriceTargetCommand(BigDecimal("120000")),
+            )
+        } throws ResponseStatusException(HttpStatus.NOT_FOUND, reason)
+
+        mockMvc.patch("$ENDPOINT/$PRICE_TARGET_ID") {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isNotFound() }
+            content {
+                json(
+                    """
+                        {
+                          "title": "Not Found",
+                          "status": 404,
+                          "detail": "$reason",
+                          "errors": ["$reason"]
+                        }
+                    """,
+                    JsonCompareMode.STRICT,
+                )
+            }
+        }
+
+        verify(exactly = 1) {
+            cryptoPriceTargetServiceMock.updatePriceTarget(
+                targetId,
+                UpdateCryptoPriceTargetCommand(BigDecimal("120000")),
+            )
         }
     }
 }

@@ -77,6 +77,28 @@ class CryptoPriceTargetRepositoryPostgresIntegrationTest : AbstractIntegrationTe
     }
 
     @Test
+    fun `should match equivalent target prices while excluding the target being updated`() {
+        val current = cryptoPriceTargetRepository.saveAndFlush(priceTarget("bitcoin", BigDecimal("100000")))
+        val other = cryptoPriceTargetRepository.saveAndFlush(priceTarget("bitcoin", BigDecimal("150000")))
+
+        assertThat(
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot(
+                "bitcoin",
+                BigDecimal("100000.00"),
+                checkNotNull(current.id),
+            )
+        ).isFalse()
+        assertThat(
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot(
+                "bitcoin",
+                BigDecimal("150000.00"),
+                checkNotNull(current.id),
+            )
+        ).isTrue()
+        assertThat(other.id).isNotEqualTo(current.id)
+    }
+
+    @Test
     fun `should allow the same target price for different cryptos`() {
         cryptoPriceTargetRepository.saveAndFlush(priceTarget("bitcoin", BigDecimal("50000")))
         cryptoPriceTargetRepository.saveAndFlush(priceTarget("ethereum", BigDecimal("50000")))
