@@ -181,6 +181,46 @@ class CryptoPriceTargetServiceTest {
     }
 
     @Test
+    fun `should retrieve a target by ID and calculate current price changes`() {
+        val targetId = UUID.randomUUID()
+        val target = priceTarget(targetId)
+
+        every { cryptoPriceTargetRepository.findById(targetId) } returns Optional.of(target)
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "95000")
+
+        val result = cryptoPriceTargetService.getPriceTargetById(targetId)
+
+        assertThat(result.id).isEqualTo(targetId)
+        assertThat(result.targetPrice).isEqualByComparingTo("100000")
+        assertThat(result.currentPriceUsd).isEqualByComparingTo("95000")
+        assertThat(result.changeToTargetUsd).isEqualByComparingTo("5000")
+        assertThat(result.changeToTargetPercentage).isEqualTo(5.26)
+        assertThat(result.usdPriceAvailable).isTrue()
+
+        verifyOrder {
+            cryptoPriceTargetRepository.findById(targetId)
+            cryptoService.retrieveCryptoByIds("bitcoin", 1L)
+        }
+        verify(exactly = 0) { cryptoPriceTargetRepository.save(any()) }
+        verify(exactly = 0) { cryptoService.saveCrypto(any(), any()) }
+    }
+
+    @Test
+    fun `should return not found for an unknown target without downstream calls`() {
+        val targetId = UUID.randomUUID()
+
+        every { cryptoPriceTargetRepository.findById(targetId) } returns Optional.empty()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoPriceTargetService.getPriceTargetById(targetId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
+        verify(exactly = 0) { cryptoPriceTargetRepository.save(any()) }
+    }
+
+    @Test
     fun `should update target price and recalculate changes`() {
         val targetId = UUID.randomUUID()
         val target = priceTarget(targetId)

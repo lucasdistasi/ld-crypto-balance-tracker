@@ -58,6 +58,21 @@ class CryptoPriceTargetService(
         return response.copy(id = savedTarget.id)
     }
 
+    fun getPriceTargetById(id: UUID): CryptoPriceTarget {
+        val target = cryptoPriceTargetRepository.findById(id).orElseThrow {
+            ResponseStatusException(HttpStatus.NOT_FOUND, "Crypto price target with id $id not found")
+        }
+
+        val crypto = cryptoService.retrieveCryptoByIds(target.coinGeckoId, target.coinMarketCapId)
+        return buildPriceTarget(
+            id = target.id,
+            coinGeckoId = target.coinGeckoId,
+            coinMarketCapId = target.coinMarketCapId,
+            targetPrice = target.targetPrice,
+            crypto = crypto,
+        )
+    }
+
     fun updatePriceTarget(id: UUID, command: UpdateCryptoPriceTargetCommand): CryptoPriceTarget {
         val target = cryptoPriceTargetRepository.findById(id).orElseThrow {
             ResponseStatusException(HttpStatus.NOT_FOUND, "Crypto price target with id $id not found")

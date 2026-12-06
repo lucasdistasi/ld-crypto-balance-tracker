@@ -24,6 +24,7 @@ import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.web.server.ResponseStatusException
@@ -108,6 +109,100 @@ class CryptoPriceTargetControllerMvcTest {
         }
 
         verify(exactly = 1) { cryptoPriceTargetServiceMock.savePriceTarget(command) }
+    }
+
+    @Test
+    fun `should retrieve price target and return the full response`() {
+        val targetId = UUID.fromString(PRICE_TARGET_ID)
+        val target = CryptoPriceTarget(
+            id = targetId,
+            crypto = CryptoPriceTargetCrypto(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetPrice = BigDecimal("100000"),
+            currentPriceUsd = BigDecimal("95000"),
+            changeToTargetUsd = BigDecimal("5000"),
+            changeToTargetPercentage = 5.26,
+            usdPriceAvailable = true,
+        )
+        val expectedJson = """
+            {
+              "id": "$PRICE_TARGET_ID",
+              "crypto": {
+                "coinGeckoId": "bitcoin",
+                "coinMarketCapId": 1,
+                "name": "Bitcoin",
+                "symbol": "BTC",
+                "image": "https://example.com/bitcoin.png",
+                "price": {
+                  "usd": "95000"
+                }
+              },
+              "targetPrice": {
+                "usd": "100000"
+              },
+              "changeToTarget": {
+                "usd": "5000",
+                "percentage": 5.26
+              }
+            }
+        """
+
+        every { cryptoPriceTargetServiceMock.getPriceTargetById(targetId) } returns target
+
+        mockMvc.get("$ENDPOINT/$PRICE_TARGET_ID").andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoPriceTargetServiceMock.getPriceTargetById(targetId) }
+    }
+
+    @Test
+    fun `should return not found when retrieving an unknown price target`() {
+        val targetId = UUID.fromString(PRICE_TARGET_ID)
+        val reason = "Crypto price target with id $targetId not found"
+        val expectedJson = """
+            {
+              "title": "Not Found",
+              "status": 404,
+              "detail": "$reason",
+              "errors": ["$reason"]
+            }
+        """
+
+        every {
+            cryptoPriceTargetServiceMock.getPriceTargetById(targetId)
+        } throws ResponseStatusException(HttpStatus.NOT_FOUND, reason)
+
+        mockMvc.get("$ENDPOINT/$PRICE_TARGET_ID").andExpect {
+            status { isNotFound() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoPriceTargetServiceMock.getPriceTargetById(targetId) }
+    }
+
+    @Test
+    fun `should return bad request when retrieving with malformed price target UUID`() {
+        val invalidId = "not-a-uuid"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Invalid value $invalidId for priceTargetId",
+              "errors": ["Invalid value $invalidId for priceTargetId"]
+            }
+        """
+
+        mockMvc.get("$ENDPOINT/$invalidId").andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
     }
 
     @Test

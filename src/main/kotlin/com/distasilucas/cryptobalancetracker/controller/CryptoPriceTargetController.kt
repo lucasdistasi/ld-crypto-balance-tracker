@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.DeleteMapping
+import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -33,6 +34,12 @@ class CryptoPriceTargetController(
     ): ResponseEntity<CryptoPriceTargetResponse> {
         val priceTarget = cryptoPriceTargetService.savePriceTarget(request.toCommand())
         return ResponseEntity.status(HttpStatus.CREATED).body(priceTarget.toResponse())
+    }
+
+    @GetMapping("/{priceTargetId}")
+    override fun getPriceTargetById(@PathVariable priceTargetId: UUID): ResponseEntity<CryptoPriceTargetResponse> {
+        val priceTarget = cryptoPriceTargetService.getPriceTargetById(priceTargetId)
+        return ResponseEntity.ok(priceTarget.toResponse())
     }
 
     @PatchMapping("/{priceTargetId}")
