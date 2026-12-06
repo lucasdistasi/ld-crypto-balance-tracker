@@ -137,6 +137,118 @@ interface CryptoGoalControllerAPI {
         size: Int,
     ): ResponseEntity<PageCryptoGoalResponse>
 
+    @Operation(summary = "Retrieve a crypto goal by ID")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Crypto goal retrieved successfully",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = CryptoGoalResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+                      "crypto": {
+                        "coinGeckoId": "bitcoin",
+                        "coinMarketCapId": 1,
+                        "name": "Bitcoin",
+                        "symbol": "BTC",
+                        "image": "https://example.com/bitcoin.png"
+                      },
+                      "targetQuantity": "1.5",
+                      "currentQuantity": "0.5",
+                      "completionPercentage": 33.33,
+                      "remainingQuantity": "1",
+                      "remainingValue": {
+                        "usd": "50000.00"
+                      }
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "Invalid goal ID",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Invalid goal ID",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Invalid value not-a-uuid for goalId",
+                      "errors": ["Invalid value not-a-uuid for goalId"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "Goal does not exist",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Goal not found",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "Crypto goal with id 8c2c82e3-1d07-4d6c-bd78-071e265c5c3c not found",
+                      "errors": ["Crypto goal with id 8c2c82e3-1d07-4d6c-bd78-071e265c5c3c not found"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Unknown error",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "Crypto metadata is unavailable for this goal",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Crypto metadata unavailable",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Crypto metadata unavailable for goal crypto IDs: bitcoin",
+                      "errors": ["Crypto metadata unavailable for goal crypto IDs: bitcoin"]
+                    }
+                """
+            )]
+        )],
+    )
+    fun getGoalById(goalId: UUID): ResponseEntity<CryptoGoalResponse>
+
     @Operation(summary = "Create a crypto goal")
     @ApiResponse(
         responseCode = "201",

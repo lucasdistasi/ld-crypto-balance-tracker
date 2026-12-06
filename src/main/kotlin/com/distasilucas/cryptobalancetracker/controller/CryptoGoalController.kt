@@ -54,6 +54,12 @@ class CryptoGoalController(
         return ResponseEntity.ok(cryptoGoalService.getGoals(pageable))
     }
 
+    @GetMapping("/{goalId}")
+    override fun getGoalById(@PathVariable goalId: UUID): ResponseEntity<CryptoGoalResponse> {
+        val goal = cryptoGoalService.getGoalById(goalId)
+        return ResponseEntity.ok(goal.toResponse())
+    }
+
     @PostMapping
     override fun saveGoal(
         @Valid @RequestBody request: CreateCryptoGoalRequest,

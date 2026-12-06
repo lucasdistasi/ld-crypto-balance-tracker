@@ -41,6 +41,8 @@ class CryptoService(
         }
     }
 
+    // TODO - instead of throwing an exception, query the crypto, save in the database, then we can clean
+    // orphan cryptos with a scheduler
     private fun retrieveStoredCryptoOrThrow(coingeckoId: String): CryptoResponse =
         cryptoServiceClient.retrieveCrypto(coingeckoId)
             ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Crypto with id '$coingeckoId' not found")

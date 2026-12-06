@@ -268,6 +268,62 @@ class CryptoGoalServiceTest {
     }
 
     @Test
+    fun `should retrieve goal by ID with current progress`() {
+        val goalId = UUID.randomUUID()
+
+        every { cryptoGoalRepository.findById(goalId) } returns Optional.of(goalEntity(goalId))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = "60000"))
+        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.11")
+
+        val response = cryptoGoalService.getGoalById(goalId)
+
+        assertThat(response.id).isEqualTo(goalId)
+        assertThat(response.crypto.name).isEqualTo("Bitcoin")
+        assertThat(response.crypto.symbol).isEqualTo("BTC")
+        assertThat(response.targetQuantity).isEqualByComparingTo("0.33")
+        assertThat(response.currentQuantity).isEqualByComparingTo("0.11")
+        assertThat(response.completionPercentage).isEqualTo(33.33)
+        assertThat(response.remainingQuantity).isEqualByComparingTo("0.22")
+        assertThat(response.remainingValueUsd).isEqualByComparingTo("13200")
+
+        verifyOrder {
+            cryptoGoalRepository.findById(goalId)
+            cryptoService.retrieveAllByIds(setOf("bitcoin"))
+            cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin")
+        }
+    }
+
+    @Test
+    fun `should return not found for an unknown goal ID without downstream calls`() {
+        val goalId = UUID.randomUUID()
+
+        every { cryptoGoalRepository.findById(goalId) } returns Optional.empty()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoGoalService.getGoalById(goalId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId(any()) }
+    }
+
+    @Test
+    fun `should return bad gateway when goal crypto metadata is unavailable`() {
+        val goalId = UUID.randomUUID()
+
+        every { cryptoGoalRepository.findById(goalId) } returns Optional.of(goalEntity(goalId))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns emptyList()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoGoalService.getGoalById(goalId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId(any()) }
+    }
+
+    @Test
     fun `should return a page with complete goals and derived progress`() {
         val goalId = UUID.randomUUID()
         val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
