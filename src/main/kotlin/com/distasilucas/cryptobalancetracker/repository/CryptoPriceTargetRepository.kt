@@ -10,4 +10,10 @@ interface CryptoPriceTargetRepository : JpaRepository<CryptoPriceTargetEntity, U
     fun countByCoinGeckoId(coinGeckoId: String): Long
 
     fun existsByCoinGeckoIdAndTargetPrice(coinGeckoId: String, targetPrice: BigDecimal): Boolean
+
+    fun existsByCoinGeckoIdAndTargetPriceAndIdNot(
+        coinGeckoId: String,
+        targetPrice: BigDecimal,
+        id: UUID,
+    ): Boolean
 }

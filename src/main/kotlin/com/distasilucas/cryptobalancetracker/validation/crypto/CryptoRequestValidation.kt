@@ -7,6 +7,7 @@ import com.distasilucas.cryptobalancetracker.model.request.CryptoTransactionRequ
 import com.distasilucas.cryptobalancetracker.model.request.FeeRequest
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
 import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoGoalRequest
+import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoPriceTargetRequest
 import com.distasilucas.cryptobalancetracker.validation.addViolations
 import jakarta.validation.Constraint
 import jakarta.validation.ConstraintValidator
@@ -75,6 +76,23 @@ class UpdateCryptoGoalRequestValidator :
 
     override fun isValid(value: UpdateCryptoGoalRequest?, context: ConstraintValidatorContext): Boolean =
         context.addViolations(CryptoInputRules.cryptoGoalTargetQuantityViolations(value?.targetQuantity))
+}
+
+@Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+@MustBeDocumented
+@Constraint(validatedBy = [UpdateCryptoPriceTargetRequestValidator::class])
+annotation class ValidUpdateCryptoPriceTargetRequest(
+    val message: String = "Invalid crypto price target update request",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = [],
+)
+
+class UpdateCryptoPriceTargetRequestValidator :
+    ConstraintValidator<ValidUpdateCryptoPriceTargetRequest, UpdateCryptoPriceTargetRequest> {
+
+    override fun isValid(value: UpdateCryptoPriceTargetRequest?, context: ConstraintValidatorContext): Boolean =
+        context.addViolations(CryptoInputRules.cryptoPriceTargetPriceViolations(value?.targetPrice))
 }
 
 @Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)

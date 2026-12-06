@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoPriceTargetEntity
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoPriceTargetCommand
+import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoPriceTargetCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.repository.CryptoPriceTargetRepository
@@ -178,6 +179,161 @@ class CryptoPriceTargetServiceTest {
         verify(exactly = 0) { cryptoService.saveCrypto(any(), any()) }
         verify(exactly = 0) { cryptoPriceTargetRepository.save(any()) }
     }
+
+    @Test
+    fun `should update target price and recalculate changes`() {
+        val targetId = UUID.randomUUID()
+        val target = priceTarget(targetId)
+        val savedTarget = slot<CryptoPriceTargetEntity>()
+        val command = UpdateCryptoPriceTargetCommand(BigDecimal("120000"))
+
+        every { cryptoPriceTargetRepository.findById(targetId) } returns Optional.of(target)
+        every {
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot("bitcoin", command.targetPrice, targetId)
+        } returns false
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "95000")
+        every { cryptoPriceTargetRepository.save(capture(savedTarget)) } answers { firstArg() }
+
+        val result = cryptoPriceTargetService.updatePriceTarget(targetId, command)
+
+        assertThat(savedTarget.captured.targetPrice).isEqualByComparingTo("120000")
+        assertThat(result.id).isEqualTo(targetId)
+        assertThat(result.targetPrice).isEqualByComparingTo("120000")
+        assertThat(result.currentPriceUsd).isEqualByComparingTo("95000")
+        assertThat(result.changeToTargetUsd).isEqualByComparingTo("25000")
+        assertThat(result.changeToTargetPercentage).isEqualTo(26.32)
+        assertThat(result.usdPriceAvailable).isTrue()
+
+        verifyOrder {
+            cryptoPriceTargetRepository.findById(targetId)
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot(
+                "bitcoin",
+                command.targetPrice,
+                targetId,
+            )
+            cryptoService.retrieveCryptoByIds("bitcoin", 1L)
+            cryptoPriceTargetRepository.save(any())
+        }
+    }
+
+    @Test
+    fun `should allow updating a target to its existing price`() {
+        val targetId = UUID.randomUUID()
+        val target = priceTarget(targetId)
+        val command = UpdateCryptoPriceTargetCommand(BigDecimal("100000"))
+
+        every { cryptoPriceTargetRepository.findById(targetId) } returns Optional.of(target)
+        every {
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot("bitcoin", command.targetPrice, targetId)
+        } returns false
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "95000")
+        every { cryptoPriceTargetRepository.save(any()) } answers { firstArg() }
+
+        val result = cryptoPriceTargetService.updatePriceTarget(targetId, command)
+
+        assertThat(result.targetPrice).isEqualByComparingTo("100000")
+        verify(exactly = 1) {
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot(
+                "bitcoin",
+                command.targetPrice,
+                targetId,
+            )
+        }
+        verify(exactly = 1) { cryptoPriceTargetRepository.save(target) }
+    }
+
+    @Test
+    fun `should reject an update when another target for the crypto has the requested price`() {
+        val targetId = UUID.randomUUID()
+        val target = priceTarget(targetId)
+        val command = UpdateCryptoPriceTargetCommand(BigDecimal("150000"))
+
+        every { cryptoPriceTargetRepository.findById(targetId) } returns Optional.of(target)
+        every {
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot("bitcoin", command.targetPrice, targetId)
+        } returns true
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoPriceTargetService.updatePriceTarget(targetId, command)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
+        assertThat(exception.reason)
+            .isEqualTo("A price target already exists for crypto 'bitcoin' at the requested price")
+        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
+        verify(exactly = 0) { cryptoPriceTargetRepository.save(any()) }
+    }
+
+    @Test
+    fun `should return not found when updating an unknown target`() {
+        val targetId = UUID.randomUUID()
+
+        every { cryptoPriceTargetRepository.findById(targetId) } returns Optional.empty()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoPriceTargetService.updatePriceTarget(
+                targetId,
+                UpdateCryptoPriceTargetCommand(BigDecimal("120000")),
+            )
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        verify(exactly = 0) { cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot(any(), any(), any()) }
+        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
+        verify(exactly = 0) { cryptoPriceTargetRepository.save(any()) }
+    }
+
+    @Test
+    fun `should not update target when crypto lookup fails`() {
+        val targetId = UUID.randomUUID()
+        val target = priceTarget(targetId)
+        val command = UpdateCryptoPriceTargetCommand(BigDecimal("120000"))
+
+        every { cryptoPriceTargetRepository.findById(targetId) } returns Optional.of(target)
+        every {
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot("bitcoin", command.targetPrice, targetId)
+        } returns false
+        every {
+            cryptoService.retrieveCryptoByIds("bitcoin", 1L)
+        } throws ResponseStatusException(HttpStatus.BAD_GATEWAY, "Crypto service unavailable")
+
+        assertThrows<ResponseStatusException> {
+            cryptoPriceTargetService.updatePriceTarget(targetId, command)
+        }
+
+        assertThat(target.targetPrice).isEqualByComparingTo("100000")
+        verify(exactly = 0) { cryptoPriceTargetRepository.save(any()) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["invalid", "0", "-1"])
+    fun `should update target and return unavailable valuation for an invalid current price`(price: String) {
+        val targetId = UUID.randomUUID()
+        val target = priceTarget(targetId)
+        val command = UpdateCryptoPriceTargetCommand(BigDecimal("120000"))
+
+        every { cryptoPriceTargetRepository.findById(targetId) } returns Optional.of(target)
+        every {
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot("bitcoin", command.targetPrice, targetId)
+        } returns false
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = price)
+        every { cryptoPriceTargetRepository.save(any()) } answers { firstArg() }
+
+        val result = cryptoPriceTargetService.updatePriceTarget(targetId, command)
+
+        assertThat(result.targetPrice).isEqualByComparingTo("120000")
+        assertThat(result.currentPriceUsd).isNull()
+        assertThat(result.changeToTargetUsd).isNull()
+        assertThat(result.changeToTargetPercentage).isNull()
+        assertThat(result.usdPriceAvailable).isFalse()
+    }
+
+    private fun priceTarget(id: UUID) = CryptoPriceTargetEntity(
+        id = id,
+        coinGeckoId = "bitcoin",
+        coinMarketCapId = 1L,
+        targetPrice = BigDecimal("100000"),
+    )
 
     private fun cryptoResponse(price: String = "95000") = CryptoResponse(
         name = "Bitcoin",

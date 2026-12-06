@@ -3,7 +3,9 @@ package com.distasilucas.cryptobalancetracker.controller
 import com.distasilucas.cryptobalancetracker.model.CryptoPriceTarget
 import com.distasilucas.cryptobalancetracker.model.CryptoPriceTargetCrypto
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoPriceTargetCommand
+import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoPriceTargetCommand
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoPriceTargetRequest
+import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoPriceTargetRequest
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetCurrentPriceResponse
@@ -76,5 +78,48 @@ class CryptoPriceTargetControllerTest {
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity.status(HttpStatus.CREATED).body(response))
         verify(exactly = 1) { cryptoPriceTargetService.savePriceTarget(command) }
+    }
+
+    @Test
+    fun `should update a price target and return status 200`() {
+        val request = UpdateCryptoPriceTargetRequest(targetPrice = "120000.00")
+        val command = UpdateCryptoPriceTargetCommand(targetPrice = BigDecimal("120000.00"))
+        val target = CryptoPriceTarget(
+            id = targetId,
+            crypto = CryptoPriceTargetCrypto(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetPrice = BigDecimal("120000.00"),
+            currentPriceUsd = BigDecimal("95000"),
+            changeToTargetUsd = BigDecimal("25000"),
+            changeToTargetPercentage = 26.32,
+            usdPriceAvailable = true,
+        )
+        val response = CryptoPriceTargetResponse(
+            id = targetId,
+            crypto = CryptoPriceTargetCryptoResponse(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+                price = CryptoPriceTargetCurrentPriceResponse("95000"),
+            ),
+            targetPrice = CryptoPriceTargetValueResponse("120000"),
+            changeToTarget = CryptoPriceTargetChangeResponse("25000", 26.32),
+        )
+
+        every { cryptoPriceTargetService.updatePriceTarget(targetId, command) } returns target
+
+        val result = controller.updatePriceTarget(targetId, request)
+
+        assertThat(result)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.ok(response))
+        verify(exactly = 1) { cryptoPriceTargetService.updatePriceTarget(targetId, command) }
     }
 }
