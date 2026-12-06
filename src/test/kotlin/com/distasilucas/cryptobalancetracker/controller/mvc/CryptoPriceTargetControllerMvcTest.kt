@@ -23,6 +23,7 @@ import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
+import org.springframework.test.web.servlet.delete
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import org.springframework.web.server.ResponseStatusException
@@ -521,6 +522,38 @@ class CryptoPriceTargetControllerMvcTest {
                 targetId,
                 UpdateCryptoPriceTargetCommand(BigDecimal("120000")),
             )
+        }
+    }
+
+    @Test
+    fun `should delete price target and return no content`() {
+        val targetId = UUID.fromString(PRICE_TARGET_ID)
+
+        every { cryptoPriceTargetServiceMock.deletePriceTarget(targetId) } returns Unit
+
+        mockMvc.delete("$ENDPOINT/$PRICE_TARGET_ID").andExpect {
+            status { isNoContent() }
+            content { string("") }
+        }
+
+        verify(exactly = 1) { cryptoPriceTargetServiceMock.deletePriceTarget(targetId) }
+    }
+
+    @Test
+    fun `should return bad request when deleting price target with malformed UUID`() {
+        val invalidId = "not-a-uuid"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Invalid value $invalidId for priceTargetId",
+              "errors": ["Invalid value $invalidId for priceTargetId"]
+            }
+        """
+
+        mockMvc.delete("$ENDPOINT/$invalidId").andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
         }
     }
 }

@@ -392,4 +392,51 @@ interface CryptoPriceTargetControllerAPI {
         @Valid
         request: UpdateCryptoPriceTargetRequest,
     ): ResponseEntity<CryptoPriceTargetResponse>
+
+    @Operation(summary = "Delete a crypto price target")
+    @ApiResponse(responseCode = "204", description = "Crypto price target deleted or already absent")
+    @ApiResponse(
+        responseCode = "400",
+        description = "Invalid price target ID",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Invalid price target ID",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Invalid value invalid-id for priceTargetId",
+                      "errors": ["Invalid value invalid-id for priceTargetId"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Unknown error",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
+        )],
+    )
+    fun deletePriceTarget(
+        @Parameter(description = "Price target UUID")
+        priceTargetId: UUID,
+    ): ResponseEntity<Unit>
 }

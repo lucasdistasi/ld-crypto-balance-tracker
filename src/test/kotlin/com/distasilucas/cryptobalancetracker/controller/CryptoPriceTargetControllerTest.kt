@@ -13,6 +13,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetRes
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetValueResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoPriceTargetService
 import io.mockk.every
+import io.mockk.justRun
 import io.mockk.mockk
 import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
@@ -121,5 +122,17 @@ class CryptoPriceTargetControllerTest {
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity.ok(response))
         verify(exactly = 1) { cryptoPriceTargetService.updatePriceTarget(targetId, command) }
+    }
+
+    @Test
+    fun `should delete a price target and return status 204`() {
+        justRun { cryptoPriceTargetService.deletePriceTarget(targetId) }
+
+        val result = controller.deletePriceTarget(targetId)
+
+        assertThat(result)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.noContent().build<Unit>())
+        verify(exactly = 1) { cryptoPriceTargetService.deletePriceTarget(targetId) }
     }
 }

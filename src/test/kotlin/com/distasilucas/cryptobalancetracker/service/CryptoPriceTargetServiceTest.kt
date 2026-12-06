@@ -328,6 +328,18 @@ class CryptoPriceTargetServiceTest {
         assertThat(result.usdPriceAvailable).isFalse()
     }
 
+    @Test
+    fun `should delete a target by ID without looking up crypto data`() {
+        val targetId = UUID.randomUUID()
+
+        every { cryptoPriceTargetRepository.deleteById(targetId) } returns Unit
+
+        cryptoPriceTargetService.deletePriceTarget(targetId)
+
+        verify(exactly = 1) { cryptoPriceTargetRepository.deleteById(targetId) }
+        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
+    }
+
     private fun priceTarget(id: UUID) = CryptoPriceTargetEntity(
         id = id,
         coinGeckoId = "bitcoin",

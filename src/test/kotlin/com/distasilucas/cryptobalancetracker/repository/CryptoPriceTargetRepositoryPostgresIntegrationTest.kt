@@ -4,6 +4,7 @@ import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.PostgresContainerSupport
 import com.distasilucas.cryptobalancetracker.entity.CryptoPriceTargetEntity
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatCode
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -11,6 +12,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.test.context.ActiveProfiles
 import java.math.BigDecimal
+import java.util.UUID
 
 @ActiveProfiles("postgres-test")
 class CryptoPriceTargetRepositoryPostgresIntegrationTest : AbstractIntegrationTest(), PostgresContainerSupport {
@@ -104,6 +106,21 @@ class CryptoPriceTargetRepositoryPostgresIntegrationTest : AbstractIntegrationTe
         cryptoPriceTargetRepository.saveAndFlush(priceTarget("ethereum", BigDecimal("50000")))
 
         assertThat(cryptoPriceTargetRepository.count()).isEqualTo(2L)
+    }
+
+    @Test
+    fun `should delete a target by ID and ignore an absent ID`() {
+        val saved = cryptoPriceTargetRepository.saveAndFlush(priceTarget("bitcoin", BigDecimal("100000")))
+        val targetId = checkNotNull(saved.id)
+
+        cryptoPriceTargetRepository.deleteById(targetId)
+
+        assertThat(cryptoPriceTargetRepository.existsById(targetId)).isFalse()
+    }
+
+    @Test
+    fun `should not fail when deleting an absent goal ID`() {
+        assertThatCode { cryptoPriceTargetRepository.deleteById(UUID.randomUUID()) }.doesNotThrowAnyException()
     }
 
     private fun priceTarget(

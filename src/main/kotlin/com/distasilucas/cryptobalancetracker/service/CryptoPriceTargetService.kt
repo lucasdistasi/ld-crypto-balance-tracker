@@ -82,6 +82,11 @@ class CryptoPriceTargetService(
         return response
     }
 
+    fun deletePriceTarget(id: UUID) {
+        log.debug { "Deleting crypto price target with id $id if it exists" }
+        cryptoPriceTargetRepository.deleteById(id)
+    }
+
     private fun buildPriceTarget(
         id: UUID? = null,
         coinGeckoId: String,

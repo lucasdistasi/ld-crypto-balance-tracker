@@ -11,6 +11,7 @@ import jakarta.validation.Valid
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.validation.annotation.Validated
+import org.springframework.web.bind.annotation.DeleteMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
@@ -44,5 +45,11 @@ class CryptoPriceTargetController(
     ): ResponseEntity<CryptoPriceTargetResponse> {
         val priceTarget = cryptoPriceTargetService.updatePriceTarget(priceTargetId, request.toCommand())
         return ResponseEntity.ok(priceTarget.toResponse())
+    }
+
+    @DeleteMapping("/{priceTargetId}")
+    override fun deletePriceTarget(@PathVariable priceTargetId: UUID): ResponseEntity<Unit> {
+        cryptoPriceTargetService.deletePriceTarget(priceTargetId)
+        return ResponseEntity.noContent().build()
     }
 }

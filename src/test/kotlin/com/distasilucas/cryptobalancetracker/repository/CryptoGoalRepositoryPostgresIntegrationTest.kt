@@ -71,8 +71,7 @@ class CryptoGoalRepositoryPostgresIntegrationTest : AbstractIntegrationTest(), P
 
     @Test
     fun `should not fail when deleting an absent goal ID`() {
-        assertThatCode { cryptoGoalRepository.deleteById(UUID.randomUUID()) }
-            .doesNotThrowAnyException()
+        assertThatCode { cryptoGoalRepository.deleteById(UUID.randomUUID()) }.doesNotThrowAnyException()
     }
 
     @Test
