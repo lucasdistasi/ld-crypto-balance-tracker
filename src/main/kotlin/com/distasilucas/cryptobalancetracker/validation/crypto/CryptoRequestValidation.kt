@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.validation.crypto
 
 import com.distasilucas.cryptobalancetracker.model.request.AssetRequest
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoGoalRequest
+import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoPriceTargetRequest
 import com.distasilucas.cryptobalancetracker.model.request.CryptoTransactionRequest
 import com.distasilucas.cryptobalancetracker.model.request.FeeRequest
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
@@ -32,6 +33,29 @@ class CreateCryptoGoalRequestValidator :
                 coinGeckoId = value?.coinGeckoId,
                 coinMarketCapId = value?.coinMarketCapId,
                 targetQuantity = value?.targetQuantity,
+            )
+        )
+}
+
+@Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+@MustBeDocumented
+@Constraint(validatedBy = [CreateCryptoPriceTargetRequestValidator::class])
+annotation class ValidCreateCryptoPriceTargetRequest(
+    val message: String = "Invalid crypto price target request",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = [],
+)
+
+class CreateCryptoPriceTargetRequestValidator :
+    ConstraintValidator<ValidCreateCryptoPriceTargetRequest, CreateCryptoPriceTargetRequest> {
+
+    override fun isValid(value: CreateCryptoPriceTargetRequest?, context: ConstraintValidatorContext): Boolean =
+        context.addViolations(
+            CryptoInputRules.cryptoPriceTargetViolations(
+                coinGeckoId = value?.coinGeckoId,
+                coinMarketCapId = value?.coinMarketCapId,
+                targetPrice = value?.targetPrice,
             )
         )
 }

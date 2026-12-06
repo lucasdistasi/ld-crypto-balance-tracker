@@ -44,6 +44,10 @@ const val GOAL_TARGET_QUANTITY_INVALID = "Target quantity must be a valid decima
 const val GOAL_TARGET_QUANTITY_POSITIVE = "Target quantity must be greater than zero"
 const val GOAL_TARGET_QUANTITY_DIGITS =
     "Target quantity must have at most {integer} integer digits and {fraction} fraction digits"
+const val PRICE_TARGET_NOT_NULL = "Target price cannot be null"
+const val PRICE_TARGET_INVALID = "Target price must be a valid decimal string"
+const val PRICE_TARGET_POSITIVE = "Target price must be greater than zero"
+const val PRICE_TARGET_DIGITS = "Target price must have at most {integer} integer digits and {fraction} fraction digits"
 const val GOAL_PAGE_MIN = 0L
 const val GOAL_PAGE_MIN_MESSAGE = "Page must be greater than or equal to zero"
 const val GOAL_PAGE_SIZE_MIN = 5L

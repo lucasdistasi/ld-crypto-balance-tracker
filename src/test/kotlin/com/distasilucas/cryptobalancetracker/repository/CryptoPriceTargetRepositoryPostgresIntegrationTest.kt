@@ -1,0 +1,95 @@
+package com.distasilucas.cryptobalancetracker.repository
+
+import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
+import com.distasilucas.cryptobalancetracker.PostgresContainerSupport
+import com.distasilucas.cryptobalancetracker.entity.CryptoPriceTargetEntity
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
+import org.springframework.beans.factory.annotation.Autowired
+import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.test.context.ActiveProfiles
+import java.math.BigDecimal
+
+@ActiveProfiles("postgres-test")
+class CryptoPriceTargetRepositoryPostgresIntegrationTest : AbstractIntegrationTest(), PostgresContainerSupport {
+
+    @Autowired
+    private lateinit var cryptoPriceTargetRepository: CryptoPriceTargetRepository
+
+    @BeforeEach
+    fun setUp() {
+        cryptoPriceTargetRepository.deleteAll()
+    }
+
+    @Test
+    fun `should persist target prices with decimal precision`() {
+        val targetPrice = BigDecimal("12345.123456789012345678")
+        val saved = cryptoPriceTargetRepository.saveAndFlush(priceTarget("bitcoin", targetPrice))
+
+        val loaded = cryptoPriceTargetRepository.findById(checkNotNull(saved.id))
+
+        assertThat(loaded).isPresent
+        assertThat(loaded.get().targetPrice).isEqualByComparingTo(targetPrice)
+    }
+
+    @Test
+    fun `should count targets and find a matching target price by CoinGecko ID`() {
+        cryptoPriceTargetRepository.saveAndFlush(priceTarget("bitcoin", BigDecimal("50000")))
+        cryptoPriceTargetRepository.saveAndFlush(priceTarget("bitcoin", BigDecimal("100000")))
+        cryptoPriceTargetRepository.saveAndFlush(priceTarget("ethereum", BigDecimal("5000")))
+
+        assertThat(cryptoPriceTargetRepository.countByCoinGeckoId("bitcoin")).isEqualTo(2L)
+        assertThat(cryptoPriceTargetRepository.countByCoinGeckoId("solana")).isZero()
+        assertThat(
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPrice(
+                "bitcoin",
+                BigDecimal("100000.00")
+            )
+        ).isTrue()
+        assertThat(
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPrice(
+                "bitcoin",
+                BigDecimal("5000")
+            )
+        ).isFalse()
+    }
+
+    @Test
+    fun `should allow more than five distinct targets for one crypto at the database level`() {
+        val targets = (1..6).map { price ->
+            priceTarget("bitcoin", BigDecimal(price * 10000))
+        }
+
+        cryptoPriceTargetRepository.saveAllAndFlush(targets)
+
+        assertThat(cryptoPriceTargetRepository.countByCoinGeckoId("bitcoin")).isEqualTo(6L)
+    }
+
+    @Test
+    fun `should enforce unique target prices for the same crypto`() {
+        cryptoPriceTargetRepository.saveAndFlush(priceTarget("bitcoin", BigDecimal("100000.00")))
+
+        assertThrows<DataIntegrityViolationException> {
+            cryptoPriceTargetRepository.saveAndFlush(priceTarget("bitcoin", BigDecimal("100000")))
+        }
+    }
+
+    @Test
+    fun `should allow the same target price for different cryptos`() {
+        cryptoPriceTargetRepository.saveAndFlush(priceTarget("bitcoin", BigDecimal("50000")))
+        cryptoPriceTargetRepository.saveAndFlush(priceTarget("ethereum", BigDecimal("50000")))
+
+        assertThat(cryptoPriceTargetRepository.count()).isEqualTo(2L)
+    }
+
+    private fun priceTarget(
+        coinGeckoId: String,
+        targetPrice: BigDecimal,
+    ) = CryptoPriceTargetEntity(
+        coinGeckoId = coinGeckoId,
+        coinMarketCapId = if (coinGeckoId == "bitcoin") 1L else 1027L,
+        targetPrice = targetPrice,
+    )
+}
