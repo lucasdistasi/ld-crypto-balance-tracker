@@ -23,6 +23,10 @@ import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_SIZE
 import com.distasilucas.cryptobalancetracker.constants.OCCURRED_AT_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.OCCURRED_AT_PAST_OR_PRESENT
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_ID_NOT_NULL
+import com.distasilucas.cryptobalancetracker.constants.PRICE_TARGET_DIGITS
+import com.distasilucas.cryptobalancetracker.constants.PRICE_TARGET_INVALID
+import com.distasilucas.cryptobalancetracker.constants.PRICE_TARGET_NOT_NULL
+import com.distasilucas.cryptobalancetracker.constants.PRICE_TARGET_POSITIVE
 import com.distasilucas.cryptobalancetracker.constants.QUANTITY_DIGITS
 import com.distasilucas.cryptobalancetracker.constants.QUANTITY_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.QUANTITY_POSITIVE
@@ -82,6 +86,32 @@ object CryptoInputRules {
     ): List<String> = buildList {
         addAll(cryptoReferenceViolations(coinGeckoId, coinMarketCapId))
         addAll(cryptoGoalTargetQuantityViolations(targetQuantity))
+    }
+
+    fun cryptoPriceTargetViolations(
+        coinGeckoId: String?,
+        coinMarketCapId: Long?,
+        targetPrice: String?,
+    ): List<String> = buildList {
+        addAll(cryptoReferenceViolations(coinGeckoId, coinMarketCapId))
+        addAll(cryptoPriceTargetPriceViolations(targetPrice))
+    }
+
+    fun cryptoPriceTargetPriceViolations(targetPrice: String?): List<String> {
+        if (targetPrice == null) {
+            return listOf(PRICE_TARGET_NOT_NULL)
+        }
+
+        val parsedTargetPrice = targetPrice.toBigDecimalOrNull() ?: return listOf(PRICE_TARGET_INVALID)
+
+        return decimalViolations(
+            parsedTargetPrice,
+            PRICE_TARGET_NOT_NULL,
+            PRICE_TARGET_POSITIVE,
+            PRICE_TARGET_DIGITS,
+            integerDigits = 20,
+            fractionDigits = 18,
+        )
     }
 
     fun cryptoGoalTargetQuantityViolations(targetQuantity: String?): List<String> {
