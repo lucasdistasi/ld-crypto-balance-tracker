@@ -269,4 +269,48 @@ interface CryptoGoalControllerAPI {
         )],
     )
     fun updateGoal(goalId: UUID, @Valid request: UpdateCryptoGoalRequest): ResponseEntity<CryptoGoalResponse>
+
+    @Operation(summary = "Delete a crypto goal")
+    @ApiResponse(responseCode = "204", description = "Crypto goal deleted or already absent")
+    @ApiResponse(
+        responseCode = "400",
+        description = "Invalid goal ID",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Invalid goal ID",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Invalid value not-a-uuid for goalId",
+                      "errors": ["Invalid value not-a-uuid for goalId"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Unknown error",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
+        )],
+    )
+    fun deleteGoal(goalId: UUID): ResponseEntity<Unit>
 }

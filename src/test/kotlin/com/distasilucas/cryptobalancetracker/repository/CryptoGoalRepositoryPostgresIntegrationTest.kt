@@ -6,6 +6,7 @@ import com.distasilucas.cryptobalancetracker.entity.CryptoGoalEntity
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import org.assertj.core.api.Assertions.assertThat
+import org.assertj.core.api.Assertions.assertThatCode
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -14,6 +15,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.test.context.ActiveProfiles
 import java.math.BigDecimal
+import java.util.UUID
 
 @ActiveProfiles("postgres-test")
 class CryptoGoalRepositoryPostgresIntegrationTest : AbstractIntegrationTest(), PostgresContainerSupport {
@@ -62,6 +64,23 @@ class CryptoGoalRepositoryPostgresIntegrationTest : AbstractIntegrationTest(), P
         assertThrows<DataIntegrityViolationException> {
             cryptoGoalRepository.saveAndFlush(goal("ethereum", 1L))
         }
+    }
+
+    @Test
+    fun `should delete an existing goal by ID`() {
+        val saved = cryptoGoalRepository.saveAndFlush(goal("bitcoin", 1L))
+        val goalId = checkNotNull(saved.id)
+
+        cryptoGoalRepository.deleteById(goalId)
+        cryptoGoalRepository.flush()
+
+        assertThat(cryptoGoalRepository.findById(goalId)).isEmpty
+    }
+
+    @Test
+    fun `should not fail when deleting an absent goal ID`() {
+        assertThatCode { cryptoGoalRepository.deleteById(UUID.randomUUID()) }
+            .doesNotThrowAnyException()
     }
 
     @Test

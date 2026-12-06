@@ -82,6 +82,11 @@ class CryptoGoalService(
         return response.copy(id = persistedGoal.id)
     }
 
+    fun deleteGoal(id: UUID) {
+        log.debug { "Deleting crypto goal with id $id if it exists" }
+        cryptoGoalRepository.deleteById(id)
+    }
+
     private fun buildGoalResponse(
         id: UUID? = null,
         crypto: CryptoResponse,
