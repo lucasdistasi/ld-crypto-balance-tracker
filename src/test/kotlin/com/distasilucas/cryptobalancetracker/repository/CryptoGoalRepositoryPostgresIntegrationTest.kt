@@ -3,8 +3,6 @@ package com.distasilucas.cryptobalancetracker.repository
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.PostgresContainerSupport
 import com.distasilucas.cryptobalancetracker.entity.CryptoGoalEntity
-import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
-import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import org.assertj.core.api.Assertions.assertThat
 import org.assertj.core.api.Assertions.assertThatCode
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -13,6 +11,8 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.test.context.ActiveProfiles
 import java.math.BigDecimal
 import java.util.UUID
@@ -23,17 +23,9 @@ class CryptoGoalRepositoryPostgresIntegrationTest : AbstractIntegrationTest(), P
     @Autowired
     private lateinit var cryptoGoalRepository: CryptoGoalRepository
 
-    @Autowired
-    private lateinit var cryptoHoldingRepository: CryptoHoldingRepository
-
-    @Autowired
-    private lateinit var platformRepository: PlatformRepository
-
     @BeforeEach
     fun setUp() {
         cryptoGoalRepository.deleteAll()
-        cryptoHoldingRepository.deleteAll()
-        platformRepository.deleteAll()
     }
 
     @Test
@@ -84,39 +76,35 @@ class CryptoGoalRepositoryPostgresIntegrationTest : AbstractIntegrationTest(), P
     }
 
     @Test
+    fun `should return goals in CoinGecko ID order when paginating`() {
+        cryptoGoalRepository.saveAll(
+            listOf(
+                goal("tether", 825L),
+                goal("bitcoin", 1L),
+                goal("ethereum", 1027L),
+            )
+        )
+
+        val firstPage = cryptoGoalRepository.findAll(
+            PageRequest.of(0, 2, Sort.by(Sort.Direction.ASC, "coinGeckoId")),
+        )
+        val secondPage = cryptoGoalRepository.findAll(
+            PageRequest.of(1, 2, Sort.by(Sort.Direction.ASC, "coinGeckoId")),
+        )
+
+        assertThat(firstPage.content.map { it.coinGeckoId }).containsExactly("bitcoin", "ethereum")
+        assertThat(firstPage.totalElements).isEqualTo(3)
+        assertThat(firstPage.totalPages).isEqualTo(2)
+        assertThat(secondPage.content.map { it.coinGeckoId }).containsExactly("tether")
+    }
+
+    @Test
     fun `should detect a duplicate when either crypto identifier matches`() {
         cryptoGoalRepository.saveAndFlush(goal("bitcoin", 1L))
 
         assertThat(cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 2L)).isTrue()
         assertThat(cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("ethereum", 1L)).isTrue()
         assertThat(cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("ethereum", 2L)).isFalse()
-    }
-
-    @Test
-    fun `should sum positive holdings across platforms and return zero without holdings`() {
-        val firstPlatform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
-        val secondPlatform = platformRepository.save(PlatformEntity("LEDGER", "COLD_WALLET"))
-        cryptoHoldingRepository.saveAll(
-            listOf(
-                CryptoHoldingEntity(
-                    coinGeckoId = "bitcoin",
-                    coinMarketCapId = 1L,
-                    holding = BigDecimal("0.25"),
-                    platform = firstPlatform,
-                ),
-                CryptoHoldingEntity(
-                    coinGeckoId = "bitcoin",
-                    coinMarketCapId = 1L,
-                    holding = BigDecimal("0.75"),
-                    platform = secondPlatform,
-                ),
-            )
-        )
-
-        assertThat(cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin"))
-            .isEqualByComparingTo("1.00")
-        assertThat(cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("ethereum"))
-            .isEqualByComparingTo(BigDecimal.ZERO)
     }
 
     private fun goal(

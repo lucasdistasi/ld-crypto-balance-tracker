@@ -1,21 +1,141 @@
 package com.distasilucas.cryptobalancetracker.controller.swagger
 
+import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_MIN
+import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_MIN_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MAX
+import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MAX_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MIN
+import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MIN_MESSAGE
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoGoalRequest
 import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoGoalRequest
 import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
+import com.distasilucas.cryptobalancetracker.model.response.PageCryptoGoalResponse
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springframework.http.ResponseEntity
 import java.util.UUID
 
 @Tag(name = "Crypto Goal Controller", description = "Endpoints for managing crypto goals")
 interface CryptoGoalControllerAPI {
+
+    @Operation(summary = "Retrieve crypto goals for a page")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Requested page of crypto goals; an empty page still includes pagination metadata",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = PageCryptoGoalResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "page": 0,
+                      "totalPages": 2,
+                      "totalElements": 11,
+                      "currentPageSize": 10,
+                      "hasNextPage": true,
+                      "hasPreviousPage": false,
+                      "content": [
+                        {
+                          "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+                          "crypto": {
+                            "coinGeckoId": "bitcoin",
+                            "coinMarketCapId": 1,
+                            "name": "Bitcoin",
+                            "symbol": "BTC",
+                            "image": "https://example.com/bitcoin.png"
+                          },
+                          "targetQuantity": "1.5",
+                          "currentQuantity": "0.5",
+                          "completionPercentage": 33.33,
+                          "remainingQuantity": "1",
+                          "remainingValue": {
+                            "usd": "50000.00"
+                          }
+                        }
+                      ]
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "Page must be non-negative and page size must be between 5 and 100",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Invalid page parameters",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Page must be greater than or equal to zero",
+                      "errors": ["Page must be greater than or equal to zero"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Unknown error",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "Crypto data is unavailable or missing for at least one goal on this page",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Crypto metadata unavailable",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Crypto metadata unavailable for goal crypto IDs: bitcoin",
+                      "errors": ["Crypto metadata unavailable for goal crypto IDs: bitcoin"]
+                    }
+                """
+            )]
+        )],
+    )
+    fun getGoals(
+        @Parameter(description = "Zero-based page number; defaults to 0", example = "0")
+        @Min(value = GOAL_PAGE_MIN, message = GOAL_PAGE_MIN_MESSAGE)
+        page: Int,
+        @Parameter(description = "Page size from 5 to 100; defaults to 10", example = "10")
+        @Min(value = GOAL_PAGE_SIZE_MIN, message = GOAL_PAGE_SIZE_MIN_MESSAGE)
+        @Max(value = GOAL_PAGE_SIZE_MAX, message = GOAL_PAGE_SIZE_MAX_MESSAGE)
+        size: Int,
+    ): ResponseEntity<PageCryptoGoalResponse>
 
     @Operation(summary = "Create a crypto goal")
     @ApiResponse(

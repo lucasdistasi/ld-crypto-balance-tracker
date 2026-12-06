@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoGoalComma
 import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoGoalCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
+import com.distasilucas.cryptobalancetracker.repository.CoinGeckoIdQuantity
 import com.distasilucas.cryptobalancetracker.repository.CryptoGoalRepository
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.mockk.every
@@ -16,6 +17,9 @@ import io.mockk.verifyOrder
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.springframework.data.domain.PageImpl
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
@@ -261,6 +265,81 @@ class CryptoGoalServiceTest {
         verify(exactly = 1) { cryptoGoalRepository.deleteById(goalId) }
         verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
         verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId(any()) }
+    }
+
+    @Test
+    fun `should return a page with complete goals and derived progress`() {
+        val goalId = UUID.randomUUID()
+        val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
+        val goal = goalEntity(goalId)
+
+        every { cryptoGoalRepository.findAll(pageable) } returns PageImpl(listOf(goal), pageable, 11)
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = "50000"))
+        every {
+            cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin"))
+        } returns listOf(CoinGeckoIdQuantity("bitcoin", BigDecimal("0.5")))
+
+        val response = cryptoGoalService.getGoals(pageable)
+
+        assertThat(response.page).isEqualTo(0)
+        assertThat(response.totalPages).isEqualTo(2)
+        assertThat(response.totalElements).isEqualTo(11)
+        assertThat(response.currentPageSize).isEqualTo(1)
+        assertThat(response.hasNextPage).isTrue()
+        assertThat(response.hasPreviousPage).isFalse()
+        assertThat(response.content).hasSize(1)
+
+        val goalResponse = response.content.single()
+
+        assertThat(goalResponse.id).isEqualTo(goalId)
+        assertThat(goalResponse.crypto.name).isEqualTo("Bitcoin")
+        assertThat(goalResponse.crypto.symbol).isEqualTo("BTC")
+        assertThat(goalResponse.targetQuantity).isEqualTo("0.33")
+        assertThat(goalResponse.currentQuantity).isEqualTo("0.5")
+        assertThat(goalResponse.completionPercentage).isEqualTo(100.0)
+        assertThat(goalResponse.remainingQuantity).isEqualTo("0")
+        assertThat(goalResponse.remainingValue.usd).isEqualTo("0.00")
+
+        verifyOrder {
+            cryptoGoalRepository.findAll(pageable)
+            cryptoService.retrieveAllByIds(setOf("bitcoin"))
+            cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin"))
+        }
+    }
+
+    @Test
+    fun `should return an empty page without calling downstream services`() {
+        val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
+
+        every { cryptoGoalRepository.findAll(pageable) } returns PageImpl(emptyList(), pageable, 0)
+
+        val response = cryptoGoalService.getGoals(pageable)
+
+        assertThat(response.page).isEqualTo(0)
+        assertThat(response.totalPages).isZero()
+        assertThat(response.totalElements).isZero()
+        assertThat(response.currentPageSize).isZero()
+        assertThat(response.hasNextPage).isFalse()
+        assertThat(response.hasPreviousPage).isFalse()
+        assertThat(response.content).isEmpty()
+        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(any()) }
+    }
+
+    @Test
+    fun `should fail the page when any goal crypto metadata is missing`() {
+        val goalId = UUID.randomUUID()
+        val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
+
+        every { cryptoGoalRepository.findAll(pageable) } returns PageImpl(listOf(goalEntity(goalId)), pageable, 1)
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns emptyList()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoGoalService.getGoals(pageable)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(any()) }
     }
 
     private fun goalEntity(id: UUID) = CryptoGoalEntity(

@@ -1,14 +1,17 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoGoalEntity
+import com.distasilucas.cryptobalancetracker.mapper.toResponse
 import com.distasilucas.cryptobalancetracker.model.CryptoGoal
 import com.distasilucas.cryptobalancetracker.model.CryptoGoalCrypto
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoGoalCommand
 import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoGoalCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.response.PageCryptoGoalResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoGoalRepository
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.data.domain.Pageable
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -85,6 +88,57 @@ class CryptoGoalService(
     fun deleteGoal(id: UUID) {
         log.debug { "Deleting crypto goal with id $id if it exists" }
         cryptoGoalRepository.deleteById(id)
+    }
+
+    fun getGoals(pageable: Pageable): PageCryptoGoalResponse {
+        val goalsPage = cryptoGoalRepository.findAll(pageable)
+        val goals = goalsPage.content.toList()
+        val content = if (goals.isEmpty()) {
+            emptyList()
+        } else {
+            val coinGeckoIds = goals.map { it.coinGeckoId }.toSet()
+            val cryptosById = cryptoService.retrieveAllByIds(coinGeckoIds)
+                .associateBy(CryptoResponse::coingeckoId)
+
+            val missingCryptoIds = coinGeckoIds - cryptosById.keys
+            if (missingCryptoIds.isNotEmpty()) {
+                missingCryptoIds.forEach {
+                    log.warn {
+                        "Crypto with coingeckoId=$it was not found in ld-crypto-service; " +
+                            "cannot return the crypto goal page"
+                    }
+                }
+
+                throw ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Crypto metadata unavailable for goal crypto IDs: ${missingCryptoIds.sorted().joinToString()}",
+                )
+            }
+
+            val quantitiesById = cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(coinGeckoIds)
+                .associate { it.coinGeckoId to it.quantity }
+
+            goals.map { goal ->
+                val crypto = checkNotNull(cryptosById[goal.coinGeckoId])
+                buildGoalResponse(
+                    id = goal.id,
+                    crypto = crypto,
+                    coinMarketCapId = goal.coinMarketCapId,
+                    targetQuantity = goal.targetQuantity,
+                    currentQuantity = quantitiesById[goal.coinGeckoId] ?: BigDecimal.ZERO,
+                ).toResponse()
+            }
+        }
+
+        return PageCryptoGoalResponse(
+            page = goalsPage.number,
+            totalPages = goalsPage.totalPages,
+            totalElements = goalsPage.totalElements,
+            currentPageSize = goalsPage.numberOfElements,
+            hasNextPage = goalsPage.hasNext(),
+            hasPreviousPage = goalsPage.hasPrevious(),
+            content = content,
+        )
     }
 
     private fun buildGoalResponse(

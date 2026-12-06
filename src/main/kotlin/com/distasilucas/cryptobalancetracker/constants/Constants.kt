@@ -44,6 +44,12 @@ const val GOAL_TARGET_QUANTITY_INVALID = "Target quantity must be a valid decima
 const val GOAL_TARGET_QUANTITY_POSITIVE = "Target quantity must be greater than zero"
 const val GOAL_TARGET_QUANTITY_DIGITS =
     "Target quantity must have at most {integer} integer digits and {fraction} fraction digits"
+const val GOAL_PAGE_MIN = 0L
+const val GOAL_PAGE_MIN_MESSAGE = "Page must be greater than or equal to zero"
+const val GOAL_PAGE_SIZE_MIN = 5L
+const val GOAL_PAGE_SIZE_MAX = 100L
+const val GOAL_PAGE_SIZE_MIN_MESSAGE = "Page size must be at least $GOAL_PAGE_SIZE_MIN"
+const val GOAL_PAGE_SIZE_MAX_MESSAGE = "Page size must not exceed $GOAL_PAGE_SIZE_MAX"
 const val PLATFORM_ID_NOT_NULL = "Platform ID cannot be null"
 
 // Idempotency request header and validation messages.
