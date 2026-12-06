@@ -82,6 +82,47 @@ class CryptoPriceTargetControllerTest {
     }
 
     @Test
+    fun `should retrieve a price target and return status 200`() {
+        val target = CryptoPriceTarget(
+            id = targetId,
+            crypto = CryptoPriceTargetCrypto(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetPrice = BigDecimal("100000"),
+            currentPriceUsd = BigDecimal("95000"),
+            changeToTargetUsd = BigDecimal("5000"),
+            changeToTargetPercentage = 5.26,
+            usdPriceAvailable = true,
+        )
+        val expectedResponse = CryptoPriceTargetResponse(
+            id = targetId,
+            crypto = CryptoPriceTargetCryptoResponse(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+                price = CryptoPriceTargetCurrentPriceResponse("95000"),
+            ),
+            targetPrice = CryptoPriceTargetValueResponse("100000"),
+            changeToTarget = CryptoPriceTargetChangeResponse("5000", 5.26),
+        )
+
+        every { cryptoPriceTargetService.getPriceTargetById(targetId) } returns target
+
+        val result = controller.getPriceTargetById(targetId)
+
+        assertThat(result)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.ok(expectedResponse))
+        verify(exactly = 1) { cryptoPriceTargetService.getPriceTargetById(targetId) }
+    }
+
+    @Test
     fun `should update a price target and return status 200`() {
         val request = UpdateCryptoPriceTargetRequest(targetPrice = "120000.00")
         val command = UpdateCryptoPriceTargetCommand(targetPrice = BigDecimal("120000.00"))

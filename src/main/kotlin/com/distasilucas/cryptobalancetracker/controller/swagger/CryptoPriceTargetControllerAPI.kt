@@ -197,6 +197,124 @@ interface CryptoPriceTargetControllerAPI {
         @Valid request: CreateCryptoPriceTargetRequest,
     ): ResponseEntity<CryptoPriceTargetResponse>
 
+    @Operation(summary = "Retrieve a crypto price target by ID")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Crypto price target retrieved successfully",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = CryptoPriceTargetResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+                      "crypto": {
+                        "coinGeckoId": "bitcoin",
+                        "coinMarketCapId": 1,
+                        "name": "Bitcoin",
+                        "symbol": "BTC",
+                        "image": "https://example.com/bitcoin.png",
+                        "price": {
+                          "usd": "95000"
+                        }
+                      },
+                      "targetPrice": {
+                        "usd": "100000"
+                      },
+                      "changeToTarget": {
+                        "usd": "5000",
+                        "percentage": 5.26
+                      }
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "Invalid price target ID",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Invalid price target ID",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Invalid value invalid-id for priceTargetId",
+                      "errors": ["Invalid value invalid-id for priceTargetId"]
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "Price target or associated crypto does not exist",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Price target not found",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "Crypto price target with id 8c2c82e3-1d07-4d6c-bd78-071e265c5c3c not found",
+                      "errors": ["Crypto price target with id 8c2c82e3-1d07-4d6c-bd78-071e265c5c3c not found"]
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Unknown error",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "Downstream crypto service unavailable",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Downstream service unavailable",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Downstream service is currently unavailable",
+                      "errors": ["Downstream service is currently unavailable"]
+                    }
+                """
+            )]
+        )],
+    )
+    fun getPriceTargetById(
+        @Parameter(description = "Price target UUID")
+        priceTargetId: UUID,
+    ): ResponseEntity<CryptoPriceTargetResponse>
+
     @Operation(summary = "Update a crypto price target's USD price")
     @ApiResponse(
         responseCode = "200",
