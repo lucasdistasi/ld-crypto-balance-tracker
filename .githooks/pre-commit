@@ -2,14 +2,26 @@
 
 set -eu
 
+if [ -t 2 ]; then
+  CYAN='\033[0;36m'
+  GREEN='\033[0;32m'
+  RED='\033[0;31m'
+  RESET='\033[0m'
+else
+  CYAN=''
+  GREEN=''
+  RED=''
+  RESET=''
+fi
+
 repo_root="$(git rev-parse --show-toplevel)"
 cd "$repo_root"
 
-printf 'Running the full Gradle test suite before commit...\n'
+printf "${CYAN}\nRunning the full Gradle test suite before commit...${RESET}\n\n"
 
 if ! ./gradlew test; then
-  printf '\nThere were failing tests. Please fix them before committing again.\n' >&2
+  printf "${RED}\nThere were failing tests. Please fix them before committing again.${RESET}\n" >&2
   exit 1
 fi
 
-printf '\nAll tests passed. Proceeding with commit.\n'
+printf "${GREEN}\nAll tests passed. Proceeding with commit.${RESET}\n\n"
