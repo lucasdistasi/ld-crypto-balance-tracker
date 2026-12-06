@@ -1,0 +1,13 @@
+#!/bin/sh
+
+set -eu
+
+repo_root="$(git rev-parse --show-toplevel)"
+cd "$repo_root"
+
+printf 'Running the full Gradle test suite before commit...\n'
+
+if ! ./gradlew test; then
+  printf '\nThere were failing tests. Please fix them before committing again.\n' >&2
+  exit 1
+fi
