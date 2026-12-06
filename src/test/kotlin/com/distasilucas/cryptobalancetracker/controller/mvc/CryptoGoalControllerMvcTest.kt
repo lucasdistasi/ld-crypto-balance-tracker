@@ -531,6 +531,73 @@ class CryptoGoalControllerMvcTest {
     }
 
     @Test
+    fun `should retrieve a single goal by ID with 200`() {
+        val goalId = UUID.fromString(GOAL_ID)
+        val goal = CryptoGoal(
+            id = goalId,
+            crypto = CryptoGoalCrypto(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetQuantity = BigDecimal("1.5"),
+            currentQuantity = BigDecimal("0.5"),
+            completionPercentage = 33.33,
+            remainingQuantity = BigDecimal.ONE,
+            remainingValueUsd = BigDecimal("50000.00"),
+            usdPriceAvailable = true,
+        )
+        val expectedJson = """
+            {
+              "id": "$GOAL_ID",
+              "crypto": {
+                "coinGeckoId": "bitcoin",
+                "coinMarketCapId": 1,
+                "name": "Bitcoin",
+                "symbol": "BTC",
+                "image": "https://example.com/bitcoin.png"
+              },
+              "targetQuantity": "1.5",
+              "currentQuantity": "0.5",
+              "completionPercentage": 33.33,
+              "remainingQuantity": "1",
+              "remainingValue": {
+                "usd": "50000.00"
+              }
+            }
+        """
+
+        every { cryptoGoalServiceMock.getGoalById(goalId) } returns goal
+
+        mockMvc.get("$ENDPOINT/$GOAL_ID").andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoGoalServiceMock.getGoalById(goalId) }
+    }
+
+    @Test
+    fun `should return bad request when retrieving goal with malformed UUID`() {
+        val invalidId = "not-a-uuid"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Invalid value $invalidId for goalId",
+              "errors": ["Invalid value $invalidId for goalId"]
+            }
+        """
+
+        mockMvc.get("$ENDPOINT/$invalidId").andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
     fun `should reject a negative goal page`() {
         val expectedJson = """
             {

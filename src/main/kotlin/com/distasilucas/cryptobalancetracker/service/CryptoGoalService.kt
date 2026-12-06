@@ -90,6 +90,25 @@ class CryptoGoalService(
         cryptoGoalRepository.deleteById(id)
     }
 
+    fun getGoalById(id: UUID): CryptoGoal {
+        val goal = cryptoGoalRepository.findById(id).orElseThrow {
+            ResponseStatusException(HttpStatus.NOT_FOUND, "Crypto goal with id $id not found")
+        }
+
+        val crypto = cryptoService.retrieveAllByIds(setOf(goal.coinGeckoId))
+            .firstOrNull { it.coingeckoId == goal.coinGeckoId }
+            ?: throwCryptoMetadataUnavailable(setOf(goal.coinGeckoId))
+        val currentQuantity = cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId(goal.coinGeckoId)
+
+        return buildGoalResponse(
+            id = goal.id,
+            crypto = crypto,
+            coinMarketCapId = goal.coinMarketCapId,
+            targetQuantity = goal.targetQuantity,
+            currentQuantity = currentQuantity,
+        )
+    }
+
     fun getGoals(pageable: Pageable): PageCryptoGoalResponse {
         val goalsPage = cryptoGoalRepository.findAll(pageable)
         val goals = goalsPage.content.toList()
@@ -102,17 +121,7 @@ class CryptoGoalService(
 
             val missingCryptoIds = coinGeckoIds - cryptosById.keys
             if (missingCryptoIds.isNotEmpty()) {
-                missingCryptoIds.forEach {
-                    log.warn {
-                        "Crypto with coingeckoId=$it was not found in ld-crypto-service; " +
-                            "cannot return the crypto goal page"
-                    }
-                }
-
-                throw ResponseStatusException(
-                    HttpStatus.BAD_GATEWAY,
-                    "Crypto metadata unavailable for goal crypto IDs: ${missingCryptoIds.sorted().joinToString()}",
-                )
+                throwCryptoMetadataUnavailable(missingCryptoIds)
             }
 
             val quantitiesById = cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(coinGeckoIds)
@@ -138,6 +147,19 @@ class CryptoGoalService(
             hasNextPage = goalsPage.hasNext(),
             hasPreviousPage = goalsPage.hasPrevious(),
             content = content,
+        )
+    }
+
+    private fun throwCryptoMetadataUnavailable(coinGeckoIds: Set<String>): Nothing {
+        coinGeckoIds.forEach { coinGeckoId ->
+            log.warn {
+                "Crypto with coingeckoId=$coinGeckoId was not found in ld-crypto-service; " +
+                    "cannot return the crypto goal response"
+            }
+        }
+        throw ResponseStatusException(
+            HttpStatus.BAD_GATEWAY,
+            "Crypto metadata unavailable for goal crypto IDs: ${coinGeckoIds.sorted().joinToString()}",
         )
     }
 
