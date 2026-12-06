@@ -13,6 +13,11 @@ import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.util.UUID
 
+data class CoinGeckoIdQuantity(
+    val coinGeckoId: String,
+    val quantity: BigDecimal,
+)
+
 interface CryptoHoldingRepository : JpaRepository<CryptoHoldingEntity, UUID> {
 
     @EntityGraph(attributePaths = ["platform"])
@@ -34,6 +39,22 @@ interface CryptoHoldingRepository : JpaRepository<CryptoHoldingEntity, UUID> {
         """,
     )
     fun sumPositiveHoldingsByCoinGeckoId(@Param("coinGeckoId") coinGeckoId: String): BigDecimal
+
+    @Query(
+        """
+            SELECT new com.distasilucas.cryptobalancetracker.repository.CoinGeckoIdQuantity(
+                holding.coinGeckoId,
+                SUM(holding.holding)
+            )
+            FROM CryptoHoldingEntity holding
+            WHERE holding.coinGeckoId IN :coinGeckoIds
+              AND holding.holding > 0
+            GROUP BY holding.coinGeckoId
+        """,
+    )
+    fun sumPositiveHoldingsByCoinGeckoIds(
+        @Param("coinGeckoIds") coinGeckoIds: Set<String>,
+    ): List<CoinGeckoIdQuantity>
 
     fun findAllByPlatform(platform: PlatformEntity): List<CryptoHoldingEntity>
 

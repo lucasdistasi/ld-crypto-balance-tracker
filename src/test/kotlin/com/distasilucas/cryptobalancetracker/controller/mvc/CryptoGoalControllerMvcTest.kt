@@ -5,7 +5,10 @@ import com.distasilucas.cryptobalancetracker.model.CryptoGoal
 import com.distasilucas.cryptobalancetracker.model.CryptoGoalCrypto
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoGoalCommand
 import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoGoalCommand
-import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoGoalRequest
+import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalCryptoResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalValueResponse
+import com.distasilucas.cryptobalancetracker.model.response.PageCryptoGoalResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoGoalService
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.checkUnnecessaryStub
@@ -19,11 +22,14 @@ import org.junit.jupiter.params.ParameterizedTest
 import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
 import org.springframework.http.MediaType.APPLICATION_JSON
 import org.springframework.test.context.junit.jupiter.SpringExtension
 import org.springframework.test.json.JsonCompareMode
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.delete
+import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.patch
 import org.springframework.test.web.servlet.post
 import java.math.BigDecimal
@@ -419,6 +425,150 @@ class CryptoGoalControllerMvcTest {
         """
 
         mockMvc.delete("$ENDPOINT/$invalidId").andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should return paginated goals with defaults and full goal responses`() {
+        val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
+        val goalResponse = CryptoGoalResponse(
+            id = UUID.fromString(GOAL_ID),
+            crypto = CryptoGoalCryptoResponse(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetQuantity = "1.5",
+            currentQuantity = "0.5",
+            completionPercentage = 33.33,
+            remainingQuantity = "1",
+            remainingValue = CryptoGoalValueResponse("50000.00"),
+        )
+        val response = PageCryptoGoalResponse(
+            page = 0,
+            totalPages = 2,
+            totalElements = 11,
+            currentPageSize = 1,
+            hasNextPage = true,
+            hasPreviousPage = false,
+            content = listOf(goalResponse),
+        )
+        val expectedJson = """
+            {
+              "page": 0,
+              "totalPages": 2,
+              "totalElements": 11,
+              "currentPageSize": 1,
+              "hasNextPage": true,
+              "hasPreviousPage": false,
+              "content": [
+                {
+                  "id": "$GOAL_ID",
+                  "crypto": {
+                    "coinGeckoId": "bitcoin",
+                    "coinMarketCapId": 1,
+                    "name": "Bitcoin",
+                    "symbol": "BTC",
+                    "image": "https://example.com/bitcoin.png"
+                  },
+                  "targetQuantity": "1.5",
+                  "currentQuantity": "0.5",
+                  "completionPercentage": 33.33,
+                  "remainingQuantity": "1",
+                  "remainingValue": {
+                    "usd": "50000.00"
+                  }
+                }
+              ]
+            }
+        """
+
+        every { cryptoGoalServiceMock.getGoals(pageable) } returns response
+
+        mockMvc.get(ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoGoalServiceMock.getGoals(pageable) }
+    }
+
+    @Test
+    fun `should return an empty paginated response with 200`() {
+        val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
+        val response = PageCryptoGoalResponse(
+            page = 0,
+            totalPages = 0,
+            totalElements = 0,
+            currentPageSize = 0,
+            hasNextPage = false,
+            hasPreviousPage = false,
+            content = emptyList(),
+        )
+        val expectedJson = """
+            {
+              "page": 0,
+              "totalPages": 0,
+              "totalElements": 0,
+              "currentPageSize": 0,
+              "hasNextPage": false,
+              "hasPreviousPage": false,
+              "content": []
+            }
+        """
+        every { cryptoGoalServiceMock.getGoals(pageable) } returns response
+
+        mockMvc.get(ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoGoalServiceMock.getGoals(pageable) }
+    }
+
+    @Test
+    fun `should reject a negative goal page`() {
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Page must be greater than or equal to zero",
+              "errors": ["Page must be greater than or equal to zero"]
+            }
+        """
+
+        mockMvc.get(ENDPOINT) {
+            param("page", "-1")
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = [4, 101])
+    fun `should reject goal page sizes outside the allowed range`(size: Int) {
+        val validationMessage = if (size < 5) {
+            "Page size must be at least 5"
+        } else {
+            "Page size must not exceed 100"
+        }
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$validationMessage",
+              "errors": ["$validationMessage"]
+            }
+        """
+
+        mockMvc.get(ENDPOINT) {
+            param("size", size.toString())
+        }.andExpect {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
