@@ -48,12 +48,12 @@ const val PRICE_TARGET_NOT_NULL = "Target price cannot be null"
 const val PRICE_TARGET_INVALID = "Target price must be a valid decimal string"
 const val PRICE_TARGET_POSITIVE = "Target price must be greater than zero"
 const val PRICE_TARGET_DIGITS = "Target price must have at most {integer} integer digits and {fraction} fraction digits"
-const val GOAL_PAGE_MIN = 0L
-const val GOAL_PAGE_MIN_MESSAGE = "Page must be greater than or equal to zero"
-const val GOAL_PAGE_SIZE_MIN = 5L
-const val GOAL_PAGE_SIZE_MAX = 100L
-const val GOAL_PAGE_SIZE_MIN_MESSAGE = "Page size must be at least $GOAL_PAGE_SIZE_MIN"
-const val GOAL_PAGE_SIZE_MAX_MESSAGE = "Page size must not exceed $GOAL_PAGE_SIZE_MAX"
+const val PAGE_MIN = 0L
+const val PAGE_MIN_MESSAGE = "Page must be greater than or equal to zero"
+const val PAGE_SIZE_MIN = 5L
+const val PAGE_SIZE_MAX = 100L
+const val PAGE_SIZE_MIN_MESSAGE = "Page size must be at least $PAGE_SIZE_MIN"
+const val PAGE_SIZE_MAX_MESSAGE = "Page size must not exceed $PAGE_SIZE_MAX"
 const val PLATFORM_ID_NOT_NULL = "Platform ID cannot be null"
 
 // Idempotency request header and validation messages.

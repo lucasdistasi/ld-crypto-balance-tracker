@@ -1,9 +1,16 @@
 package com.distasilucas.cryptobalancetracker.controller.swagger
 
+import com.distasilucas.cryptobalancetracker.constants.PAGE_MIN
+import com.distasilucas.cryptobalancetracker.constants.PAGE_MIN_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MAX
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MAX_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MIN
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MIN_MESSAGE
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoPriceTargetRequest
 import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoPriceTargetRequest
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
+import com.distasilucas.cryptobalancetracker.model.response.PageCryptoPriceTargetResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
@@ -12,11 +19,126 @@ import io.swagger.v3.oas.annotations.media.Schema
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
+import jakarta.validation.constraints.Max
+import jakarta.validation.constraints.Min
 import org.springframework.http.ResponseEntity
 import java.util.UUID
 
 @Tag(name = "Crypto Price Target Controller", description = "Endpoints for managing crypto price targets")
 interface CryptoPriceTargetControllerAPI {
+
+    @Operation(summary = "Retrieve crypto price targets for a page")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Requested page of price targets with pagination metadata, ordered by CoinGecko ID and target price ascending",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = PageCryptoPriceTargetResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "page": 0,
+                      "totalPages": 1,
+                      "totalElements": 1,
+                      "currentPageSize": 1,
+                      "hasNextPage": false,
+                      "hasPreviousPage": false,
+                      "content": [
+                        {
+                          "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+                          "crypto": {
+                            "coinGeckoId": "bitcoin",
+                            "coinMarketCapId": 1,
+                            "name": "Bitcoin",
+                            "symbol": "BTC",
+                            "image": "https://example.com/bitcoin.png",
+                            "price": {
+                              "usd": "95000"
+                            }
+                          },
+                          "targetPrice": {
+                            "usd": "100000"
+                          },
+                          "changeToTarget": {
+                            "usd": "5000",
+                            "percentage": 5.26
+                          }
+                        }
+                      ]
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "Page must be non-negative and page size must be between 5 and 100",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Invalid page parameters",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Page must be greater than or equal to zero",
+                      "errors": ["Page must be greater than or equal to zero"]
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Unknown error",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "Crypto data is unavailable or missing for at least one target on this page",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Crypto metadata unavailable",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Crypto metadata unavailable for price target crypto IDs: bitcoin",
+                      "errors": ["Crypto metadata unavailable for price target crypto IDs: bitcoin"]
+                    }
+                """
+            )]
+        )],
+    )
+    fun getPriceTargets(
+        @Parameter(description = "Zero-based page number; defaults to 0", example = "0")
+        @Min(value = PAGE_MIN, message = PAGE_MIN_MESSAGE)
+        page: Int,
+        @Parameter(description = "Page size from 5 to 100; defaults to 10", example = "10")
+        @Min(value = PAGE_SIZE_MIN, message = PAGE_SIZE_MIN_MESSAGE)
+        @Max(value = PAGE_SIZE_MAX, message = PAGE_SIZE_MAX_MESSAGE)
+        size: Int,
+    ): ResponseEntity<PageCryptoPriceTargetResponse>
 
     @Operation(summary = "Create a crypto price target")
     @ApiResponse(

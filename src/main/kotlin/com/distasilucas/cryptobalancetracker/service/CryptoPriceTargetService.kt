@@ -1,13 +1,16 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoPriceTargetEntity
+import com.distasilucas.cryptobalancetracker.mapper.toResponse
 import com.distasilucas.cryptobalancetracker.model.CryptoPriceTarget
 import com.distasilucas.cryptobalancetracker.model.CryptoPriceTargetCrypto
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoPriceTargetCommand
 import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoPriceTargetCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.response.PageCryptoPriceTargetResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoPriceTargetRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.data.domain.Pageable
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
@@ -70,6 +73,44 @@ class CryptoPriceTargetService(
             coinMarketCapId = target.coinMarketCapId,
             targetPrice = target.targetPrice,
             crypto = crypto,
+        )
+    }
+
+    fun getPriceTargets(pageable: Pageable): PageCryptoPriceTargetResponse {
+        val targetsPage = cryptoPriceTargetRepository.findAll(pageable)
+        val targets = targetsPage.content.toList()
+        val content = if (targets.isEmpty()) {
+            emptyList()
+        } else {
+            val coinGeckoIds = targets.map(CryptoPriceTargetEntity::coinGeckoId).toSet()
+            val cryptosById = cryptoService.retrieveAllByIds(coinGeckoIds)
+                .associateBy(CryptoResponse::coingeckoId)
+
+            val missingCryptoIds = coinGeckoIds - cryptosById.keys
+            if (missingCryptoIds.isNotEmpty()) {
+                throwCryptoMetadataUnavailable(missingCryptoIds)
+            }
+
+            targets.map { target ->
+                val crypto = checkNotNull(cryptosById[target.coinGeckoId])
+                buildPriceTarget(
+                    id = target.id,
+                    coinGeckoId = target.coinGeckoId,
+                    coinMarketCapId = target.coinMarketCapId,
+                    targetPrice = target.targetPrice,
+                    crypto = crypto,
+                ).toResponse()
+            }
+        }
+
+        return PageCryptoPriceTargetResponse(
+            page = targetsPage.number,
+            totalPages = targetsPage.totalPages,
+            totalElements = targetsPage.totalElements,
+            currentPageSize = targetsPage.numberOfElements,
+            hasNextPage = targetsPage.hasNext(),
+            hasPreviousPage = targetsPage.hasPrevious(),
+            content = content,
         )
     }
 
@@ -160,5 +201,18 @@ class CryptoPriceTargetService(
                 "A price target already exists for crypto '$coinGeckoId' at the requested price",
             )
         }
+    }
+
+    private fun throwCryptoMetadataUnavailable(coinGeckoIds: Set<String>): Nothing {
+        coinGeckoIds.forEach { coinGeckoId ->
+            log.warn {
+                "Crypto with coingeckoId=$coinGeckoId was not found in ld-crypto-service; " +
+                    "cannot return the crypto price target response"
+            }
+        }
+        throw ResponseStatusException(
+            HttpStatus.BAD_GATEWAY,
+            "Crypto metadata unavailable for price target crypto IDs: ${coinGeckoIds.sorted().joinToString()}",
+        )
     }
 }

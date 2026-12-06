@@ -1,11 +1,11 @@
 package com.distasilucas.cryptobalancetracker.controller
 
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_MIN
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_MIN_MESSAGE
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MAX
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MAX_MESSAGE
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MIN
-import com.distasilucas.cryptobalancetracker.constants.GOAL_PAGE_SIZE_MIN_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.PAGE_MIN
+import com.distasilucas.cryptobalancetracker.constants.PAGE_MIN_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MAX
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MAX_MESSAGE
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MIN
+import com.distasilucas.cryptobalancetracker.constants.PAGE_SIZE_MIN_MESSAGE
 import com.distasilucas.cryptobalancetracker.controller.swagger.CryptoGoalControllerAPI
 import com.distasilucas.cryptobalancetracker.mapper.toCommand
 import com.distasilucas.cryptobalancetracker.mapper.toResponse
@@ -43,11 +43,11 @@ class CryptoGoalController(
     @GetMapping
     override fun getGoals(
         @RequestParam(defaultValue = "0")
-        @Min(value = GOAL_PAGE_MIN, message = GOAL_PAGE_MIN_MESSAGE)
+        @Min(value = PAGE_MIN, message = PAGE_MIN_MESSAGE)
         page: Int,
         @RequestParam(defaultValue = "10")
-        @Min(value = GOAL_PAGE_SIZE_MIN, message = GOAL_PAGE_SIZE_MIN_MESSAGE)
-        @Max(value = GOAL_PAGE_SIZE_MAX, message = GOAL_PAGE_SIZE_MAX_MESSAGE)
+        @Min(value = PAGE_SIZE_MIN, message = PAGE_SIZE_MIN_MESSAGE)
+        @Max(value = PAGE_SIZE_MAX, message = PAGE_SIZE_MAX_MESSAGE)
         size: Int,
     ): ResponseEntity<PageCryptoGoalResponse> {
         val pageable = PageRequest.of(page, size, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
