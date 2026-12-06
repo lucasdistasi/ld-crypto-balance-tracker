@@ -9,12 +9,16 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.dao.DataIntegrityViolationException
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import java.math.BigDecimal
+import java.sql.SQLException
 import java.util.UUID
 
 @ActiveProfiles("postgres-test")
@@ -22,6 +26,9 @@ class CryptoGoalRepositoryPostgresIntegrationTest : AbstractIntegrationTest(), P
 
     @Autowired
     private lateinit var cryptoGoalRepository: CryptoGoalRepository
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
 
     @BeforeEach
     fun setUp() {
@@ -38,6 +45,29 @@ class CryptoGoalRepositoryPostgresIntegrationTest : AbstractIntegrationTest(), P
         assertTrue(goalEntity.isPresent)
         assertThat(goalEntity.get().targetQuantity)
             .isEqualByComparingTo(targetQuantity)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["0", "-1"])
+    fun `should reject a non-positive target quantity at the database level`(targetQuantity: String) {
+        val exception = assertThrows<DataIntegrityViolationException> {
+            jdbcTemplate.update(
+                """
+                    INSERT INTO crypto_goals (id, coingecko_id, coinmarketcap_id, target_quantity)
+                    VALUES (?, ?, ?, ?)
+                """,
+                UUID.randomUUID(),
+                "bitcoin-$targetQuantity",
+                1L,
+                BigDecimal(targetQuantity),
+            )
+        }
+
+        val sqlException = generateSequence(exception.cause) { it.cause }
+            .filterIsInstance<SQLException>()
+            .first()
+        assertThat(sqlException.sqlState).isEqualTo("23514")
+        assertThat(sqlException.message).contains("chk_crypto_goals_target_quantity_positive")
     }
 
     @Test
