@@ -41,4 +41,42 @@ class UpdateCryptoPriceTargetCommandTest {
         assertThat(exception.message)
             .isEqualTo("Target price must have at most 20 integer digits and 18 fraction digits")
     }
+
+    @Test
+    fun `should reject a malformed target price`() {
+        val exception = assertThrows<IllegalArgumentException> {
+            UpdateCryptoPriceTargetCommand.create("1.2.3")
+        }
+
+        assertThat(exception.message).isEqualTo("Target price must be a valid decimal string")
+    }
+
+    @Test
+    fun `should accept a target price at the integer and fraction digit limits`() {
+        val targetPrice = "99999999999999999999.123456789012345678"
+
+        val command = UpdateCryptoPriceTargetCommand.create(targetPrice)
+
+        assertThat(command.targetPrice).isEqualByComparingTo(targetPrice)
+    }
+
+    @Test
+    fun `should reject a target price with too many integer digits`() {
+        val exception = assertThrows<IllegalArgumentException> {
+            UpdateCryptoPriceTargetCommand.create("100000000000000000000")
+        }
+
+        assertThat(exception.message)
+            .isEqualTo("Target price must have at most 20 integer digits and 18 fraction digits")
+    }
+
+    @Test
+    fun `should reject invalid directly constructed command beyond the fraction digit limit`() {
+        val exception = assertThrows<IllegalArgumentException> {
+            UpdateCryptoPriceTargetCommand(BigDecimal("0.0000000000000000001"))
+        }
+
+        assertThat(exception.message)
+            .isEqualTo("Target price must have at most 20 integer digits and 18 fraction digits")
+    }
 }

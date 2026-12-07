@@ -3,7 +3,9 @@ package com.distasilucas.cryptobalancetracker.mapper
 import com.distasilucas.cryptobalancetracker.model.CryptoPriceTarget
 import com.distasilucas.cryptobalancetracker.model.CryptoPriceTargetCrypto
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoPriceTargetCommand
+import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoPriceTargetCommand
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoPriceTargetRequest
+import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoPriceTargetRequest
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetCurrentPriceResponse
@@ -35,6 +37,13 @@ class CryptoPriceTargetMapperTest {
                 targetPrice = BigDecimal("100000.00"),
             )
         )
+    }
+
+    @Test
+    fun `should map update request to command`() {
+        val request = UpdateCryptoPriceTargetRequest(targetPrice = "120000.00")
+
+        assertThat(request.toCommand()).isEqualTo(UpdateCryptoPriceTargetCommand(BigDecimal("120000.00")))
     }
 
     @Test

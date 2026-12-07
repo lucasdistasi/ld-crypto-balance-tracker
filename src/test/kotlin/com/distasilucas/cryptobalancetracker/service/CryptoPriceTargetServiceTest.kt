@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoPriceTarg
 import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoPriceTargetCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
+import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
 import com.distasilucas.cryptobalancetracker.repository.CryptoPriceTargetRepository
 import io.mockk.every
 import io.mockk.mockk
@@ -184,6 +185,24 @@ class CryptoPriceTargetServiceTest {
     }
 
     @Test
+    fun `should not persist target when saving crypto fails`() {
+        every { cryptoPriceTargetRepository.countByCoinGeckoId("bitcoin") } returns 0L
+        every {
+            cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPrice("bitcoin", BigDecimal("100000.00"))
+        } returns false
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse()
+        every {
+            cryptoService.saveCrypto("bitcoin", 1L)
+        } throws ResponseStatusException(HttpStatus.BAD_GATEWAY, "Crypto service unavailable")
+
+        assertThrows<ResponseStatusException> {
+            cryptoPriceTargetService.savePriceTarget(command)
+        }
+
+        verify(exactly = 0) { cryptoPriceTargetRepository.save(any()) }
+    }
+
+    @Test
     fun `should retrieve a target by ID and calculate current price changes`() {
         val targetId = UUID.randomUUID()
         val target = priceTarget(targetId)
@@ -206,6 +225,22 @@ class CryptoPriceTargetServiceTest {
         }
         verify(exactly = 0) { cryptoPriceTargetRepository.save(any()) }
         verify(exactly = 0) { cryptoService.saveCrypto(any(), any()) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["invalid", "0", "-1"])
+    fun `should return unavailable valuation for an invalid or non-positive price by ID`(price: String) {
+        val targetId = UUID.randomUUID()
+
+        every { cryptoPriceTargetRepository.findById(targetId) } returns Optional.of(priceTarget(targetId))
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = price)
+
+        val result = cryptoPriceTargetService.getPriceTargetById(targetId)
+
+        assertThat(result.currentPriceUsd).isNull()
+        assertThat(result.changeToTargetUsd).isNull()
+        assertThat(result.changeToTargetPercentage).isNull()
+        assertThat(result.usdPriceAvailable).isFalse()
     }
 
     @Test
@@ -244,6 +279,26 @@ class CryptoPriceTargetServiceTest {
         }
         verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
         verify(exactly = 0) { cryptoPriceTargetRepository.save(any()) }
+    }
+
+    @Test
+    fun `should retain a paginated target and mark its invalid price valuation unavailable`() {
+        val targetId = UUID.randomUUID()
+        val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId", "targetPrice"))
+
+        every {
+            cryptoPriceTargetRepository.findAll(pageable)
+        } returns PageImpl(listOf(priceTarget(targetId)), pageable, 1)
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = "invalid"))
+
+        val response = cryptoPriceTargetService.getPriceTargets(pageable)
+
+        assertThat(response.content).hasSize(1)
+        assertThat(response.content.single().id).isEqualTo(targetId)
+        assertThat(response.content.single().crypto.price.usd).isNull()
+        assertThat(response.content.single().crypto.valuationStatus).isEqualTo(CryptoValuationStatus.UNAVAILABLE)
+        assertThat(response.content.single().changeToTarget.usd).isNull()
+        assertThat(response.content.single().changeToTarget.percentage).isNull()
     }
 
     @Test

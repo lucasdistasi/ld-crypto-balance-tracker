@@ -8,12 +8,16 @@ import org.assertj.core.api.Assertions.assertThatCode
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
+import org.junit.jupiter.params.ParameterizedTest
+import org.junit.jupiter.params.provider.ValueSource
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.data.domain.PageRequest
 import org.springframework.data.domain.Sort
 import org.springframework.dao.DataIntegrityViolationException
+import org.springframework.jdbc.core.JdbcTemplate
 import org.springframework.test.context.ActiveProfiles
 import java.math.BigDecimal
+import java.sql.SQLException
 import java.util.UUID
 
 @ActiveProfiles("postgres-test")
@@ -21,6 +25,9 @@ class CryptoPriceTargetRepositoryPostgresIntegrationTest : AbstractIntegrationTe
 
     @Autowired
     private lateinit var cryptoPriceTargetRepository: CryptoPriceTargetRepository
+
+    @Autowired
+    private lateinit var jdbcTemplate: JdbcTemplate
 
     @BeforeEach
     fun setUp() {
@@ -36,6 +43,29 @@ class CryptoPriceTargetRepositoryPostgresIntegrationTest : AbstractIntegrationTe
 
         assertThat(loaded).isPresent
         assertThat(loaded.get().targetPrice).isEqualByComparingTo(targetPrice)
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["0", "-1"])
+    fun `should reject a non-positive target price at the database level`(targetPrice: String) {
+        val exception = assertThrows<DataIntegrityViolationException> {
+            jdbcTemplate.update(
+                """
+                    INSERT INTO crypto_price_targets (id, coingecko_id, coinmarketcap_id, target_price)
+                    VALUES (?, ?, ?, ?)
+                """,
+                UUID.randomUUID(),
+                "bitcoin-$targetPrice",
+                1L,
+                BigDecimal(targetPrice),
+            )
+        }
+
+        val sqlException = generateSequence(exception.cause) { it.cause }
+            .filterIsInstance<SQLException>()
+            .first()
+        assertThat(sqlException.sqlState).isEqualTo("23514")
+        assertThat(sqlException.message).contains("chk_crypto_price_targets_target_price_positive")
     }
 
     @Test
