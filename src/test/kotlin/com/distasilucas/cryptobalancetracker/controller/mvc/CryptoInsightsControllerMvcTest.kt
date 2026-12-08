@@ -15,6 +15,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceR
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsValuationResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
+import com.distasilucas.cryptobalancetracker.model.response.InsightsSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptoInsightResponse
@@ -28,6 +29,13 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfo
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptosResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryBalancesResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryChange24hResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryCurrencyChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryPercentageChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryTopPerformerResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryTopPerformers24hResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryTotalBalanceResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoInsightsService
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.checkUnnecessaryStub
@@ -47,6 +55,7 @@ import java.math.BigDecimal
 import java.util.UUID
 
 private const val TOP_CRYPTOS_ENDPOINT = "/v1/top-cryptos"
+private const val INSIGHTS_SUMMARY_ENDPOINT = "/v1/insights"
 private const val CRYPTO_CHANGES_ENDPOINT = "/v1/cryptos/change"
 private const val ALL_CRYPTO_INSIGHTS_ENDPOINT = "/v1/insights/cryptos"
 private const val CRYPTO_DISTRIBUTION_ENDPOINT = "/v1/insights/cryptos/balances"
@@ -70,6 +79,91 @@ class CryptoInsightsControllerMvcTest {
     fun enforceStrictMocking() {
         confirmVerified(cryptoInsightsService)
         checkUnnecessaryStub(cryptoInsightsService)
+    }
+
+    @Test
+    fun `should return the portfolio insights summary`() {
+        val response = InsightsSummaryResponse(
+            balances = SummaryBalancesResponse(
+                total = SummaryTotalBalanceResponse(usd = "320.10", btc = null),
+                liquidity = "84.00",
+            ),
+            change24h = SummaryChange24hResponse(
+                usd = SummaryCurrencyChangeResponse("25.00", 8.47),
+                btc = null,
+            ),
+            topPerformers24h = SummaryTopPerformers24hResponse(
+                best = SummaryTopPerformerResponse(
+                    id = "solana",
+                    name = "Solana",
+                    symbol = "SOL",
+                    image = "https://example.com/sol.png",
+                    price = CryptoInsightsPriceResponse("142.50"),
+                    change24h = SummaryPercentageChangeResponse(5.65),
+                ),
+                worst = SummaryTopPerformerResponse(
+                    id = "ethereum",
+                    name = "Ethereum",
+                    symbol = "ETH",
+                    image = "https://example.com/eth.png",
+                    price = CryptoInsightsPriceResponse("3120.40"),
+                    change24h = SummaryPercentageChangeResponse(-1.42),
+                ),
+            ),
+        )
+        val expectedJson = """
+            {
+              "balances": {
+                "total": {
+                  "usd": "320.10",
+                  "btc": null
+                },
+                "liquidity": "84.00"
+              },
+              "change24h": {
+                "usd": {
+                  "amount": "25.00",
+                  "percentage": 8.47
+                },
+                "btc": null
+              },
+              "topPerformers24h": {
+                "best": {
+                  "id": "solana",
+                  "name": "Solana",
+                  "symbol": "SOL",
+                  "image": "https://example.com/sol.png",
+                  "price": {
+                    "usd": "142.50"
+                  },
+                  "change24h": {
+                    "percentage": 5.65
+                  }
+                },
+                "worst": {
+                  "id": "ethereum",
+                  "name": "Ethereum",
+                  "symbol": "ETH",
+                  "image": "https://example.com/eth.png",
+                  "price": {
+                    "usd": "3120.40"
+                  },
+                  "change24h": {
+                    "percentage": -1.42
+                  }
+                }
+              }
+            }
+        """
+
+        every { cryptoInsightsService.retrieveInsightsSummary() } returns response
+
+        mockMvc.get(INSIGHTS_SUMMARY_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrieveInsightsSummary() }
     }
 
     @Test

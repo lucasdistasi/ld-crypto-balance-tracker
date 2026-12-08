@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRequest
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import com.distasilucas.cryptobalancetracker.service.external.CryptoServiceClient
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
@@ -19,6 +20,9 @@ class CryptoService(
 
     fun retrieveAllByIds(ids: Set<String>): List<CryptoResponse> =
         cryptoServiceClient.retrieveAllByIds(ids)
+
+    fun retrieveTopPerformers24h(ids: Set<String>): TopPerformers24hResponse =
+        cryptoServiceClient.retrieveTopPerformers24h(ids)
 
     fun saveCrypto(coingeckoId: String, coinMarketCapId: Long) {
         val cryptoRequest = CryptoRequest(coingeckoId, coinMarketCapId)
