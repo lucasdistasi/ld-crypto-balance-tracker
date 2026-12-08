@@ -1,9 +1,11 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
+import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
+import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoPriceChangeResponse
@@ -22,8 +24,8 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsValuat
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformsOthersInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
+import com.distasilucas.cryptobalancetracker.model.response.InsightsSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptoInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptosOthersInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionBalanceResponse
@@ -33,9 +35,16 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformDistribution
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryBalancesResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryChange24hResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryCurrencyChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryPercentageChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryTopPerformerResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryTopPerformers24hResponse
+import com.distasilucas.cryptobalancetracker.model.response.SummaryTotalBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
-import com.distasilucas.cryptobalancetracker.model.response.TopCryptosResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
+import com.distasilucas.cryptobalancetracker.repository.DateBalanceRepository
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -45,20 +54,184 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
-import java.util.*
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
+import java.util.UUID
 
 class CryptoInsightsServiceTest {
 
     private val cryptoHoldingRepository = mockk<CryptoHoldingRepository>()
     private val cryptoService = mockk<CryptoService>()
     private val platformService = mockk<PlatformService>()
-    private val cryptoInsightsService = CryptoInsightsService(cryptoHoldingRepository, cryptoService, platformService)
+    private val dateBalanceRepository = mockk<DateBalanceRepository>()
+    private val clock = Clock.fixed(Instant.parse("2026-12-06T12:00:00Z"), ZoneOffset.UTC)
+    private val cryptoInsightsService = CryptoInsightsService(
+        cryptoHoldingRepository,
+        cryptoService,
+        platformService,
+        dateBalanceRepository,
+        clock,
+    )
 
     private val platform = PlatformEntity(
         UUID.fromString("123e4567-e89b-12d3-a456-426614174000"),
         "BINANCE",
         "CEX",
     )
+
+    @Test
+    fun `should return summary using stored total and aggregate stablecoin liquidity`() {
+        val today = LocalDate.now(clock)
+        val yesterday = today.minusDays(1)
+        val holdings = listOf(
+            holding("bitcoin", 1, "0.1", platform),
+            holding("tether", 825, "60", platform),
+            holding("tether", 825, "40", PlatformEntity(UUID.randomUUID(), "LEDGER", "WALLET")),
+            holding("solana", 5426, "2", platform),
+            holding("ethereum", 1027, "1", platform),
+        )
+        val ids = setOf("bitcoin", "tether", "solana", "ethereum")
+        val solana = crypto("solana", "SOL", "142.50", 5.65).copy(
+            name = "Solana",
+            image = "https://example.com/sol.png",
+        )
+        val ethereum = crypto("ethereum", "ETH", "3120.40", -1.42).copy(
+            name = "Ethereum",
+            image = "https://example.com/eth.png",
+        )
+
+        every { cryptoHoldingRepository.findAll() } returns holdings
+        every { cryptoService.retrieveAllByIds(ids) } returns listOf(
+            crypto("bitcoin", "BTC", "50000"),
+            crypto("tether", "USDT", "1.00").copy(name = "Tether", stablecoin = true),
+            solana,
+            ethereum,
+        )
+        every { cryptoService.retrieveTopPerformers24h(ids) } returns TopPerformers24hResponse(solana, ethereum)
+        every { dateBalanceRepository.findByDate(today) } returns
+            com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity(
+                date = today,
+                balance = BigDecimal("320.10"),
+            )
+        every { dateBalanceRepository.findByDate(yesterday) } returns
+            com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity(
+                date = yesterday,
+                balance = BigDecimal("295.10"),
+            )
+
+        val result = cryptoInsightsService.retrieveInsightsSummary()
+
+        assertThat(result).isEqualTo(
+            InsightsSummaryResponse(
+                balances = SummaryBalancesResponse(
+                    total = SummaryTotalBalanceResponse(usd = "320.10", btc = null),
+                    liquidity = "100.00",
+                ),
+                change24h = SummaryChange24hResponse(
+                    usd = SummaryCurrencyChangeResponse(amount = "25.00", percentage = 8.47),
+                    btc = null,
+                ),
+                topPerformers24h = SummaryTopPerformers24hResponse(
+                    best = SummaryTopPerformerResponse(
+                        id = "solana",
+                        name = "Solana",
+                        symbol = "SOL",
+                        image = "https://example.com/sol.png",
+                        price = CryptoInsightsPriceResponse("142.50"),
+                        change24h = SummaryPercentageChangeResponse(5.65),
+                    ),
+                    worst = SummaryTopPerformerResponse(
+                        id = "ethereum",
+                        name = "Ethereum",
+                        symbol = "ETH",
+                        image = "https://example.com/eth.png",
+                        price = CryptoInsightsPriceResponse("3120.40"),
+                        change24h = SummaryPercentageChangeResponse(-1.42),
+                    ),
+                ),
+            ),
+        )
+        verify(exactly = 1) { cryptoService.retrieveAllByIds(ids) }
+        verify(exactly = 1) { cryptoService.retrieveTopPerformers24h(ids) }
+    }
+
+    @Test
+    fun `should return zero balances and null changes and performers for an empty portfolio`() {
+        val today = LocalDate.now(clock)
+        val yesterday = today.minusDays(1)
+        every { cryptoHoldingRepository.findAll() } returns emptyList()
+        every { dateBalanceRepository.findByDate(today) } returns null
+        every { dateBalanceRepository.findByDate(yesterday) } returns null
+
+        val result = cryptoInsightsService.retrieveInsightsSummary()
+
+        assertThat(result).isEqualTo(
+            InsightsSummaryResponse(
+                balances = SummaryBalancesResponse(
+                    total = SummaryTotalBalanceResponse(usd = "0.00", btc = null),
+                    liquidity = "0.00",
+                ),
+                change24h = SummaryChange24hResponse(usd = null, btc = null),
+                topPerformers24h = SummaryTopPerformers24hResponse(best = null, worst = null),
+            ),
+        )
+        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+        verify(exactly = 0) { cryptoService.retrieveTopPerformers24h(any()) }
+    }
+
+    @Test
+    fun `should return null change when yesterday balance is missing`() {
+        val today = LocalDate.now(clock)
+        val id = setOf("bitcoin")
+
+        every { cryptoHoldingRepository.findAll() } returns listOf(holding("bitcoin", 1, "1", platform))
+        every { cryptoService.retrieveAllByIds(id) } returns listOf(crypto("bitcoin", "BTC", "50000"))
+        every {
+            cryptoService.retrieveTopPerformers24h(id)
+        } returns TopPerformers24hResponse(best = null, worst = null)
+        every {
+            dateBalanceRepository.findByDate(today)
+        } returns DateBalanceEntity(date = today, balance = BigDecimal("50000"))
+        every { dateBalanceRepository.findByDate(today.minusDays(1)) } returns null
+
+        val result = cryptoInsightsService.retrieveInsightsSummary()
+
+        assertThat(result.balances.total.usd).isEqualTo("50000.00")
+        assertThat(result.change24h.usd).isNull()
+    }
+
+    @Test
+    fun `should return partial total and null liquidity when stablecoin price is unavailable`() {
+        val today = LocalDate.now(clock)
+        val yesterday = today.minusDays(1)
+        val ids = setOf("bitcoin", "tether")
+
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns listOf(
+            holding("bitcoin", 1, "0.1", platform),
+            holding("tether", 825, "100", platform),
+        )
+        every {
+            cryptoService.retrieveAllByIds(ids)
+        } returns listOf(
+            crypto("bitcoin", "BTC", "50000"),
+            crypto("tether", "USDT", "invalid").copy(name = "Tether", stablecoin = true),
+        )
+        every {
+            cryptoService.retrieveTopPerformers24h(ids)
+        } returns TopPerformers24hResponse(best = null, worst = null)
+        every { dateBalanceRepository.findByDate(today) } returns null
+        every { dateBalanceRepository.findByDate(yesterday) } returns null
+
+        val result = cryptoInsightsService.retrieveInsightsSummary()
+
+        assertThat(result.balances.total.usd).isEqualTo("5000.00")
+        assertThat(result.balances.liquidity).isNull()
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
+    }
 
     @Test
     fun `should aggregate holdings across platforms and return cryptos in USD balance order`() {
@@ -177,7 +350,7 @@ class CryptoInsightsServiceTest {
         } returns listOf(
             crypto("bitcoin", "BTC", "100000").copy(name = "Bitcoin", image = "https://example.com/bitcoin.png"),
             crypto("ethereum", "ETH", "3000").copy(name = "Ethereum"),
-            crypto("tether", "USDT", "1").copy(name = "Tether", isStablecoin = true),
+            crypto("tether", "USDT", "1").copy(name = "Tether", stablecoin = true),
             crypto("invalid", "BAD", "not-a-price", change24h = 1.5)
                 .copy(
                     name = "Invalid Coin",
@@ -1203,6 +1376,6 @@ class CryptoInsightsServiceTest {
         image = null,
         price = price,
         priceChange = PriceChange(0.0, change24h, 0.0, 0.0),
-        isStablecoin = false,
+        stablecoin = false,
     )
 }

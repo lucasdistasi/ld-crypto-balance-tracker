@@ -103,7 +103,7 @@ class CryptoServiceTest {
 
     @Test
     fun `should throw bad request when crypto is not a stablecoin`() {
-        every { cryptoServiceClientMock.retrieveCrypto("bitcoin") } returns cryptoResponse(isStablecoin = false)
+        every { cryptoServiceClientMock.retrieveCrypto("bitcoin") } returns cryptoResponse(stablecoin = false)
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoService.validateIsStablecoin("bitcoin")
@@ -115,7 +115,7 @@ class CryptoServiceTest {
 
     @Test
     fun `should validate stored non-stablecoin`() {
-        every { cryptoServiceClientMock.retrieveCrypto("bitcoin") } returns cryptoResponse(isStablecoin = false)
+        every { cryptoServiceClientMock.retrieveCrypto("bitcoin") } returns cryptoResponse(stablecoin = false)
 
         cryptoService.validateIsNotStablecoin("bitcoin")
 
@@ -134,13 +134,13 @@ class CryptoServiceTest {
         assertThat(exception.reason).isEqualTo("Crypto with id 'tether' is a stablecoin")
     }
 
-    private fun cryptoResponse(isStablecoin: Boolean = true) = CryptoResponse(
+    private fun cryptoResponse(stablecoin: Boolean = true) = CryptoResponse(
         name = "Tether",
         coingeckoId = "tether",
         symbol = "USDT",
         image = "usdt.png",
         price = "1.00",
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
-        isStablecoin = isStablecoin,
+        stablecoin = stablecoin,
     )
 }

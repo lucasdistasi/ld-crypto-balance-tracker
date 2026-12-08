@@ -5,8 +5,10 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
+import com.distasilucas.cryptobalancetracker.constants.TOP_24H_PERFORMERS_CACHE
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
+import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
 import io.mockk.mockk
@@ -23,6 +25,7 @@ import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 import org.springframework.web.util.UriBuilder
+import tools.jackson.databind.ObjectMapper
 import java.net.URI
 import java.util.function.Function
 
@@ -37,13 +40,21 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
     @Autowired
     private lateinit var cacheManager: CacheManager
 
+    @Autowired
+    private lateinit var objectMapper: ObjectMapper
+
     private val requestHeadersSpecMock = mockk<RestClient.RequestHeadersUriSpec<*>>()
     private val responseMock = mockk<RestClient.ResponseSpec>()
 
     @AfterEach
     fun clearCaches() {
-        listOf(CRYPTO_BY_ID_CACHE, CRYPTO_BY_IDS_CACHE, CRYPTOS_BY_IDS_CACHE, TOP_24H_GAINER_CACHE)
-            .forEach { cacheManager.getCache(it)?.invalidate() }
+        listOf(
+            CRYPTO_BY_ID_CACHE,
+            CRYPTO_BY_IDS_CACHE,
+            CRYPTOS_BY_IDS_CACHE,
+            TOP_24H_GAINER_CACHE,
+            TOP_24H_PERFORMERS_CACHE,
+        ).forEach { cacheManager.getCache(it)?.invalidate() }
     }
 
     @Test
@@ -59,6 +70,30 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
         assertThat(cryptoServiceClient.retrieveCrypto("bitcoin")).isEqualTo(expected)
 
         verify(exactly = 1) { cryptoServiceRestClientMock.get() }
+    }
+
+    @Test
+    fun `should deserialize stablecoin from ld-crypto-service wire field`() {
+        val json = """
+            {
+              "name": "Tether",
+              "id": "tether",
+              "symbol": "USDT",
+              "image": null,
+              "price": "1.00",
+              "priceChange": {
+                "changePercentageIn1h": 0.0,
+                "changePercentageIn24h": 0.0,
+                "changePercentageIn7d": 0.0,
+                "changePercentageIn30d": 0.0
+              },
+              "stablecoin": true
+            }
+        """
+
+        val result = objectMapper.readValue(json, CryptoResponse::class.java)
+
+        assertThat(result.stablecoin).isTrue()
     }
 
     @Test
@@ -172,6 +207,26 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
         verify(exactly = 1) { cryptoServiceRestClientMock.get() }
     }
 
+    @Test
+    fun `should cache top performers regardless of set order`() {
+        val expected = TopPerformers24hResponse(
+            best = cryptoResponse("solana"),
+            worst = cryptoResponse("ethereum"),
+        )
+
+        every { cryptoServiceRestClientMock.get() } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>()) } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.retrieve() } returns responseMock
+        every { responseMock.body<TopPerformers24hResponse>() } returns expected
+
+        assertThat(cryptoServiceClient.retrieveTopPerformers24h(linkedSetOf("bitcoin", "ethereum")))
+            .isEqualTo(expected)
+        assertThat(cryptoServiceClient.retrieveTopPerformers24h(linkedSetOf("ethereum", "bitcoin")))
+            .isEqualTo(expected)
+
+        verify(exactly = 1) { cryptoServiceRestClientMock.get() }
+    }
+
     private fun cryptoResponse(
         id: String,
         symbol: String = id,
@@ -187,6 +242,6 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
             changePercentageIn7d = 5.0,
             changePercentageIn30d = 12.0,
         ),
-        isStablecoin = false,
+        stablecoin = false,
     )
 }

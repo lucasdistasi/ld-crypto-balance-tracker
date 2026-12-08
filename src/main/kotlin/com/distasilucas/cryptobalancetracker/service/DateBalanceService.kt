@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.constants.BALANCE_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
+import com.distasilucas.cryptobalancetracker.constants.INSIGHTS_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.model.DateRange
@@ -84,6 +85,7 @@ class DateBalanceService(
         evict = [
             CacheEvict(cacheNames = [BALANCE_SUMMARY_CACHE], allEntries = true),
             CacheEvict(cacheNames = [DATE_BALANCE_RANGE_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [INSIGHTS_SUMMARY_CACHE], allEntries = true),
         ],
     )
     fun upsertTodayBalance() {

@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsRes
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.InsightsSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
@@ -22,6 +23,10 @@ import java.util.UUID
 class CryptoInsightsController(
     private val cryptoInsightsService: CryptoInsightsService,
 ) : CryptoInsightsControllerAPI {
+
+    @GetMapping("/insights")
+    override fun retrieveInsightsSummary(): ResponseEntity<InsightsSummaryResponse> =
+        ResponseEntity.ok(cryptoInsightsService.retrieveInsightsSummary())
 
     @GetMapping("/top-cryptos")
     override fun retrieveTopCryptos(): ResponseEntity<TopCryptosResponse> =

@@ -270,6 +270,6 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
         image = null,
         price = "1.00",
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
-        isStablecoin = true,
+        stablecoin = true,
     )
 }

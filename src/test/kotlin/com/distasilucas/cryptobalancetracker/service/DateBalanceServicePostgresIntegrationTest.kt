@@ -122,6 +122,6 @@ class DateBalanceServicePostgresIntegrationTest : AbstractIntegrationTest(), Pos
         image = null,
         price = price,
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
-        isStablecoin = false,
+        stablecoin = false,
     )
 }

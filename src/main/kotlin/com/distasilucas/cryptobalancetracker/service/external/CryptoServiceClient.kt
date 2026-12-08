@@ -4,8 +4,10 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
+import com.distasilucas.cryptobalancetracker.constants.TOP_24H_PERFORMERS_CACHE
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRequest
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.core.ParameterizedTypeReference
@@ -164,6 +166,33 @@ class CryptoServiceClient(
             }
             .retrieve()
             .body<CryptoResponse>()
+    }
+
+    /**
+     * GET `/v1/cryptos/top-performers-24h?ids=...`. Returns the best and worst priced non-stablecoin
+     * performers among the stored CoinGecko IDs.
+     */
+    @Cacheable(
+        cacheNames = [TOP_24H_PERFORMERS_CACHE],
+        key = "#ids.stream().sorted().toList().toString()",
+        sync = true,
+    )
+    fun retrieveTopPerformers24h(ids: Set<String>): TopPerformers24hResponse {
+        log.debug { "Retrieving best and worst 24h performers from ld-crypto-service for ids=$ids" }
+
+        if (ids.isEmpty()) {
+            return TopPerformers24hResponse(best = null, worst = null)
+        }
+
+        return cryptoServiceRestClient.get()
+            .uri {
+                val uriBuilder = it.path("/v1/cryptos/top-performers-24h")
+                uriBuilder.queryParam("ids", ids.joinToString(","))
+                uriBuilder.build()
+            }
+            .retrieve()
+            .body<TopPerformers24hResponse>()
+            ?: throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unexpected empty response")
     }
 
     /** Extracts the downstream error detail, falling back to its HTTP status text if unavailable. */
