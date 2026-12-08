@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.service.external
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRequest
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
+import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import io.mockk.Called
 import io.mockk.every
 import io.mockk.mockk
@@ -539,6 +540,48 @@ class CryptoServiceClientTest {
         val result = cryptoServiceClient.retrieveTop24hGainer(setOf("bitcoin", "ethereum"))
 
         assertThat(result).isNull()
+    }
+
+    @Test
+    fun `should return top performers from ld-crypto-service`() {
+        val best = cryptoResponseFixture(id = "solana", name = "Solana", symbol = "sol", price = "142.50")
+        val worst = cryptoResponseFixture(id = "ethereum", name = "Ethereum", symbol = "eth", price = "3120.40")
+        val expected = TopPerformers24hResponse(best, worst)
+        val uriFunctionSlot = slot<Function<UriBuilder, URI>>()
+
+        every { restClientMock.get() } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.uri(capture(uriFunctionSlot)) } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.retrieve() } returns responseMock
+        every { responseMock.body<TopPerformers24hResponse>() } returns expected
+
+        val result = cryptoServiceClient.retrieveTopPerformers24h(linkedSetOf("bitcoin", "ethereum"))
+        val builtUri = uriFunctionSlot.captured.apply(UriComponentsBuilder.newInstance())
+
+        assertThat(result).isEqualTo(expected)
+        assertThat(builtUri.toString())
+            .isEqualTo("/v1/cryptos/top-performers-24h?ids=bitcoin,ethereum")
+    }
+
+    @Test
+    fun `should return null performers for an empty id set without calling downstream`() {
+        val result = cryptoServiceClient.retrieveTopPerformers24h(emptySet())
+
+        assertThat(result).isEqualTo(TopPerformers24hResponse(best = null, worst = null))
+        verify { restClientMock wasNot Called }
+    }
+
+    @Test
+    fun `should fail when downstream top performers response body is empty`() {
+        every { restClientMock.get() } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>()) } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.retrieve() } returns responseMock
+        every { responseMock.body<TopPerformers24hResponse>() } returns null
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoServiceClient.retrieveTopPerformers24h(setOf("bitcoin"))
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
     }
 
     private fun cryptoResponseFixture(

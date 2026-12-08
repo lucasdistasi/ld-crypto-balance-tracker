@@ -17,9 +17,11 @@ import com.distasilucas.cryptobalancetracker.constants.PLATFORM_DISTRIBUTION_CAC
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_BALANCE_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
+import com.distasilucas.cryptobalancetracker.constants.TOP_24H_PERFORMERS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
@@ -77,6 +79,7 @@ class RedisCacheConfig {
         CRYPTO_BY_IDS_CACHE to cacheConfig<CryptoResponse>(objectMapper),
         CRYPTOS_BY_IDS_CACHE to cacheConfig<List<CryptoResponse>>(objectMapper),
         TOP_24H_GAINER_CACHE to cacheConfig<CryptoResponse>(objectMapper),
+        TOP_24H_PERFORMERS_CACHE to cacheConfig<TopPerformers24hResponse>(objectMapper, Duration.ofSeconds(150)),
         CRYPTO_TRANSACTION_HOLDINGS_CACHE to cacheConfig<CryptoTransactionHoldings>(
             objectMapper,
             Duration.ofMinutes(5)

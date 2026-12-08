@@ -5,8 +5,10 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
+import com.distasilucas.cryptobalancetracker.constants.TOP_24H_PERFORMERS_CACHE
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
+import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
 import io.mockk.mockk
@@ -42,8 +44,13 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
 
     @AfterEach
     fun clearCaches() {
-        listOf(CRYPTO_BY_ID_CACHE, CRYPTO_BY_IDS_CACHE, CRYPTOS_BY_IDS_CACHE, TOP_24H_GAINER_CACHE)
-            .forEach { cacheManager.getCache(it)?.invalidate() }
+        listOf(
+            CRYPTO_BY_ID_CACHE,
+            CRYPTO_BY_IDS_CACHE,
+            CRYPTOS_BY_IDS_CACHE,
+            TOP_24H_GAINER_CACHE,
+            TOP_24H_PERFORMERS_CACHE,
+        ).forEach { cacheManager.getCache(it)?.invalidate() }
     }
 
     @Test
@@ -168,6 +175,26 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
 
         assertThat(cryptoServiceClient.retrieveTop24hGainer(ids)).isEqualTo(expected)
         assertThat(cryptoServiceClient.retrieveTop24hGainer(linkedSetOf("ethereum", "bitcoin"))).isEqualTo(expected)
+
+        verify(exactly = 1) { cryptoServiceRestClientMock.get() }
+    }
+
+    @Test
+    fun `should cache top performers regardless of set order`() {
+        val expected = TopPerformers24hResponse(
+            best = cryptoResponse("solana"),
+            worst = cryptoResponse("ethereum"),
+        )
+
+        every { cryptoServiceRestClientMock.get() } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>()) } returns requestHeadersSpecMock
+        every { requestHeadersSpecMock.retrieve() } returns responseMock
+        every { responseMock.body<TopPerformers24hResponse>() } returns expected
+
+        assertThat(cryptoServiceClient.retrieveTopPerformers24h(linkedSetOf("bitcoin", "ethereum")))
+            .isEqualTo(expected)
+        assertThat(cryptoServiceClient.retrieveTopPerformers24h(linkedSetOf("ethereum", "bitcoin")))
+            .isEqualTo(expected)
 
         verify(exactly = 1) { cryptoServiceRestClientMock.get() }
     }
