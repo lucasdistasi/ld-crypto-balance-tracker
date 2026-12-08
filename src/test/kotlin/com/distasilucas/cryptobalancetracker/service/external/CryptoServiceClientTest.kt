@@ -400,7 +400,7 @@ class CryptoServiceClientTest {
 
     @Test
     fun `retrieveCryptoByIds should return crypto when ld-crypto-service returns 200`() {
-        val expectedResponse = cryptoResponseFixture(id = "tether", name = "Tether", symbol = "usdt", price = "1.00", isStablecoin = true)
+        val expectedResponse = cryptoResponseFixture(id = "tether", name = "Tether", symbol = "usdt", price = "1.00", stablecoin = true)
         val uriFunctionSlot = slot<Function<UriBuilder, URI>>()
 
         every { restClientMock.get() } returns requestHeadersSpecMock
@@ -589,7 +589,7 @@ class CryptoServiceClientTest {
         name: String = "Bitcoin",
         symbol: String = "btc",
         price: String = "50000.00",
-        isStablecoin: Boolean = false
+        stablecoin: Boolean = false
     ) = CryptoResponse(
         name = name,
         coingeckoId = id,
@@ -602,6 +602,6 @@ class CryptoServiceClientTest {
             changePercentageIn7d = 5.0,
             changePercentageIn30d = 12.0
         ),
-        isStablecoin = isStablecoin
+        stablecoin = stablecoin
     )
 }

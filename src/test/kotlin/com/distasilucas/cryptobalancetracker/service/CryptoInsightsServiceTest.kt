@@ -177,7 +177,7 @@ class CryptoInsightsServiceTest {
         } returns listOf(
             crypto("bitcoin", "BTC", "100000").copy(name = "Bitcoin", image = "https://example.com/bitcoin.png"),
             crypto("ethereum", "ETH", "3000").copy(name = "Ethereum"),
-            crypto("tether", "USDT", "1").copy(name = "Tether", isStablecoin = true),
+            crypto("tether", "USDT", "1").copy(name = "Tether", stablecoin = true),
             crypto("invalid", "BAD", "not-a-price", change24h = 1.5)
                 .copy(
                     name = "Invalid Coin",
@@ -1203,6 +1203,6 @@ class CryptoInsightsServiceTest {
         image = null,
         price = price,
         priceChange = PriceChange(0.0, change24h, 0.0, 0.0),
-        isStablecoin = false,
+        stablecoin = false,
     )
 }

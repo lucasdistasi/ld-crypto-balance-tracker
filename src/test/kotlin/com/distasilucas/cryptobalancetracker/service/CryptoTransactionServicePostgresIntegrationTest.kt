@@ -65,7 +65,7 @@ class CryptoTransactionServicePostgresIntegrationTest : AbstractIntegrationTest(
         every { cryptoServiceMock.retrieveCryptoByIds("tether", 825L) } returns stablecoinResponse()
         every {
             cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
-        } returns cryptoResponse("bitcoin", "Bitcoin", "BTC", isStablecoin = false)
+        } returns cryptoResponse("bitcoin", "Bitcoin", "BTC", stablecoin = false)
         every { cryptoServiceMock.saveCrypto("tether", 825L) } returns Unit
         every { cryptoServiceMock.saveCrypto("bitcoin", 1L) } returns Unit
     }
@@ -76,7 +76,7 @@ class CryptoTransactionServicePostgresIntegrationTest : AbstractIntegrationTest(
 
         every {
             cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
-        } returns cryptoResponse("bitcoin", "Bitcoin", "BTC", isStablecoin = false).copy(price = "50000")
+        } returns cryptoResponse("bitcoin", "Bitcoin", "BTC", stablecoin = false).copy(price = "50000")
         every { cryptoServiceMock.saveCrypto("bitcoin", 1L) } returns Unit
 
         cryptoTransactionService.makeCEXTransaction(
@@ -332,7 +332,7 @@ class CryptoTransactionServicePostgresIntegrationTest : AbstractIntegrationTest(
         every { cryptoServiceMock.retrieveCryptoByIds("tether", 825L) } returns stablecoin
         every {
             cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
-        } returns cryptoResponse("bitcoin", "Bitcoin", "BTC", isStablecoin = false)
+        } returns cryptoResponse("bitcoin", "Bitcoin", "BTC", stablecoin = false)
         every { cryptoServiceMock.saveCrypto("bitcoin", 1L) } returns Unit
 
         cryptoTransactionService.makeCEXTransaction(
@@ -358,10 +358,10 @@ class CryptoTransactionServicePostgresIntegrationTest : AbstractIntegrationTest(
 
         every {
             cryptoServiceMock.retrieveCryptoByIds("usd-coin", 3408L)
-        } returns cryptoResponse("usd-coin", "USD Coin", "USDC", isStablecoin = true)
+        } returns cryptoResponse("usd-coin", "USD Coin", "USDC", stablecoin = true)
         every {
             cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
-        } returns cryptoResponse("bitcoin", "Bitcoin", "BTC", isStablecoin = false)
+        } returns cryptoResponse("bitcoin", "Bitcoin", "BTC", stablecoin = false)
         every { cryptoServiceMock.saveCrypto("bitcoin", 1L) } returns Unit
         every { cryptoServiceMock.saveCrypto("usd-coin", 3408L) } returns Unit
 
@@ -404,7 +404,7 @@ class CryptoTransactionServicePostgresIntegrationTest : AbstractIntegrationTest(
         coingeckoId: String,
         name: String,
         symbol: String,
-        isStablecoin: Boolean
+        stablecoin: Boolean
     ) = CryptoResponse(
         name = name,
         coingeckoId = coingeckoId,
@@ -412,7 +412,7 @@ class CryptoTransactionServicePostgresIntegrationTest : AbstractIntegrationTest(
         image = null,
         price = "1.00",
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
-        isStablecoin = isStablecoin,
+        stablecoin = stablecoin,
     )
 
     private fun stablecoinResponse() = CryptoResponse(
@@ -422,7 +422,7 @@ class CryptoTransactionServicePostgresIntegrationTest : AbstractIntegrationTest(
         image = null,
         price = "1.00",
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
-        isStablecoin = true,
+        stablecoin = true,
     )
 
     private fun sellCommand(

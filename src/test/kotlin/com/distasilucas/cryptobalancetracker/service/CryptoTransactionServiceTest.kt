@@ -53,12 +53,12 @@ class CryptoTransactionServiceTest {
     @Test
     fun `should buy using quoteAmount and store unitPrice from command in the outbox event`() {
         val crypto = cryptoResponse(
-            isStablecoin = false,
+            stablecoin = false,
             coingeckoId = "bitcoin",
             name = "Bitcoin",
             symbol = "BTC",
         )
-        val stablecoin = cryptoResponse(isStablecoin = true)
+        val stablecoin = cryptoResponse(stablecoin = true)
         val command = RecordCryptoTransactionCommand(
             idempotencyKey = "service-test-key",
             crypto = CryptoReference("bitcoin", 1L),
@@ -116,8 +116,8 @@ class CryptoTransactionServiceTest {
 
     @Test
     fun `should deduct fee from crypto received on a BUY when deductedFromReceivedAmount is true`() {
-        val crypto = cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
-        val stablecoin = cryptoResponse(isStablecoin = true)
+        val crypto = cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
+        val stablecoin = cryptoResponse(stablecoin = true)
         val fee = FeeCommand(
             amount = BigDecimal("0.1"),
             asset = CryptoReference("bitcoin", 1L),
@@ -159,8 +159,8 @@ class CryptoTransactionServiceTest {
 
     @Test
     fun `should deduct fee from stablecoin received on a SELL when deductedFromReceivedAmount is true`() {
-        val crypto = cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
-        val stablecoin = cryptoResponse(isStablecoin = true)
+        val crypto = cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
+        val stablecoin = cryptoResponse(stablecoin = true)
         val fee = FeeCommand(
             amount = BigDecimal("10"),
             asset = CryptoReference("tether", 825L),
@@ -203,8 +203,8 @@ class CryptoTransactionServiceTest {
 
     @Test
     fun `should not adjust holdings when deductedFromReceivedAmount is false`() {
-        val crypto = cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
-        val stablecoin = cryptoResponse(isStablecoin = true)
+        val crypto = cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
+        val stablecoin = cryptoResponse(stablecoin = true)
         val fee = FeeCommand(
             amount = BigDecimal("0.1"),
             asset = CryptoReference("bitcoin", 1L),
@@ -244,8 +244,8 @@ class CryptoTransactionServiceTest {
 
     @Test
     fun `should reject BUY when fee asset does not match the received asset (baseAsset)`() {
-        val crypto = cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
-        val stablecoin = cryptoResponse(isStablecoin = true)
+        val crypto = cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
+        val stablecoin = cryptoResponse(stablecoin = true)
         // Fee is in tether but BUY receives bitcoin
         val fee = FeeCommand(
             amount = BigDecimal("0.1"),
@@ -276,8 +276,8 @@ class CryptoTransactionServiceTest {
 
     @Test
     fun `should reject SELL when fee asset does not match the received asset (quoteAsset)`() {
-        val crypto = cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
-        val stablecoin = cryptoResponse(isStablecoin = true)
+        val crypto = cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
+        val stablecoin = cryptoResponse(stablecoin = true)
         // Fee is in bitcoin but SELL receives tether
         val fee = FeeCommand(
             amount = BigDecimal("0.001"),
@@ -308,8 +308,8 @@ class CryptoTransactionServiceTest {
 
     @Test
     fun `should reject a buy with insufficient stablecoin balance`() {
-        val stablecoin = cryptoResponse(isStablecoin = true)
-        val bitcoin = cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
+        val stablecoin = cryptoResponse(stablecoin = true)
+        val bitcoin = cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
         val stablecoinHolding = holding("tether", 825L, "1")
         val command = transactionCommand(
             baseQuantity = BigDecimal.ONE,
@@ -379,7 +379,7 @@ class CryptoTransactionServiceTest {
         every { platformServiceMock.getCEXPlatformOrThrow(platformId) } returns platform
         every {
             cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
-        } returns cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
+        } returns cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoTransactionService.makeCEXTransaction(command)
@@ -393,7 +393,7 @@ class CryptoTransactionServiceTest {
 
     @Test
     fun `should reject a transaction whose base asset is a stablecoin`() {
-        val stablecoin = cryptoResponse(isStablecoin = true)
+        val stablecoin = cryptoResponse(stablecoin = true)
         val command = transactionCommand(
             baseQuantity = BigDecimal("1"),
             quoteAmount = BigDecimal("50000"),
@@ -467,8 +467,8 @@ class CryptoTransactionServiceTest {
 
     @Test
     fun `should not deduct the fee from the stablecoin received on a SELL when deductedFromReceivedAmount is false`() {
-        val crypto = cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
-        val stablecoin = cryptoResponse(isStablecoin = true)
+        val crypto = cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
+        val stablecoin = cryptoResponse(stablecoin = true)
         val fee = FeeCommand(
             amount = BigDecimal("10"),
             asset = CryptoReference("tether", 825L),
@@ -514,8 +514,8 @@ class CryptoTransactionServiceTest {
 
     @Test
     fun `should reject a buy when the fee deducted from the received amount exceeds the base quantity`() {
-        val crypto = cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
-        val stablecoin = cryptoResponse(isStablecoin = true)
+        val crypto = cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC")
+        val stablecoin = cryptoResponse(stablecoin = true)
         // Fee charged in the base asset (bitcoin) is larger than the base quantity being bought
         val fee = FeeCommand(
             amount = BigDecimal("2"),
@@ -589,7 +589,7 @@ class CryptoTransactionServiceTest {
     )
 
     private fun cryptoResponse(
-        isStablecoin: Boolean,
+        stablecoin: Boolean,
         coingeckoId: String = "tether",
         name: String = "Tether",
         symbol: String = "USDT",
@@ -600,6 +600,6 @@ class CryptoTransactionServiceTest {
         image = null,
         price = "1.00",
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
-        isStablecoin = isStablecoin,
+        stablecoin = stablecoin,
     )
 }

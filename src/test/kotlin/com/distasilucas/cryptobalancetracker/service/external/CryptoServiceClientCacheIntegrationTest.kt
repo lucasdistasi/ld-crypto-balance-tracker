@@ -25,6 +25,7 @@ import org.springframework.web.client.HttpClientErrorException
 import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 import org.springframework.web.util.UriBuilder
+import tools.jackson.databind.ObjectMapper
 import java.net.URI
 import java.util.function.Function
 
@@ -38,6 +39,9 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
 
     @Autowired
     private lateinit var cacheManager: CacheManager
+
+    @Autowired
+    private lateinit var objectMapper: ObjectMapper
 
     private val requestHeadersSpecMock = mockk<RestClient.RequestHeadersUriSpec<*>>()
     private val responseMock = mockk<RestClient.ResponseSpec>()
@@ -66,6 +70,30 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
         assertThat(cryptoServiceClient.retrieveCrypto("bitcoin")).isEqualTo(expected)
 
         verify(exactly = 1) { cryptoServiceRestClientMock.get() }
+    }
+
+    @Test
+    fun `should deserialize stablecoin from ld-crypto-service wire field`() {
+        val json = """
+            {
+              "name": "Tether",
+              "id": "tether",
+              "symbol": "USDT",
+              "image": null,
+              "price": "1.00",
+              "priceChange": {
+                "changePercentageIn1h": 0.0,
+                "changePercentageIn24h": 0.0,
+                "changePercentageIn7d": 0.0,
+                "changePercentageIn30d": 0.0
+              },
+              "stablecoin": true
+            }
+        """
+
+        val result = objectMapper.readValue(json, CryptoResponse::class.java)
+
+        assertThat(result.stablecoin).isTrue()
     }
 
     @Test
@@ -214,6 +242,6 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
             changePercentageIn7d = 5.0,
             changePercentageIn30d = 12.0,
         ),
-        isStablecoin = false,
+        stablecoin = false,
     )
 }

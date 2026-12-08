@@ -484,6 +484,6 @@ class CryptoGoalServiceTest {
         image = "https://example.com/bitcoin.png",
         price = price,
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
-        isStablecoin = false,
+        stablecoin = false,
     )
 }

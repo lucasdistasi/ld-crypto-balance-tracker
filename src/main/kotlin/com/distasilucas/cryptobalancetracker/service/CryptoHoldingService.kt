@@ -55,7 +55,7 @@ class CryptoHoldingService(
         val platform = platformService.getPlatformEntityByIdOrThrow(command.platformId)
         val crypto = cryptoService.retrieveCryptoByIds(coinGeckoId, coinMarketCapId)
 
-        if (!crypto.isStablecoin) {
+        if (!crypto.stablecoin) {
             log.debug {
                 "Crypto with coingeckoId=$coinGeckoId and coinMarketCapId=$coinMarketCapId is not a stablecoin. Rejecting upsert"
             }
@@ -125,7 +125,7 @@ class CryptoHoldingService(
                     image = crypto.image,
                 )
 
-                if (crypto.isStablecoin) {
+                if (crypto.stablecoin) {
                     stablecoinHoldings += transactionHolding
                 } else {
                     sellableHoldings += transactionHolding

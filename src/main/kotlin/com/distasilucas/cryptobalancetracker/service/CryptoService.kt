@@ -28,7 +28,7 @@ class CryptoService(
     fun validateIsStablecoin(coingeckoId: String) {
         val crypto = retrieveStoredCryptoOrThrow(coingeckoId)
 
-        if (!crypto.isStablecoin) {
+        if (!crypto.stablecoin) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Crypto with id '$coingeckoId' is not a stablecoin")
         }
     }
@@ -36,7 +36,7 @@ class CryptoService(
     fun validateIsNotStablecoin(coingeckoId: String) {
         val crypto = retrieveStoredCryptoOrThrow(coingeckoId)
 
-        if (crypto.isStablecoin) {
+        if (crypto.stablecoin) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Crypto with id '$coingeckoId' is a stablecoin")
         }
     }

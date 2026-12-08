@@ -73,14 +73,14 @@ class CryptoTransactionService(
 
         // Validate and retrieve all crypto metadata before changing holdings.
         val stablecoin = cryptoService.retrieveCryptoByIds(stablecoinCoinGeckoId, stablecoinCoinMarketCapId)
-        if (!stablecoin.isStablecoin) {
+        if (!stablecoin.stablecoin) {
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST, "Crypto with id '$stablecoinCoinGeckoId' is not a stablecoin",
             )
         }
 
         val crypto = cryptoService.retrieveCryptoByIds(coinGeckoId, coinMarketCapId)
-        if (crypto.isStablecoin) {
+        if (crypto.stablecoin) {
             throw ResponseStatusException(HttpStatus.BAD_REQUEST, "Crypto with id '$coinGeckoId' is a stablecoin")
         }
 

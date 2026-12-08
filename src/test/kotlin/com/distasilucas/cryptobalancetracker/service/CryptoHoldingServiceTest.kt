@@ -44,7 +44,7 @@ class CryptoHoldingServiceTest {
         every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {
             cryptoServiceMock.retrieveCryptoByIds("tether", 825L)
-        } returns cryptoResponse(isStablecoin = true)
+        } returns cryptoResponse(stablecoin = true)
         every { cryptoServiceMock.saveCrypto("tether", 825L) } returns Unit
         every {
             cryptoHoldingRepositoryMock.setHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
@@ -108,7 +108,7 @@ class CryptoHoldingServiceTest {
         every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {
             cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
-        } returns cryptoResponse(isStablecoin = false)
+        } returns cryptoResponse(stablecoin = false)
 
         val btcCommand = command.copy(coinGeckoId = "bitcoin", coinMarketCapId = 1L)
 
@@ -127,7 +127,7 @@ class CryptoHoldingServiceTest {
         every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {
             cryptoServiceMock.retrieveCryptoByIds("tether", 825L)
-        } returns cryptoResponse(isStablecoin = true)
+        } returns cryptoResponse(stablecoin = true)
         every {
             cryptoHoldingRepositoryMock.setHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
         } returns Unit
@@ -148,7 +148,7 @@ class CryptoHoldingServiceTest {
         every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {
             cryptoServiceMock.retrieveCryptoByIds("tether", 825L)
-        } returns cryptoResponse(isStablecoin = true)
+        } returns cryptoResponse(stablecoin = true)
         every {
             cryptoHoldingRepositoryMock.setHolding(any(), "tether", 825L, BigDecimal("100.0"), platformId)
         } throws RuntimeException("DB failure")
@@ -175,13 +175,13 @@ class CryptoHoldingServiceTest {
             cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "tether"))
         } returns listOf(
             cryptoResponse(
-                isStablecoin = false,
+                stablecoin = false,
                 coingeckoId = "bitcoin",
                 name = "Bitcoin",
                 symbol = "BTC",
                 image = "https://example.com/bitcoin.png",
             ),
-            cryptoResponse(isStablecoin = true),
+            cryptoResponse(stablecoin = true),
         )
 
         val result = cryptoHoldingService.getTransactionHoldings(platformId)
@@ -216,8 +216,8 @@ class CryptoHoldingServiceTest {
         every {
             cryptoServiceMock.retrieveAllByIds(setOf("tether", "bitcoin"))
         } returns listOf(
-            cryptoResponse(isStablecoin = true),
-            cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC"),
+            cryptoResponse(stablecoin = true),
+            cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC"),
         )
 
         val result = cryptoHoldingService.getTransactionHoldings(platformId)
@@ -241,7 +241,7 @@ class CryptoHoldingServiceTest {
         every {
             cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum"))
         } returns listOf(
-            cryptoResponse(isStablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC"),
+            cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC"),
         )
 
         val result = cryptoHoldingService.getTransactionHoldings(platformId)
@@ -292,7 +292,7 @@ class CryptoHoldingServiceTest {
     )
 
     private fun cryptoResponse(
-        isStablecoin: Boolean,
+        stablecoin: Boolean,
         coingeckoId: String = "tether",
         name: String = "Tether",
         symbol: String = "USDT",
@@ -304,6 +304,6 @@ class CryptoHoldingServiceTest {
         image = image,
         price = "1.00",
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
-        isStablecoin = isStablecoin,
+        stablecoin = stablecoin,
     )
 }
