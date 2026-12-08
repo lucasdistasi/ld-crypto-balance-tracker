@@ -13,6 +13,11 @@ import org.springframework.transaction.annotation.Transactional
 import java.math.BigDecimal
 import java.util.UUID
 
+data class CoinGeckoIdQuantity(
+    val coinGeckoId: String,
+    val quantity: BigDecimal,
+)
+
 interface CryptoHoldingRepository : JpaRepository<CryptoHoldingEntity, UUID> {
 
     @EntityGraph(attributePaths = ["platform"])
@@ -21,6 +26,35 @@ interface CryptoHoldingRepository : JpaRepository<CryptoHoldingEntity, UUID> {
 
     @EntityGraph(attributePaths = ["platform"])
     fun findAllByCoinGeckoId(coinGeckoId: String): List<CryptoHoldingEntity>
+
+    // TODO: This sum runs in the database, while the other insights calculate in memory. Analyze and decide
+    // decide whether we should use one approach consistently. I don't like delegating calculations to a database,
+    // but I could be wrong.
+    @Query(
+        """
+            SELECT COALESCE(SUM(holding.holding), 0)
+            FROM CryptoHoldingEntity holding
+            WHERE holding.coinGeckoId = :coinGeckoId
+              AND holding.holding > 0
+        """,
+    )
+    fun sumPositiveHoldingsByCoinGeckoId(@Param("coinGeckoId") coinGeckoId: String): BigDecimal
+
+    @Query(
+        """
+            SELECT new com.distasilucas.cryptobalancetracker.repository.CoinGeckoIdQuantity(
+                holding.coinGeckoId,
+                SUM(holding.holding)
+            )
+            FROM CryptoHoldingEntity holding
+            WHERE holding.coinGeckoId IN :coinGeckoIds
+              AND holding.holding > 0
+            GROUP BY holding.coinGeckoId
+        """,
+    )
+    fun sumPositiveHoldingsByCoinGeckoIds(
+        @Param("coinGeckoIds") coinGeckoIds: Set<String>,
+    ): List<CoinGeckoIdQuantity>
 
     fun findAllByPlatform(platform: PlatformEntity): List<CryptoHoldingEntity>
 

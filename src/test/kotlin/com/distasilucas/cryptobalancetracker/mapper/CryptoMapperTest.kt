@@ -44,7 +44,7 @@ class CryptoMapperTest {
             changePercentageIn7d = -0.3,
             changePercentageIn30d = 5.0,
         ),
-        isStablecoin = false,
+        stablecoin = false,
     )
 
     private val baseCommand = RecordCryptoTransactionCommand(

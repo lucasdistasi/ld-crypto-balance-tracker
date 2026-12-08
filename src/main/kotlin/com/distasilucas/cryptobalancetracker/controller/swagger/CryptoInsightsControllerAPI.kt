@@ -8,6 +8,7 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResp
 import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
+import com.distasilucas.cryptobalancetracker.model.response.InsightsSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptosResponse
 import io.swagger.v3.oas.annotations.Operation
 import io.swagger.v3.oas.annotations.media.Content
@@ -20,6 +21,163 @@ import java.util.UUID
 
 @Tag(name = "Crypto Insights Controller", description = "Crypto portfolio insight endpoints")
 interface CryptoInsightsControllerAPI {
+
+    @Operation(
+        summary = "Retrieve the portfolio summary",
+        description = """
+            Returns the current USD total, stablecoin liquidity, 24-hour balance change, and the best and worst
+            owned non-stablecoin performers. The total reuses today's persisted balance when available and calculates
+            a fallback from current holdings when it is missing. Per-crypto pricing issues produce a partial summary
+            with valuation metadata; an empty portfolio is represented with zero balances and null performers.
+            BTC-valued fields are currently null.
+        """,
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "Summary returned, including for an empty or partially valued portfolio",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = InsightsSummaryResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "Portfolio summary",
+                    value = """
+                    {
+                      "balances": {
+                        "total": {
+                          "usd": "320.10",
+                          "btc": null
+                        },
+                        "liquidity": "84.00"
+                      },
+                      "change24h": {
+                        "usd": {
+                          "amount": "25.00",
+                          "percentage": 8.47
+                        },
+                        "btc": null
+                      },
+                      "topPerformers24h": {
+                        "best": {
+                          "id": "solana",
+                          "name": "Solana",
+                          "symbol": "SOL",
+                          "image": "https://example.com/sol.png",
+                          "price": {
+                            "usd": "142.50"
+                          },
+                          "change24h": {
+                            "percentage": 5.65
+                          }
+                        },
+                        "worst": {
+                          "id": "ethereum",
+                          "name": "Ethereum",
+                          "symbol": "ETH",
+                          "image": "https://example.com/eth.png",
+                          "price": {
+                            "usd": "3120.40"
+                          },
+                          "change24h": {
+                            "percentage": -1.42
+                          }
+                        }
+                      }
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Empty portfolio",
+                    value = """
+                    {
+                      "balances": {
+                        "total": {
+                          "usd": "0.00",
+                          "btc": null
+                        },
+                        "liquidity": "0.00"
+                      },
+                      "change24h": {
+                        "usd": null,
+                        "btc": null
+                      },
+                      "topPerformers24h": {
+                        "best": null,
+                        "worst": null
+                      }
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Partial valuation",
+                    value = """
+                    {
+                      "balances": {
+                        "total": {
+                          "usd": "84.00",
+                          "btc": null
+                        },
+                        "liquidity": "84.00"
+                      },
+                      "change24h": {
+                        "usd": null,
+                        "btc": null
+                      },
+                      "topPerformers24h": {
+                        "best": null,
+                        "worst": null
+                      },
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      }
+                    }
+                    """,
+                ),
+            ],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "An unexpected server error occurred",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Unknown error",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """,
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "A downstream crypto service request failed",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Downstream service unavailable",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Downstream service is currently unavailable",
+                      "errors": ["Downstream service is currently unavailable"]
+                    }
+                """,
+            )],
+        )],
+    )
+    fun retrieveInsightsSummary(): ResponseEntity<InsightsSummaryResponse>
 
     @Operation(
         summary = "Retrieve up to 10 crypto ticker and USD balance entries",

@@ -1,0 +1,209 @@
+package com.distasilucas.cryptobalancetracker.controller
+
+import com.distasilucas.cryptobalancetracker.model.CryptoPriceTarget
+import com.distasilucas.cryptobalancetracker.model.CryptoPriceTargetCrypto
+import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoPriceTargetCommand
+import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoPriceTargetCommand
+import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoPriceTargetRequest
+import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoPriceTargetRequest
+import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetCryptoResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetCurrentPriceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetValueResponse
+import com.distasilucas.cryptobalancetracker.model.response.PageCryptoPriceTargetResponse
+import com.distasilucas.cryptobalancetracker.service.CryptoPriceTargetService
+import io.mockk.every
+import io.mockk.justRun
+import io.mockk.mockk
+import io.mockk.verify
+import org.assertj.core.api.Assertions.assertThat
+import org.junit.jupiter.api.Test
+import org.springframework.data.domain.PageRequest
+import org.springframework.data.domain.Sort
+import org.springframework.http.HttpStatus
+import org.springframework.http.ResponseEntity
+import java.math.BigDecimal
+import java.util.UUID
+
+class CryptoPriceTargetControllerTest {
+
+    private val cryptoPriceTargetService = mockk<CryptoPriceTargetService>()
+    private val controller = CryptoPriceTargetController(cryptoPriceTargetService)
+
+    private val targetId = UUID.fromString("8c2c82e3-1d07-4d6c-bd78-071e265c5c3c")
+
+    @Test
+    fun `should return paginated price targets with status 200`() {
+        val pageable = PageRequest.of(
+            2,
+            5,
+            Sort.by(Sort.Direction.ASC, "coinGeckoId", "targetPrice"),
+        )
+        val page = PageCryptoPriceTargetResponse(
+            page = 2,
+            totalPages = 4,
+            totalElements = 19,
+            currentPageSize = 5,
+            hasNextPage = true,
+            hasPreviousPage = true,
+            content = emptyList(),
+        )
+
+        every { cryptoPriceTargetService.getPriceTargets(pageable) } returns page
+
+        val response = controller.getPriceTargets(page = 2, size = 5)
+
+        assertThat(response)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.ok(page))
+        verify(exactly = 1) { cryptoPriceTargetService.getPriceTargets(pageable) }
+    }
+
+    @Test
+    fun `should save a price target and return status 201`() {
+        val request = CreateCryptoPriceTargetRequest(
+            coinGeckoId = "bitcoin",
+            coinMarketCapId = 1L,
+            targetPrice = "100000.00",
+        )
+        val command = CreateCryptoPriceTargetCommand(
+            coinGeckoId = "bitcoin",
+            coinMarketCapId = 1L,
+            targetPrice = BigDecimal("100000.00"),
+        )
+        val target = CryptoPriceTarget(
+            id = targetId,
+            crypto = CryptoPriceTargetCrypto(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetPrice = BigDecimal("100000.00"),
+            currentPriceUsd = BigDecimal("5"),
+            changeToTargetUsd = BigDecimal("99995"),
+            changeToTargetPercentage = 1999900.0,
+            usdPriceAvailable = true,
+        )
+        val response = CryptoPriceTargetResponse(
+            id = targetId,
+            crypto = CryptoPriceTargetCryptoResponse(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+                price = CryptoPriceTargetCurrentPriceResponse("5"),
+            ),
+            targetPrice = CryptoPriceTargetValueResponse("100000"),
+            changeToTarget = CryptoPriceTargetChangeResponse("99995", 1999900.0),
+        )
+
+        every { cryptoPriceTargetService.savePriceTarget(command) } returns target
+
+        val result = controller.savePriceTarget(request)
+
+        assertThat(result)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.status(HttpStatus.CREATED).body(response))
+        verify(exactly = 1) { cryptoPriceTargetService.savePriceTarget(command) }
+    }
+
+    @Test
+    fun `should retrieve a price target and return status 200`() {
+        val target = CryptoPriceTarget(
+            id = targetId,
+            crypto = CryptoPriceTargetCrypto(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetPrice = BigDecimal("100000"),
+            currentPriceUsd = BigDecimal("95000"),
+            changeToTargetUsd = BigDecimal("5000"),
+            changeToTargetPercentage = 5.26,
+            usdPriceAvailable = true,
+        )
+        val expectedResponse = CryptoPriceTargetResponse(
+            id = targetId,
+            crypto = CryptoPriceTargetCryptoResponse(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+                price = CryptoPriceTargetCurrentPriceResponse("95000"),
+            ),
+            targetPrice = CryptoPriceTargetValueResponse("100000"),
+            changeToTarget = CryptoPriceTargetChangeResponse("5000", 5.26),
+        )
+
+        every { cryptoPriceTargetService.getPriceTargetById(targetId) } returns target
+
+        val result = controller.getPriceTargetById(targetId)
+
+        assertThat(result)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.ok(expectedResponse))
+        verify(exactly = 1) { cryptoPriceTargetService.getPriceTargetById(targetId) }
+    }
+
+    @Test
+    fun `should update a price target and return status 200`() {
+        val request = UpdateCryptoPriceTargetRequest(targetPrice = "120000.00")
+        val command = UpdateCryptoPriceTargetCommand(targetPrice = BigDecimal("120000.00"))
+        val target = CryptoPriceTarget(
+            id = targetId,
+            crypto = CryptoPriceTargetCrypto(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+            ),
+            targetPrice = BigDecimal("120000.00"),
+            currentPriceUsd = BigDecimal("95000"),
+            changeToTargetUsd = BigDecimal("25000"),
+            changeToTargetPercentage = 26.32,
+            usdPriceAvailable = true,
+        )
+        val response = CryptoPriceTargetResponse(
+            id = targetId,
+            crypto = CryptoPriceTargetCryptoResponse(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                name = "Bitcoin",
+                symbol = "BTC",
+                image = "https://example.com/bitcoin.png",
+                price = CryptoPriceTargetCurrentPriceResponse("95000"),
+            ),
+            targetPrice = CryptoPriceTargetValueResponse("120000"),
+            changeToTarget = CryptoPriceTargetChangeResponse("25000", 26.32),
+        )
+
+        every { cryptoPriceTargetService.updatePriceTarget(targetId, command) } returns target
+
+        val result = controller.updatePriceTarget(targetId, request)
+
+        assertThat(result)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.ok(response))
+        verify(exactly = 1) { cryptoPriceTargetService.updatePriceTarget(targetId, command) }
+    }
+
+    @Test
+    fun `should delete a price target and return status 204`() {
+        justRun { cryptoPriceTargetService.deletePriceTarget(targetId) }
+
+        val result = controller.deletePriceTarget(targetId)
+
+        assertThat(result)
+            .usingRecursiveComparison()
+            .isEqualTo(ResponseEntity.noContent().build<Unit>())
+        verify(exactly = 1) { cryptoPriceTargetService.deletePriceTarget(targetId) }
+    }
+}

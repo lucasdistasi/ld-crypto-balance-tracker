@@ -8,6 +8,7 @@ const val CRYPTO_BY_ID_CACHE = "CRYPTO_BY_ID_CACHE"
 const val CRYPTO_BY_IDS_CACHE = "CRYPTO_BY_IDS_CACHE"
 const val CRYPTOS_BY_IDS_CACHE = "CRYPTOS_BY_IDS_CACHE"
 const val TOP_24H_GAINER_CACHE = "TOP_24H_GAINER_CACHE"
+const val TOP_24H_PERFORMERS_CACHE = "TOP_24H_PERFORMERS_CACHE"
 const val CRYPTO_TRANSACTION_HOLDINGS_CACHE = "CRYPTO_TRANSACTION_HOLDINGS_CACHE"
 const val CRYPTO_INSIGHTS_CACHE = "CRYPTO_INSIGHTS_CACHE"
 const val ALL_CRYPTO_INSIGHTS_CACHE = "ALL_CRYPTO_INSIGHTS_CACHE"
@@ -18,6 +19,7 @@ const val PLATFORM_DISTRIBUTION_CACHE = "PLATFORM_DISTRIBUTION_CACHE"
 const val PLATFORMS_BALANCE_INSIGHTS_CACHE = "PLATFORMS_BALANCE_INSIGHTS_CACHE"
 const val CRYPTO_CHANGES_CACHE = "CRYPTO_CHANGES_CACHE"
 const val BALANCE_SUMMARY_CACHE = "BALANCE_SUMMARY_CACHE"
+const val INSIGHTS_SUMMARY_CACHE = "INSIGHTS_SUMMARY_CACHE"
 const val DATE_BALANCE_RANGE_CACHE = "DATE_BALANCE_RANGE_CACHE"
 
 // General error messages.
@@ -39,6 +41,21 @@ const val COIN_MARKET_CAP_ID_POSITIVE = "CoinMarketCap ID must be a positive num
 const val QUANTITY_NOT_NULL = "Quantity cannot be null"
 const val QUANTITY_POSITIVE = "Quantity must be greater than zero"
 const val QUANTITY_DIGITS = "Quantity must have at most {integer} integer digits and {fraction} fraction digits"
+const val GOAL_TARGET_QUANTITY_NOT_NULL = "Target quantity cannot be null"
+const val GOAL_TARGET_QUANTITY_INVALID = "Target quantity must be a valid decimal string"
+const val GOAL_TARGET_QUANTITY_POSITIVE = "Target quantity must be greater than zero"
+const val GOAL_TARGET_QUANTITY_DIGITS =
+    "Target quantity must have at most {integer} integer digits and {fraction} fraction digits"
+const val PRICE_TARGET_NOT_NULL = "Target price cannot be null"
+const val PRICE_TARGET_INVALID = "Target price must be a valid decimal string"
+const val PRICE_TARGET_POSITIVE = "Target price must be greater than zero"
+const val PRICE_TARGET_DIGITS = "Target price must have at most {integer} integer digits and {fraction} fraction digits"
+const val PAGE_MIN = 0L
+const val PAGE_MIN_MESSAGE = "Page must be greater than or equal to zero"
+const val PAGE_SIZE_MIN = 5L
+const val PAGE_SIZE_MAX = 100L
+const val PAGE_SIZE_MIN_MESSAGE = "Page size must be at least $PAGE_SIZE_MIN"
+const val PAGE_SIZE_MAX_MESSAGE = "Page size must not exceed $PAGE_SIZE_MAX"
 const val PLATFORM_ID_NOT_NULL = "Platform ID cannot be null"
 
 // Idempotency request header and validation messages.

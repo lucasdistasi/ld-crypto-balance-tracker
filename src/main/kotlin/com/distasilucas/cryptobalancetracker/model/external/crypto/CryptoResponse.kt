@@ -11,7 +11,7 @@ data class CryptoResponse(
     val image: String?,
     val price: String,
     val priceChange: PriceChange,
-    val isStablecoin: Boolean,
+    val stablecoin: Boolean,
 )
 
 data class PriceChange(

@@ -301,7 +301,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         every {
             cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "tether"))
         } returns listOf(
-            cryptoResponse("bitcoin", "Bitcoin", "BTC", isStablecoin = false),
+            cryptoResponse("bitcoin", "Bitcoin", "BTC", stablecoin = false),
             stablecoinResponse(),
         )
 
@@ -371,7 +371,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         coingeckoId: String,
         name: String,
         symbol: String,
-        isStablecoin: Boolean
+        stablecoin: Boolean
     ) = CryptoResponse(
         name = name,
         coingeckoId = coingeckoId,
@@ -379,7 +379,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         image = null,
         price = "1.00",
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
-        isStablecoin = isStablecoin,
+        stablecoin = stablecoin,
     )
 
     private fun stablecoinResponse() = CryptoResponse(
@@ -389,6 +389,6 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         image = null,
         price = "1.00",
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
-        isStablecoin = true,
+        stablecoin = true,
     )
 }
