@@ -58,13 +58,28 @@ class CryptoTransferControllerMvcTest(
                 asset = CryptoReference("ethereum", 1027L),
             ),
         )
+        val payload = """
+            {
+              "holdingId": "323e4567-e89b-12d3-a456-426614174000",
+              "targetPlatformId": "223e4567-e89b-12d3-a456-426614174000",
+              "quantityToTransfer": "1",
+              "sendFullQuantity": false,
+              "fee": {
+                "amount": "0.01",
+                "asset": {
+                  "coingeckoId": "ethereum",
+                  "coinMarketCapId": 1027
+                }
+              }
+            }
+        """
 
         every { cryptoTransferServiceMock.transfer(command) } returns Unit
 
         mockMvc.post(TRANSFER_ENDPOINT) {
             header("Idempotency-Key", TRANSFER_IDEMPOTENCY_KEY)
             contentType = APPLICATION_JSON
-            content = validPayload
+            content = payload
         }.andExpect {
             status { isNoContent() }
             content { string("") }
@@ -83,13 +98,20 @@ class CryptoTransferControllerMvcTest(
             sendFullQuantity = false,
             fee = null,
         )
+        val payload = """
+            {
+              "holdingId": "323e4567-e89b-12d3-a456-426614174000",
+              "targetPlatformId": "223e4567-e89b-12d3-a456-426614174000",
+              "quantityToTransfer": "1"
+            }
+        """
 
         every { cryptoTransferServiceMock.transfer(command) } returns Unit
 
         mockMvc.post(TRANSFER_ENDPOINT) {
             header("Idempotency-Key", TRANSFER_IDEMPOTENCY_KEY)
             contentType = APPLICATION_JSON
-            content = validPayloadWithoutFee
+            content = payload
         }.andExpect {
             status { isNoContent() }
         }
@@ -107,11 +129,26 @@ class CryptoTransferControllerMvcTest(
               "errors": ["Fee amount cannot be null"]
             }
         """
+        val payload = """
+            {
+              "holdingId": "323e4567-e89b-12d3-a456-426614174000",
+              "targetPlatformId": "223e4567-e89b-12d3-a456-426614174000",
+              "quantityToTransfer": "1",
+              "sendFullQuantity": false,
+              "fee": {
+                "amount": null,
+                "asset": {
+                  "coingeckoId": "ethereum",
+                  "coinMarketCapId": 1027
+                }
+              }
+            }
+        """
 
         mockMvc.post(TRANSFER_ENDPOINT) {
             header("Idempotency-Key", TRANSFER_IDEMPOTENCY_KEY)
             contentType = APPLICATION_JSON
-            content = validPayload.replace("\"amount\": \"0.01\"", "\"amount\": null")
+            content = payload
         }.andExpect {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
@@ -128,13 +165,26 @@ class CryptoTransferControllerMvcTest(
               "errors": ["CoinGecko ID cannot be null or blank", "CoinMarketCap ID cannot be null"]
             }
         """
+        val payload = """
+            {
+              "holdingId": "323e4567-e89b-12d3-a456-426614174000",
+              "targetPlatformId": "223e4567-e89b-12d3-a456-426614174000",
+              "quantityToTransfer": "1",
+              "sendFullQuantity": false,
+              "fee": {
+                "amount": "0.01",
+                "asset": {
+                  "coingeckoId": null,
+                  "coinMarketCapId": null
+                }
+              }
+            }
+        """
 
         mockMvc.post(TRANSFER_ENDPOINT) {
             header("Idempotency-Key", TRANSFER_IDEMPOTENCY_KEY)
             contentType = APPLICATION_JSON
-            content = validPayload
-                .replace("\"coingeckoId\": \"ethereum\"", "\"coingeckoId\": null")
-                .replace("\"coinMarketCapId\": 1027", "\"coinMarketCapId\": null")
+            content = payload
         }.andExpect {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
@@ -152,11 +202,26 @@ class CryptoTransferControllerMvcTest(
               "errors": ["Quantity to transfer must be greater than zero"]
             }
         """
+        val payload = """
+            {
+              "holdingId": "323e4567-e89b-12d3-a456-426614174000",
+              "targetPlatformId": "223e4567-e89b-12d3-a456-426614174000",
+              "quantityToTransfer": "$quantity",
+              "sendFullQuantity": false,
+              "fee": {
+                "amount": "0.01",
+                "asset": {
+                  "coingeckoId": "ethereum",
+                  "coinMarketCapId": 1027
+                }
+              }
+            }
+        """
 
         mockMvc.post(TRANSFER_ENDPOINT) {
             header("Idempotency-Key", TRANSFER_IDEMPOTENCY_KEY)
             contentType = APPLICATION_JSON
-            content = validPayload.replace("\"quantityToTransfer\": \"1\"", "\"quantityToTransfer\": \"$quantity\"")
+            content = payload
         }.andExpect {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
@@ -174,42 +239,29 @@ class CryptoTransferControllerMvcTest(
               "errors": ["Fee amount must be greater than zero"]
             }
         """
+        val payload = """
+            {
+              "holdingId": "323e4567-e89b-12d3-a456-426614174000",
+              "targetPlatformId": "223e4567-e89b-12d3-a456-426614174000",
+              "quantityToTransfer": "1",
+              "sendFullQuantity": false,
+              "fee": {
+                "amount": "$amount",
+                "asset": {
+                  "coingeckoId": "ethereum",
+                  "coinMarketCapId": 1027
+                }
+              }
+            }
+        """
 
         mockMvc.post(TRANSFER_ENDPOINT) {
             header("Idempotency-Key", TRANSFER_IDEMPOTENCY_KEY)
             contentType = APPLICATION_JSON
-            content = validPayload.replace("\"amount\": \"0.01\"", "\"amount\": \"$amount\"")
+            content = payload
         }.andExpect {
             status { isBadRequest() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
     }
-
-    private val transferFeeJson = """
-        {
-          "amount": "0.01",
-          "asset": {
-            "coingeckoId": "ethereum",
-            "coinMarketCapId": 1027
-          }
-        }
-    """.trimIndent()
-
-    private val validPayload = """
-        {
-          "holdingId": "$HOLDING_ID",
-          "targetPlatformId": "$TARGET_PLATFORM_ID",
-          "quantityToTransfer": "1",
-          "sendFullQuantity": false,
-          "fee": $transferFeeJson
-        }
-    """
-
-    private val validPayloadWithoutFee = """
-        {
-          "holdingId": "$HOLDING_ID",
-          "targetPlatformId": "$TARGET_PLATFORM_ID",
-          "quantityToTransfer": "1"
-        }
-    """
 }
