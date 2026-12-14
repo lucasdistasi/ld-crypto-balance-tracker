@@ -21,8 +21,27 @@ import java.math.BigDecimal
 import java.nio.ByteBuffer
 import java.nio.charset.StandardCharsets.UTF_8
 import java.security.MessageDigest
-import java.util.HexFormat
-import java.util.UUID
+import java.util.*
+
+private data class AssetKey(
+    val coinGeckoId: String,
+    val coinMarketCapId: Long,
+)
+
+private data class HoldingKey(
+    val platformId: UUID,
+    val asset: AssetKey,
+)
+
+private data class TransferQuantities(
+    val sourceAssetDebit: BigDecimal,
+    val destinationCredit: BigDecimal,
+)
+
+private data class FeeDebit(
+    val holding: CryptoHoldingEntity,
+    val amount: BigDecimal,
+)
 
 @Service
 class CryptoTransferTransactionService(
@@ -32,7 +51,7 @@ class CryptoTransferTransactionService(
     private val cacheManager: CacheManager,
 ) {
 
-    private val log = KotlinLogging.logger {}
+    private val log = KotlinLogging.logger("CryptoTransferTransactionService")
 
     @Transactional
     fun transfer(
@@ -60,16 +79,7 @@ class CryptoTransferTransactionService(
         }
 
         // Acquire existing holding locks in a stable order to reduce deadlocks between transfers.
-        val lockKeys = listOfNotNull(sourceAssetKey, feeAssetKey, targetAssetKey)
-            .distinct()
-            .sortedWith(compareBy({ it.platformId.toString() }, { it.asset.coinGeckoId }, { it.asset.coinMarketCapId }))
-        val lockedHoldings = lockKeys.mapNotNull { key ->
-            cryptoHoldingRepository.findHoldingForUpdate(
-                key.asset.coinGeckoId,
-                key.asset.coinMarketCapId,
-                key.platformId,
-            )?.let { key to it }
-        }.toMap()
+        val lockedHoldings = lockExistingHoldingsInStableOrder(sourceAssetKey, feeAssetKey, targetAssetKey)
 
         val sourceHolding = lockedHoldings[sourceAssetKey]
             ?.takeIf { it.id == command.holdingId }
@@ -80,27 +90,21 @@ class CryptoTransferTransactionService(
 
         ensureSufficientBalance(sourceHolding, quantities.sourceAssetDebit, sourcePlatform.name)
 
-        val separateFeeDebit = fee?.takeIf { !feeIsTransferAsset }?.let { separateFee ->
-            val feeHoldingKey = HoldingKey(
-                sourcePlatformId,
-                AssetKey(separateFee.asset.coinGeckoId, separateFee.asset.coinMarketCapId),
-            )
-            val feeHolding = lockedHoldings[feeHoldingKey]
-                ?: throw ResponseStatusException(
-                    HttpStatus.BAD_REQUEST,
-                    "No balance for fee crypto '${separateFee.asset.coinGeckoId}' on platform '${sourcePlatform.name}'",
-                )
-            ensureSufficientBalance(feeHolding, separateFee.amount, sourcePlatform.name)
-            feeHolding to separateFee.amount
-        }
+        val separateFeeDebit = resolveSeparateFeeDebit(
+            fee = fee,
+            feeIsTransferAsset = feeIsTransferAsset,
+            sourcePlatformId = sourcePlatformId,
+            sourcePlatformName = sourcePlatform.name,
+            lockedHoldings = lockedHoldings,
+        )
 
         val destinationHolding = lockedHoldings[targetAssetKey]
         val sourceRemaining = sourceHolding.holding.subtract(quantities.sourceAssetDebit)
         updateOrDeleteHolding(sourceHolding, sourceRemaining)
 
-        separateFeeDebit?.let { (feeHolding, feeAmount) ->
-            val feeRemaining = feeHolding.holding.subtract(feeAmount)
-            updateOrDeleteHolding(feeHolding, feeRemaining)
+        separateFeeDebit?.let { debit ->
+            val feeRemaining = debit.holding.holding.subtract(debit.amount)
+            updateOrDeleteHolding(debit.holding, feeRemaining)
         }
 
         if (destinationHolding == null) {
@@ -143,38 +147,18 @@ class CryptoTransferTransactionService(
         return true
     }
 
-    private fun validateFingerprint(existingFingerprint: String, requestFingerprint: String) {
-        if (existingFingerprint != requestFingerprint) {
-            throw ResponseStatusException(
-                HttpStatus.CONFLICT,
-                "$IDEMPOTENCY_KEY_HEADER was already used for a different transfer",
-            )
-        }
-    }
-
-    private fun requestFingerprint(command: TransferCryptoCommand): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-        listOf(
-            "CRYPTO_TRANSFER",
-            command.holdingId.toString(),
-            command.targetPlatformId.toString(),
-            command.quantityToTransfer.stripTrailingZeros().toPlainString(),
-            command.sendFullQuantity.toString(),
-            command.fee?.amount?.stripTrailingZeros()?.toPlainString(),
-            command.fee?.asset?.coinGeckoId,
-            command.fee?.asset?.coinMarketCapId?.toString(),
-        ).forEach { value ->
-            if (value == null) {
-                digest.update(0.toByte())
-            } else {
-                val bytes = value.toByteArray(UTF_8)
-                digest.update(1.toByte())
-                digest.update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
-                digest.update(bytes)
+    private fun lockExistingHoldingsInStableOrder(vararg keys: HoldingKey?): Map<HoldingKey, CryptoHoldingEntity> {
+        return keys.filterNotNull()
+            .distinct()
+            .sortedWith(compareBy({ it.platformId.toString() }, { it.asset.coinGeckoId }, { it.asset.coinMarketCapId }))
+            .mapNotNull { holdingKey ->
+                cryptoHoldingRepository.findHoldingForUpdate(
+                    holdingKey.asset.coinGeckoId,
+                    holdingKey.asset.coinMarketCapId,
+                    holdingKey.platformId,
+                )?.let { holdingKey to it }
             }
-        }
-
-        return HexFormat.of().formatHex(digest.digest())
+            .toMap()
     }
 
     private fun isFeePaidInTransferAsset(fee: TransferFeeCommand?, sourceAsset: AssetKey) = fee?.let {
@@ -219,6 +203,28 @@ class CryptoTransferTransactionService(
         }
     }
 
+    private fun resolveSeparateFeeDebit(
+        fee: TransferFeeCommand?,
+        feeIsTransferAsset: Boolean,
+        sourcePlatformId: UUID,
+        sourcePlatformName: String,
+        lockedHoldings: Map<HoldingKey, CryptoHoldingEntity>,
+    ): FeeDebit? {
+        val separateFee = fee?.takeIf { !feeIsTransferAsset } ?: return null
+        val feeHoldingKey = HoldingKey(
+            sourcePlatformId,
+            AssetKey(separateFee.asset.coinGeckoId, separateFee.asset.coinMarketCapId),
+        )
+        val feeHolding = lockedHoldings[feeHoldingKey]
+            ?: throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "No balance for fee crypto '${separateFee.asset.coinGeckoId}' on platform '$sourcePlatformName'",
+            )
+
+        ensureSufficientBalance(feeHolding, separateFee.amount, sourcePlatformName)
+        return FeeDebit(feeHolding, separateFee.amount)
+    }
+
     private fun updateOrDeleteHolding(holding: CryptoHoldingEntity, remaining: BigDecimal) {
         if (remaining.signum() == 0) {
             cryptoHoldingRepository.delete(holding)
@@ -240,18 +246,37 @@ class CryptoTransferTransactionService(
         )
     }
 
-    private data class AssetKey(
-        val coinGeckoId: String,
-        val coinMarketCapId: Long,
-    )
+    private fun requestFingerprint(command: TransferCryptoCommand): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        listOf(
+            "CRYPTO_TRANSFER",
+            command.holdingId.toString(),
+            command.targetPlatformId.toString(),
+            command.quantityToTransfer.stripTrailingZeros().toPlainString(),
+            command.sendFullQuantity.toString(),
+            command.fee?.amount?.stripTrailingZeros()?.toPlainString(),
+            command.fee?.asset?.coinGeckoId,
+            command.fee?.asset?.coinMarketCapId?.toString(),
+        ).forEach { value ->
+            if (value == null) {
+                digest.update(0.toByte())
+            } else {
+                val bytes = value.toByteArray(UTF_8)
+                digest.update(1.toByte())
+                digest.update(ByteBuffer.allocate(Int.SIZE_BYTES).putInt(bytes.size).array())
+                digest.update(bytes)
+            }
+        }
 
-    private data class HoldingKey(
-        val platformId: UUID,
-        val asset: AssetKey,
-    )
+        return HexFormat.of().formatHex(digest.digest())
+    }
 
-    private data class TransferQuantities(
-        val sourceAssetDebit: BigDecimal,
-        val destinationCredit: BigDecimal,
-    )
+    private fun validateFingerprint(existingFingerprint: String, requestFingerprint: String) {
+        if (existingFingerprint != requestFingerprint) {
+            throw ResponseStatusException(
+                HttpStatus.CONFLICT,
+                "$IDEMPOTENCY_KEY_HEADER was already used for a different transfer",
+            )
+        }
+    }
 }
