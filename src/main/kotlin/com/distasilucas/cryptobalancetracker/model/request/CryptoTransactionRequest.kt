@@ -1,7 +1,6 @@
 package com.distasilucas.cryptobalancetracker.model.request
 
 import com.distasilucas.cryptobalancetracker.model.TransactionType
-import com.distasilucas.cryptobalancetracker.validation.crypto.ValidCryptoReferenceRequest
 import com.distasilucas.cryptobalancetracker.validation.crypto.ValidCryptoTransactionRequest
 import com.distasilucas.cryptobalancetracker.validation.crypto.ValidFeeRequest
 import io.swagger.v3.oas.annotations.media.Schema
@@ -72,24 +71,6 @@ data class CryptoTransactionRequest(
     @field:Valid
     @field:Schema(description = "Fee details, or absent/null if there was no fee")
     val fee: FeeRequest? = null,
-)
-
-@ValidCryptoReferenceRequest
-@Schema(description = "CoinGecko and CoinMarketCap IDs for an asset")
-data class AssetRequest(
-    @field:Schema(
-        description = "The asset's CoinGecko ID",
-        example = "ethereum",
-        requiredMode = Schema.RequiredMode.REQUIRED
-    )
-    val coingeckoId: String?,
-
-    @field:Schema(
-        description = "The asset's CoinMarketCap ID",
-        example = "1027",
-        requiredMode = Schema.RequiredMode.REQUIRED
-    )
-    val coinMarketCapId: Long?,
 )
 
 @ValidFeeRequest

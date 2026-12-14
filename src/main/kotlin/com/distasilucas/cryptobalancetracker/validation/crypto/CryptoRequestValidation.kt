@@ -4,8 +4,10 @@ import com.distasilucas.cryptobalancetracker.model.request.AssetRequest
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoGoalRequest
 import com.distasilucas.cryptobalancetracker.model.request.CreateCryptoPriceTargetRequest
 import com.distasilucas.cryptobalancetracker.model.request.CryptoTransactionRequest
+import com.distasilucas.cryptobalancetracker.model.request.CryptoTransferRequest
 import com.distasilucas.cryptobalancetracker.model.request.FeeRequest
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
+import com.distasilucas.cryptobalancetracker.model.request.TransferFeeRequest
 import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoGoalRequest
 import com.distasilucas.cryptobalancetracker.model.request.UpdateCryptoPriceTargetRequest
 import com.distasilucas.cryptobalancetracker.validation.addViolations
@@ -184,6 +186,50 @@ class FeeRequestValidator : ConstraintValidator<ValidFeeRequest, FeeRequest> {
                 amount = value?.amount,
                 assetPresent = value?.asset != null,
                 deductedFromReceivedAmount = value?.deductedFromReceivedAmount,
+            )
+        )
+}
+
+@Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+@MustBeDocumented
+@Constraint(validatedBy = [CryptoTransferRequestValidator::class])
+annotation class ValidCryptoTransferRequest(
+    val message: String = "Invalid crypto transfer request",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = [],
+)
+
+class CryptoTransferRequestValidator : ConstraintValidator<ValidCryptoTransferRequest, CryptoTransferRequest> {
+
+    override fun isValid(value: CryptoTransferRequest?, context: ConstraintValidatorContext): Boolean =
+        context.addViolations(
+            CryptoInputRules.transferRequestViolations(
+                holdingId = value?.holdingId,
+                targetPlatformId = value?.targetPlatformId,
+                quantityToTransfer = value?.quantityToTransfer,
+                sendFullQuantity = value?.sendFullQuantity,
+            )
+        )
+}
+
+@Target(AnnotationTarget.CLASS, AnnotationTarget.ANNOTATION_CLASS)
+@Retention(AnnotationRetention.RUNTIME)
+@MustBeDocumented
+@Constraint(validatedBy = [TransferFeeRequestValidator::class])
+annotation class ValidTransferFeeRequest(
+    val message: String = "Invalid transfer fee",
+    val groups: Array<KClass<*>> = [],
+    val payload: Array<KClass<out Payload>> = [],
+)
+
+class TransferFeeRequestValidator : ConstraintValidator<ValidTransferFeeRequest, TransferFeeRequest> {
+
+    override fun isValid(value: TransferFeeRequest?, context: ConstraintValidatorContext): Boolean =
+        context.addViolations(
+            CryptoInputRules.transferFeeViolations(
+                amount = value?.amount,
+                assetPresent = value?.asset != null,
             )
         )
 }

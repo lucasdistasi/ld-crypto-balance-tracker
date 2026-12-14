@@ -1,8 +1,8 @@
 package com.distasilucas.cryptobalancetracker.validation.crypto
 
 import com.distasilucas.cryptobalancetracker.constants.BASE_ASSET_NOT_NULL
-import com.distasilucas.cryptobalancetracker.constants.BASE_QUANTITY_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.BASE_QUANTITY_DIGITS
+import com.distasilucas.cryptobalancetracker.constants.BASE_QUANTITY_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.BASE_QUANTITY_POSITIVE
 import com.distasilucas.cryptobalancetracker.constants.COIN_MARKET_CAP_ID_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.COIN_MARKET_CAP_ID_POSITIVE
@@ -17,6 +17,7 @@ import com.distasilucas.cryptobalancetracker.constants.GOAL_TARGET_QUANTITY_DIGI
 import com.distasilucas.cryptobalancetracker.constants.GOAL_TARGET_QUANTITY_INVALID
 import com.distasilucas.cryptobalancetracker.constants.GOAL_TARGET_QUANTITY_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.GOAL_TARGET_QUANTITY_POSITIVE
+import com.distasilucas.cryptobalancetracker.constants.HOLDING_ID_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_MAX_LENGTH
 import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_NOT_BLANK
 import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_SIZE
@@ -30,11 +31,16 @@ import com.distasilucas.cryptobalancetracker.constants.PRICE_TARGET_POSITIVE
 import com.distasilucas.cryptobalancetracker.constants.QUANTITY_DIGITS
 import com.distasilucas.cryptobalancetracker.constants.QUANTITY_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.QUANTITY_POSITIVE
+import com.distasilucas.cryptobalancetracker.constants.QUANTITY_TO_TRANSFER_DIGITS
+import com.distasilucas.cryptobalancetracker.constants.QUANTITY_TO_TRANSFER_NOT_NULL
+import com.distasilucas.cryptobalancetracker.constants.QUANTITY_TO_TRANSFER_POSITIVE
 import com.distasilucas.cryptobalancetracker.constants.QUOTE_AMOUNT_DIGITS
 import com.distasilucas.cryptobalancetracker.constants.QUOTE_AMOUNT_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.QUOTE_AMOUNT_POSITIVE
 import com.distasilucas.cryptobalancetracker.constants.QUOTE_ASSET_NOT_NULL
+import com.distasilucas.cryptobalancetracker.constants.SEND_FULL_QUANTITY_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.SIDE_NOT_NULL
+import com.distasilucas.cryptobalancetracker.constants.TARGET_PLATFORM_ID_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.UNIT_PRICE_DIGITS
 import com.distasilucas.cryptobalancetracker.constants.UNIT_PRICE_NOT_NULL
 import com.distasilucas.cryptobalancetracker.constants.UNIT_PRICE_POSITIVE
@@ -136,19 +142,56 @@ object CryptoInputRules {
         assetPresent: Boolean,
         deductedFromReceivedAmount: Boolean?,
     ): List<String> = buildList {
-        addAll(
-            decimalViolations(
-                amount,
-                FEE_AMOUNT_NOT_NULL,
-                FEE_AMOUNT_POSITIVE,
-                FEE_AMOUNT_DIGITS,
-                integerDigits = 20,
-                fractionDigits = 18,
-            )
-        )
+        addAll(feeAmountViolations(amount))
         if (!assetPresent) add(FEE_ASSET_NOT_NULL)
         if (deductedFromReceivedAmount == null) add(FEE_DEDUCTED_FROM_RECEIVED_AMOUNT_NOT_NULL)
     }
+
+    fun transferRequestViolations(
+        holdingId: UUID?,
+        targetPlatformId: UUID?,
+        quantityToTransfer: BigDecimal?,
+        sendFullQuantity: Boolean?,
+    ): List<String> = buildList {
+        if (holdingId == null) add(HOLDING_ID_NOT_NULL)
+        if (targetPlatformId == null) add(TARGET_PLATFORM_ID_NOT_NULL)
+        if (sendFullQuantity == null) add(SEND_FULL_QUANTITY_NOT_NULL)
+        addAll(transferQuantityViolations(quantityToTransfer))
+    }
+
+    fun transferFeeViolations(
+        amount: BigDecimal?,
+        assetPresent: Boolean,
+    ): List<String> = buildList {
+        addAll(feeAmountViolations(amount))
+        if (!assetPresent) add(FEE_ASSET_NOT_NULL)
+    }
+
+    fun transferCommandViolations(
+        idempotencyKey: String,
+        quantityToTransfer: BigDecimal,
+    ): List<String> = buildList {
+        addAll(idempotencyKeyViolations(idempotencyKey))
+        addAll(transferQuantityViolations(quantityToTransfer))
+    }
+
+    private fun transferQuantityViolations(value: BigDecimal?) = decimalViolations(
+        value,
+        QUANTITY_TO_TRANSFER_NOT_NULL,
+        QUANTITY_TO_TRANSFER_POSITIVE,
+        QUANTITY_TO_TRANSFER_DIGITS,
+        integerDigits = 20,
+        fractionDigits = 18,
+    )
+
+    private fun feeAmountViolations(value: BigDecimal?) = decimalViolations(
+        value,
+        FEE_AMOUNT_NOT_NULL,
+        FEE_AMOUNT_POSITIVE,
+        FEE_AMOUNT_DIGITS,
+        integerDigits = 20,
+        fractionDigits = 18,
+    )
 
     fun transactionRequestViolations(
         platformId: UUID?,

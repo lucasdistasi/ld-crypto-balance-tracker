@@ -96,6 +96,29 @@ class PlatformServiceTest {
     }
 
     @Test
+    fun `should return locked platform entity when id exists`() {
+        val platform = PlatformEntity(platformId, "BINANCE", "CEX")
+
+        every { platformRepositoryMock.findByIdForUpdate(platformId) } returns platform
+
+        assertThat(platformService.getPlatformEntityForUpdateOrThrow(platformId)).isSameAs(platform)
+        verify(exactly = 1) { platformRepositoryMock.findByIdForUpdate(platformId) }
+    }
+
+    @Test
+    fun `should throw NOT_FOUND when locked platform id does not exist`() {
+        every { platformRepositoryMock.findByIdForUpdate(platformId) } returns null
+
+        val exception = assertThrows<ResponseStatusException> {
+            platformService.getPlatformEntityForUpdateOrThrow(platformId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(exception.reason).isEqualTo("Platform with id $platformId not found")
+        verify(exactly = 1) { platformRepositoryMock.findByIdForUpdate(platformId) }
+    }
+
+    @Test
     fun `should return CEX platform when id exists`() {
         val platform = PlatformEntity(platformId, "BINANCE", "CEX")
 

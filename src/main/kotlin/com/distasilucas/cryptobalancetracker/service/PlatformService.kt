@@ -63,6 +63,11 @@ class PlatformService(
             .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $id not found") }
     }
 
+    @Transactional
+    fun getPlatformEntityForUpdateOrThrow(id: UUID): PlatformEntity =
+        platformRepository.findByIdForUpdate(id)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $id not found")
+
     @Cacheable(cacheNames = [CEX_PLATFORM_BY_ID_CACHE], key = "#id.toString()", sync = true)
     fun getCEXPlatformOrThrow(id: UUID): PlatformEntity {
         val platform = platformRepository.findById(id)
