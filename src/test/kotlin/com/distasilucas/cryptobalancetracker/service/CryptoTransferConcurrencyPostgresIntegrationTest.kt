@@ -23,6 +23,11 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 
+private enum class TransferOutcome {
+    SUCCESS,
+    INSUFFICIENT_BALANCE,
+}
+
 @ActiveProfiles("postgres-test")
 class CryptoTransferConcurrencyPostgresIntegrationTest : AbstractIntegrationTest(), PostgresContainerSupport {
 
@@ -153,9 +158,4 @@ class CryptoTransferConcurrencyPostgresIntegrationTest : AbstractIntegrationTest
         sendFullQuantity = false,
         fee = null,
     )
-
-    private enum class TransferOutcome {
-        SUCCESS,
-        INSUFFICIENT_BALANCE,
-    }
 }

@@ -27,7 +27,7 @@ class CryptoTransferServiceTest {
     private val holdingRepository = mockk<CryptoHoldingRepository>()
     private val idempotencyRepository = mockk<CryptoTransactionIdempotencyRepository>()
     private val cacheManager = mockk<CacheManager>(relaxed = true)
-    private val service = CryptoTransferTransactionService(
+    private val cryptoTransferTransactionService = CryptoTransferTransactionService(
         platformService,
         holdingRepository,
         idempotencyRepository,
@@ -55,7 +55,7 @@ class CryptoTransferServiceTest {
         )
         stubHoldings(source, destination)
 
-        service.transfer(command, sourceReference(source), sourcePlatform)
+        cryptoTransferTransactionService.transfer(command, sourceReference(source), sourcePlatform)
 
         assertThat(source.holding).isEqualByComparingTo("0.5")
         assertThat(destination.holding).isEqualByComparingTo("2.99")
@@ -78,7 +78,7 @@ class CryptoTransferServiceTest {
             holdingRepository.upsertHolding(any(), "ethereum", 1027L, BigDecimal("1"), targetPlatformId)
         } returns Unit
 
-        service.transfer(command, sourceReference(source), sourcePlatform)
+        cryptoTransferTransactionService.transfer(command, sourceReference(source), sourcePlatform)
 
         verify(exactly = 1) { holdingRepository.delete(source) }
         verify(exactly = 1) {
@@ -98,7 +98,7 @@ class CryptoTransferServiceTest {
         )
         stubHoldings(source, feeHolding, destination)
 
-        service.transfer(command, sourceReference(source), sourcePlatform)
+        cryptoTransferTransactionService.transfer(command, sourceReference(source), sourcePlatform)
 
         assertThat(source.holding).isEqualByComparingTo("0.5")
         assertThat(feeHolding.holding).isEqualByComparingTo("0.04")
@@ -116,7 +116,7 @@ class CryptoTransferServiceTest {
             holdingRepository.upsertHolding(any(), "render-token", 5690L, BigDecimal("0.3"), targetPlatformId)
         } returns Unit
 
-        service.transfer(command, sourceReference(source), sourcePlatform)
+        cryptoTransferTransactionService.transfer(command, sourceReference(source), sourcePlatform)
 
         assertThat(source.holding).isEqualByComparingTo("0.5")
         verify(exactly = 1) {
@@ -135,7 +135,7 @@ class CryptoTransferServiceTest {
         stubHoldings(source)
 
         val exception = assertThrows<ResponseStatusException> {
-            service.transfer(command, sourceReference(source), sourcePlatform)
+            cryptoTransferTransactionService.transfer(command, sourceReference(source), sourcePlatform)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
@@ -155,7 +155,7 @@ class CryptoTransferServiceTest {
         stubHoldings(source, feeHolding)
 
         val exception = assertThrows<ResponseStatusException> {
-            service.transfer(command, sourceReference(source), sourcePlatform)
+            cryptoTransferTransactionService.transfer(command, sourceReference(source), sourcePlatform)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
@@ -170,7 +170,7 @@ class CryptoTransferServiceTest {
         val source = holding(sourceHoldingId, "ethereum", 1027L, "1", sourcePlatform)
 
         val exception = assertThrows<ResponseStatusException> {
-            service.transfer(
+            cryptoTransferTransactionService.transfer(
                 command(quantity = "1", targetId = sourcePlatformId, fee = null),
                 sourceReference(source),
                 sourcePlatform,
@@ -183,7 +183,6 @@ class CryptoTransferServiceTest {
     }
 
     private fun stubHoldings(vararg holdings: CryptoHoldingEntity) {
-        val source = holdings.first { it.id == sourceHoldingId }
         val holdingByKey = holdings.associateBy(::key)
 
         every { platformService.getPlatformEntityForUpdateOrThrow(targetPlatformId) } returns targetPlatform

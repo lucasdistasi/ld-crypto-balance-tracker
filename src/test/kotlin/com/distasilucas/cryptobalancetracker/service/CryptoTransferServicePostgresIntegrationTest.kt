@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.service
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.PostgresContainerSupport
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
+import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.command.CryptoReference
 import com.distasilucas.cryptobalancetracker.model.command.TransferCryptoCommand
@@ -14,6 +15,7 @@ import com.distasilucas.cryptobalancetracker.repository.CryptoTransactionIdempot
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
+import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -53,6 +55,7 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
 
     private lateinit var sourcePlatform: PlatformEntity
     private lateinit var targetPlatform: PlatformEntity
+    private val bigDecimalComparator = Comparator<BigDecimal> { left, right -> left.compareTo(right) }
 
     @BeforeEach
     fun setUp() {
@@ -84,9 +87,27 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
             )
         )
 
-        assertHolding("ethereum", 1027L, sourcePlatform, "0.5")
-        assertHolding("ethereum", 1027L, targetPlatform, "2.99")
-        assertThat(cryptoHoldingRepository.count()).isEqualTo(2)
+        assertThat(cryptoHoldingRepository.findAllWithPlatform())
+            .usingRecursiveComparison()
+            .withComparatorForType(bigDecimalComparator, BigDecimal::class.java)
+            .ignoringCollectionOrder()
+            .ignoringFields("id")
+            .isEqualTo(
+                listOf(
+                    CryptoHoldingEntity(
+                        coinGeckoId = "ethereum",
+                        coinMarketCapId = 1027L,
+                        holding = BigDecimal("0.5"),
+                        platform = sourcePlatform,
+                    ),
+                    CryptoHoldingEntity(
+                        coinGeckoId = "ethereum",
+                        coinMarketCapId = 1027L,
+                        holding = BigDecimal("2.99"),
+                        platform = targetPlatform,
+                    ),
+                )
+            )
     }
 
     @Test
@@ -106,10 +127,21 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
             )
         )
 
-        assertThat(cryptoHoldingRepository.findAll())
-            .extracting<String> { it.coinGeckoId }
-            .containsExactly("render-token")
-        assertHolding("render-token", 5690L, targetPlatform, "1.4")
+        assertThat(cryptoHoldingRepository.findAllWithPlatform())
+            .usingRecursiveComparison()
+            .withComparatorForType(bigDecimalComparator, BigDecimal::class.java)
+            .ignoringCollectionOrder()
+            .ignoringFields("id")
+            .isEqualTo(
+                listOf(
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("1.4"),
+                        platform = targetPlatform,
+                    ),
+                )
+            )
     }
 
     @Test
@@ -126,8 +158,27 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
         cryptoTransferService.transfer(command)
         cryptoTransferService.transfer(command.copy(quantityToTransfer = BigDecimal("0.30")))
 
-        assertHolding("render-token", 5690L, sourcePlatform, "0.5")
-        assertHolding("render-token", 5690L, targetPlatform, "0.3")
+        assertThat(cryptoHoldingRepository.findAllWithPlatform())
+            .usingRecursiveComparison()
+            .withComparatorForType(bigDecimalComparator, BigDecimal::class.java)
+            .ignoringCollectionOrder()
+            .ignoringFields("id")
+            .isEqualTo(
+                listOf(
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("0.5"),
+                        platform = sourcePlatform,
+                    ),
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("0.3"),
+                        platform = targetPlatform,
+                    ),
+                )
+            )
         assertThat(idempotencyRepository.count()).isEqualTo(1)
     }
 
@@ -149,8 +200,27 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
         assertThat(exception.reason).contains("different transfer")
-        assertHolding("render-token", 5690L, sourcePlatform, "0.5")
-        assertHolding("render-token", 5690L, targetPlatform, "0.3")
+        assertThat(cryptoHoldingRepository.findAllWithPlatform())
+            .usingRecursiveComparison()
+            .withComparatorForType(bigDecimalComparator, BigDecimal::class.java)
+            .ignoringCollectionOrder()
+            .ignoringFields("id")
+            .isEqualTo(
+                listOf(
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("0.5"),
+                        platform = sourcePlatform,
+                    ),
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("0.3"),
+                        platform = targetPlatform,
+                    ),
+                )
+            )
     }
 
     @Test
@@ -175,10 +245,34 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
         cryptoTransferService.transfer(command)
         cryptoTransferService.transfer(command.copy(quantityToTransfer = BigDecimal("1.0")))
 
-        assertHolding("render-token", 5690L, sourcePlatform, "0.5")
-        assertHolding("ethereum", 1027L, sourcePlatform, "0.04")
-        assertHolding("render-token", 5690L, targetPlatform, "1")
-        io.mockk.verify(exactly = 1) { cryptoServiceMock.retrieveCryptoByIds("ethereum", 1027L) }
+        assertThat(cryptoHoldingRepository.findAllWithPlatform())
+            .usingRecursiveComparison()
+            .withComparatorForType(bigDecimalComparator, BigDecimal::class.java)
+            .ignoringCollectionOrder()
+            .ignoringFields("id")
+            .isEqualTo(
+                listOf(
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("0.5"),
+                        platform = sourcePlatform,
+                    ),
+                    CryptoHoldingEntity(
+                        coinGeckoId = "ethereum",
+                        coinMarketCapId = 1027L,
+                        holding = BigDecimal("0.04"),
+                        platform = sourcePlatform,
+                    ),
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("1"),
+                        platform = targetPlatform,
+                    ),
+                )
+            )
+        verify(exactly = 1) { cryptoServiceMock.retrieveCryptoByIds("ethereum", 1027L) }
     }
 
     @Test
@@ -200,13 +294,113 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(exception.reason).contains("Insufficient balance for crypto 'ethereum'")
-        assertHolding("render-token", 5690L, sourcePlatform, "1.5")
-        assertHolding("ethereum", 1027L, sourcePlatform, "0.005")
-        assertThat(cryptoHoldingRepository.findByCoinGeckoIdAndCoinMarketCapIdAndPlatform(
-            "render-token",
-            5690L,
-            targetPlatform,
-        )).isNull()
+        assertThat(cryptoHoldingRepository.findAllWithPlatform())
+            .usingRecursiveComparison()
+            .withComparatorForType(bigDecimalComparator, BigDecimal::class.java)
+            .ignoringCollectionOrder()
+            .ignoringFields("id")
+            .isEqualTo(
+                listOf(
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("1.5"),
+                        platform = sourcePlatform,
+                    ),
+                    CryptoHoldingEntity(
+                        coinGeckoId = "ethereum",
+                        coinMarketCapId = 1027L,
+                        holding = BigDecimal("0.005"),
+                        platform = sourcePlatform,
+                    ),
+                )
+            )
+        assertThat(idempotencyRepository.count()).isZero()
+    }
+
+    @Test
+    fun `should roll back when source balance is insufficient`() {
+        insertHolding("render-token", 5690L, "0.5", sourcePlatform)
+        insertHolding("render-token", 5690L, "0.2", targetPlatform)
+        val sourceHoldingId = holdingId("render-token", 5690L, sourcePlatform)
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoTransferService.transfer(
+                command(
+                    holdingId = sourceHoldingId,
+                    quantity = "0.75",
+                    fee = null,
+                    key = "insufficient-source-transfer",
+                )
+            )
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(exception.reason).contains("Insufficient balance for crypto 'render-token'")
+        assertThat(cryptoHoldingRepository.findAllWithPlatform())
+            .usingRecursiveComparison()
+            .withComparatorForType(bigDecimalComparator, BigDecimal::class.java)
+            .ignoringCollectionOrder()
+            .ignoringFields("id")
+            .isEqualTo(
+                listOf(
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("0.5"),
+                        platform = sourcePlatform,
+                    ),
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("0.2"),
+                        platform = targetPlatform,
+                    ),
+                )
+            )
+        assertThat(idempotencyRepository.count()).isZero()
+    }
+
+    @Test
+    fun `should roll back when separate fee asset has no holding on the source platform`() {
+        insertHolding("render-token", 5690L, "1.5", sourcePlatform)
+        insertHolding("render-token", 5690L, "0.4", targetPlatform)
+        val sourceHoldingId = holdingId("render-token", 5690L, sourcePlatform)
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoTransferService.transfer(
+                command(
+                    holdingId = sourceHoldingId,
+                    quantity = "1",
+                    fee = fee("0.01", "ethereum", 1027L),
+                    key = "missing-fee-holding-transfer",
+                )
+            )
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(exception.reason).contains("No balance for fee crypto 'ethereum'")
+        assertThat(cryptoHoldingRepository.findAllWithPlatform())
+            .usingRecursiveComparison()
+            .withComparatorForType(bigDecimalComparator, BigDecimal::class.java)
+            .ignoringCollectionOrder()
+            .ignoringFields("id")
+            .isEqualTo(
+                listOf(
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("1.5"),
+                        platform = sourcePlatform,
+                    ),
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("0.4"),
+                        platform = targetPlatform,
+                    ),
+                )
+            )
         assertThat(idempotencyRepository.count()).isZero()
     }
 
@@ -214,6 +408,7 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
     fun `should evict source and target holdings caches after the transfer commits`() {
         insertHolding("render-token", 5690L, "0.8", sourcePlatform)
         insertHolding("render-token", 5690L, "0.2", targetPlatform)
+
         every {
             cryptoServiceMock.retrieveAllByIds(setOf("render-token"))
         } returns listOf(cryptoResponse("render-token", "RENDER"))
@@ -236,6 +431,27 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
             .isEqualByComparingTo("0.5")
         assertThat(cryptoHoldingService.getTransactionHoldings(targetPlatform.id!!).sellableHoldings.single().holding)
             .isEqualByComparingTo("0.5")
+        assertThat(cryptoHoldingRepository.findAllWithPlatform())
+            .usingRecursiveComparison()
+            .withComparatorForType(bigDecimalComparator, BigDecimal::class.java)
+            .ignoringCollectionOrder()
+            .ignoringFields("id")
+            .isEqualTo(
+                listOf(
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("0.5"),
+                        platform = sourcePlatform,
+                    ),
+                    CryptoHoldingEntity(
+                        coinGeckoId = "render-token",
+                        coinMarketCapId = 5690L,
+                        holding = BigDecimal("0.5"),
+                        platform = targetPlatform,
+                    ),
+                )
+            )
     }
 
     private fun insertHolding(
@@ -262,21 +478,6 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
         coinMarketCapId,
         platform,
     )!!.id!!
-
-    private fun assertHolding(
-        coinGeckoId: String,
-        coinMarketCapId: Long,
-        platform: PlatformEntity,
-        expected: String,
-    ) {
-        val holding = cryptoHoldingRepository.findByCoinGeckoIdAndCoinMarketCapIdAndPlatform(
-            coinGeckoId,
-            coinMarketCapId,
-            platform,
-        )
-        assertThat(holding).isNotNull
-        assertThat(holding!!.holding).isEqualByComparingTo(expected)
-    }
 
     private fun command(
         holdingId: UUID,
