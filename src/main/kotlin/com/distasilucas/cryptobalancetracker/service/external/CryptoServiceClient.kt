@@ -54,7 +54,7 @@ class CryptoServiceClient(
     }
 
     /**
-     * GET `/v1/cryptos?coingeckoId=...&coinMarketCapId=...`. Checks stored data first, then fetches
+     * GET `/v1/cryptos/{coingeckoId}/{coinMarketCapId}`. Checks stored data first, then fetches
      * from `ld-crypto-service`'s aggregators if missing; the fetched crypto is not saved. A 404
      * becomes `ResponseStatusException(NOT_FOUND)`, and an empty response body becomes
      * `ResponseStatusException(BAD_GATEWAY)`.
@@ -70,10 +70,8 @@ class CryptoServiceClient(
         return try {
             cryptoServiceRestClient.get()
                 .uri {
-                    val builder = it.path(CRYPTO_SERVICE_URI)
-                    builder.queryParam("coingeckoId", coingeckoId)
-                    builder.queryParam("coinMarketCapId", coinMarketCapId)
-                    builder.build()
+                    it.path("$CRYPTO_SERVICE_URI/{coingeckoId}/{coinMarketCapId}")
+                        .build(coingeckoId, coinMarketCapId)
                 }
                 .retrieve()
                 .body<CryptoResponse>() ?: throw ResponseStatusException(HttpStatus.BAD_GATEWAY, "Unexpected empty response")
