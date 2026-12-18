@@ -52,7 +52,7 @@ class DateBalanceService(
         val todayBalance = todayEntity?.balance ?: calculateBalance(currentHoldings.orEmpty())
         val yesterdayBalance = dateBalanceRepository.findByDate(today.minusDays(1))?.balance
 
-        val (netChange, percentChange) = if (yesterdayBalance == null) {
+        val [netChange, percentChange] = if (yesterdayBalance == null) {
             calculateChangeWithoutYesterday(todayBalance)
         } else {
             val netChange = todayBalance.subtract(yesterdayBalance)
