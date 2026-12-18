@@ -8,6 +8,7 @@ data class CryptoPriceTarget(
     val crypto: CryptoPriceTargetCrypto,
     val targetPrice: BigDecimal,
     val currentPriceUsd: BigDecimal?,
+    val currentPriceBtc: BigDecimal? = null,
     val changeToTargetUsd: BigDecimal?,
     val changeToTargetPercentage: Double?,
     val usdPriceAvailable: Boolean,

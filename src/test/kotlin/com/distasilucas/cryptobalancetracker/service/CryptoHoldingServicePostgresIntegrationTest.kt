@@ -8,6 +8,7 @@ import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
@@ -377,7 +378,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         coingeckoId = coingeckoId,
         symbol = symbol,
         image = null,
-        price = "1.00",
+        price = Price(usd = BigDecimal("1.00"), btc = null),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = stablecoin,
     )
@@ -387,7 +388,7 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         coingeckoId = "tether",
         symbol = "USDT",
         image = null,
-        price = "1.00",
+        price = Price(usd = BigDecimal("1.00"), btc = null),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = true,
     )

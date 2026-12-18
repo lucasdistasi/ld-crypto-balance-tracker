@@ -8,6 +8,7 @@ import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.DateRange
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.response.DateBalance
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
@@ -98,12 +99,12 @@ class DateBalanceServicePostgresIntegrationTest : AbstractIntegrationTest(), Pos
             ),
         )
 
-        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse("100"))
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(BigDecimal("100")))
 
         dateBalanceService.upsertTodayBalance()
         val first = dateBalanceRepository.findByDate(today)!!
 
-        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse("125"))
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(BigDecimal("125")))
 
         dateBalanceService.upsertTodayBalance()
         val updated = dateBalanceRepository.findByDate(today)!!
@@ -115,12 +116,12 @@ class DateBalanceServicePostgresIntegrationTest : AbstractIntegrationTest(), Pos
         assertThat(dateBalanceRepository.count()).isEqualTo(1)
     }
 
-    private fun cryptoResponse(price: String) = CryptoResponse(
+    private fun cryptoResponse(price: BigDecimal) = CryptoResponse(
         name = "Bitcoin",
         coingeckoId = "bitcoin",
         symbol = "BTC",
         image = null,
-        price = price,
+        price = Price(usd = price, btc = null),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = false,
     )

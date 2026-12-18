@@ -193,10 +193,7 @@ class DateBalanceService(
 
         return holdings.fold(BigDecimal.ZERO) { total, holding ->
             val crypto = cryptosById[holding.coinGeckoId] ?: return@fold total
-            val price = crypto.price.toBigDecimalOrNull()
-                ?: throw IllegalStateException(
-                    "Unable to calculate daily balance: invalid price for ${holding.coinGeckoId}",
-                )
+            val price = crypto.price.usd
 
             total + holding.holding.multiply(price)
         }

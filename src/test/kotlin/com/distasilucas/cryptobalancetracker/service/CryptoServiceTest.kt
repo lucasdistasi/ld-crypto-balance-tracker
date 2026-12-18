@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRequest
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.service.external.CryptoServiceClient
 import io.mockk.every
@@ -12,6 +13,7 @@ import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
+import java.math.BigDecimal
 
 class CryptoServiceTest {
 
@@ -139,7 +141,7 @@ class CryptoServiceTest {
         coingeckoId = "tether",
         symbol = "USDT",
         image = "usdt.png",
-        price = "1.00",
+        price = Price(usd = BigDecimal.ONE, btc = null),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = stablecoin,
     )

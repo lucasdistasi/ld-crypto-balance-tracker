@@ -21,6 +21,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBa
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionOthersResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
@@ -247,10 +248,10 @@ class CryptoInsightsService(
                 )
             }
 
-            val usdPrice = crypto.price.toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO }
+            val usdPrice = crypto.price.usd.takeIf { it > BigDecimal.ZERO }
             if (usdPrice == null) {
                 log.warn {
-                    "Invalid USD price '${crypto.price}' for coingeckoId=$coingeckoId; " +
+                    "USD price '${crypto.price.usd}' is not positive for coingeckoId=$coingeckoId; " +
                             "including it without valuation in all crypto insights"
                 }
             }
@@ -295,16 +296,19 @@ class CryptoInsightsService(
                     symbol = crypto?.symbol,
                     image = crypto?.image,
                     quantity = aggregatedCrypto.quantity,
-                    price = CryptoInsightUsdValueResponse(aggregatedCrypto.usdPrice),
+                    price = CryptoInsightPriceResponse(
+                        usd = aggregatedCrypto.usdPrice,
+                        btc = crypto?.price?.btc,
+                    ),
                     balances = CryptoInsightUsdValueResponse(usdBalance),
                     allocationPercentage = usdBalance?.let {
                         calculateAllocationPercentage(totalUsdBalance, it)
                     },
-                    priceChange = crypto?.priceChange?.let {
+                    priceChange = crypto?.let {
                         AllCryptoPriceChangeResponse(
-                            changePercentageIn24h = it.changePercentageIn24h,
-                            changePercentageIn7d = it.changePercentageIn7d,
-                            changePercentageIn30d = it.changePercentageIn30d,
+                            changePercentageIn24h = it.priceChange.changePercentageIn24h,
+                            changePercentageIn7d = it.priceChange.changePercentageIn7d,
+                            changePercentageIn30d = it.priceChange.changePercentageIn30d,
                         )
                     },
                     valuationStatus = if (usdBalance == null) CryptoValuationStatus.UNAVAILABLE else null,
@@ -593,8 +597,7 @@ class CryptoInsightsService(
 
         val crypto = cryptoService.retrieveAllByIds(setOf(coingeckoCryptoId))
             .firstOrNull { it.coingeckoId == coingeckoCryptoId }
-        val usdPrice = crypto?.price?.toBigDecimalOrNull()
-            ?.takeIf { it > BigDecimal.ZERO }
+        val usdPrice = crypto?.price?.usd?.takeIf { it > BigDecimal.ZERO }
         logCryptoValuationWarning(coingeckoCryptoId, crypto, usdPrice)
 
         val totalQuantity = holdings.sumOf(CryptoHoldingEntity::holding)
@@ -664,7 +667,10 @@ class CryptoInsightsService(
                 name = crypto?.name,
                 symbol = crypto?.symbol,
                 image = crypto?.image,
-                price = CryptoInsightsPriceResponse(usdPrice),
+                price = CryptoInsightsPriceResponse(
+                    usd = usdPrice,
+                    btc = crypto?.price?.btc,
+                ),
                 valuationStatus = if (usdPrice == null) CryptoValuationStatus.UNAVAILABLE else null,
             ),
             quantity = totalQuantity,
@@ -813,11 +819,11 @@ class CryptoInsightsService(
                     return@forEach
                 }
 
-            val usdPrice = crypto.price.toBigDecimalOrNull()
-                ?.takeIf { it > BigDecimal.ZERO }
+            val usdPrice = crypto.price.usd.takeIf { it > BigDecimal.ZERO }
             if (usdPrice == null) {
                 log.warn {
-                    "Invalid USD price '${crypto.price}' for coingeckoId=$coingeckoId; returning partial $context"
+                    "USD price '${crypto.price.usd}' is not positive for coingeckoId=$coingeckoId; " +
+                            "returning partial $context"
                 }
                 unpricedCryptoIds += coingeckoId
             } else {
@@ -900,14 +906,17 @@ class CryptoInsightsService(
             return null
         }
 
-        val usdPrice = crypto.price.toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO } ?: return null
+        val usdPrice = crypto.price.usd.takeIf { it > BigDecimal.ZERO } ?: return null
 
         return SummaryTopPerformerResponse(
             id = crypto.coingeckoId,
             name = crypto.name,
             symbol = crypto.symbol,
             image = crypto.image,
-            price = CryptoInsightsPriceResponse(usdPrice),
+            price = CryptoInsightsPriceResponse(
+                usd = usdPrice,
+                btc = crypto.price.btc,
+            ),
             change24h = SummaryPercentageChangeResponse(crypto.priceChange.changePercentageIn24h),
         )
     }
@@ -963,7 +972,7 @@ class CryptoInsightsService(
             }
         } else if (usdPrice == null) {
             log.warn {
-                "Invalid USD price '${crypto.price}' for coingeckoId=$coingeckoCryptoId; " +
+                "USD price '${crypto.price.usd}' is not positive for coingeckoId=$coingeckoCryptoId; " +
                         "returning crypto insights without valuation"
             }
         }

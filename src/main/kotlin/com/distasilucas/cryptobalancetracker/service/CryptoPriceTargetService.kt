@@ -150,10 +150,11 @@ class CryptoPriceTargetService(
         targetPrice: BigDecimal,
         crypto: CryptoResponse,
     ): CryptoPriceTarget {
-        val currentPriceUsd = crypto.price.toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO }
+        val currentPriceUsd = crypto.price.usd.takeIf { it > BigDecimal.ZERO }
+        val currentPriceBtc = crypto.price.btc
         if (currentPriceUsd == null) {
             log.warn {
-                "Invalid USD price '${crypto.price}' for coingeckoId=$coinGeckoId; " +
+                "USD price '${crypto.price.usd}' is not positive for coingeckoId=$coinGeckoId; " +
                         "returning price target with unavailable valuation"
             }
         }
@@ -178,6 +179,7 @@ class CryptoPriceTargetService(
             ),
             targetPrice = targetPrice,
             currentPriceUsd = currentPriceUsd,
+            currentPriceBtc = currentPriceBtc,
             changeToTargetUsd = changeToTargetUsd,
             changeToTargetPercentage = changeToTargetPercentage,
             usdPriceAvailable = currentPriceUsd != null,

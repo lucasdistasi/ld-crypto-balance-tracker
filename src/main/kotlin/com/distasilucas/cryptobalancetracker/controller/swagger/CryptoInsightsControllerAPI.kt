@@ -64,7 +64,8 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "SOL",
                           "image": "https://example.com/sol.png",
                           "price": {
-                            "usd": "142.5"
+                            "usd": "142.5",
+                            "btc": "0.0035625"
                           },
                           "change24h": {
                             "percentage": 5.65
@@ -76,7 +77,8 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "ETH",
                           "image": "https://example.com/eth.png",
                           "price": {
-                            "usd": "3120.4"
+                            "usd": "3120.4",
+                            "btc": "0.07801"
                           },
                           "change24h": {
                             "percentage": -1.42
@@ -315,7 +317,8 @@ interface CryptoInsightsControllerAPI {
                           "image": "https://example.com/bitcoin.png",
                           "quantity": "0.2",
                           "price": {
-                            "usd": "50000"
+                            "usd": "50000",
+                            "btc": "1"
                           },
                           "balances": {
                             "usd": "10000"
@@ -350,7 +353,8 @@ interface CryptoInsightsControllerAPI {
                           "image": null,
                           "quantity": "0.1",
                           "price": {
-                            "usd": "100000"
+                            "usd": "100000",
+                            "btc": "1"
                           },
                           "balances": {
                             "usd": "10000"
@@ -369,7 +373,8 @@ interface CryptoInsightsControllerAPI {
                           "image": null,
                           "quantity": "5",
                           "price": {
-                            "usd": null
+                            "usd": null,
+                            "btc": null
                           },
                           "balances": {
                             "usd": null
@@ -1220,7 +1225,8 @@ interface CryptoInsightsControllerAPI {
                         "symbol": "ETH",
                         "image": "https://example.com/ethereum.png",
                         "price": {
-                          "usd": "3500"
+                          "usd": "3500",
+                          "btc": "0.0875"
                         }
                       },
                       "quantity": "2.5",
@@ -1262,7 +1268,8 @@ interface CryptoInsightsControllerAPI {
                         "symbol": null,
                         "image": null,
                         "price": {
-                          "usd": null
+                          "usd": null,
+                          "btc": null
                         },
                         "valuationStatus": "UNAVAILABLE"
                       },

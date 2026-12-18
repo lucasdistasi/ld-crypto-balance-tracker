@@ -171,11 +171,11 @@ class CryptoGoalService(
         currentQuantity: BigDecimal,
     ): CryptoGoal {
         val remainingQuantity = targetQuantity.subtract(currentQuantity).max(BigDecimal.ZERO)
-        val usdPrice = crypto.price.toBigDecimalOrNull()?.takeIf { it > BigDecimal.ZERO }
+        val usdPrice = crypto.price.usd.takeIf { it > BigDecimal.ZERO }
 
         if (usdPrice == null) {
             log.warn {
-                "Invalid USD price '${crypto.price}' for coingeckoId=${crypto.coingeckoId}; " +
+                "USD price '${crypto.price.usd}' is not positive for coingeckoId=${crypto.coingeckoId}; " +
                     "returning remaining USD value as unavailable"
             }
         }

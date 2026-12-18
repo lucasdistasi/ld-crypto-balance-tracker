@@ -38,7 +38,7 @@ data class CryptoInsightsResponse(
     val others: CryptoPlatformsOthersInsightResponse? = null,
 )
 
-@Schema(description = "Crypto metadata and current USD price")
+@Schema(description = "Crypto metadata and current unit price in USD and BTC")
 data class CryptoInsightsInfoResponse(
     @field:Schema(description = "CoinGecko crypto ID", example = "ethereum")
     val coingeckoId: String,
@@ -58,11 +58,15 @@ data class CryptoInsightsInfoResponse(
     val valuationStatus: CryptoValuationStatus? = null,
 )
 
-@Schema(description = "Crypto unit price")
+@Schema(description = "Crypto unit price in supported currencies")
 data class CryptoInsightsPriceResponse(
     @field:NormalizedBigDecimal
     @field:Schema(type = "string", description = "Current USD price as a normalized decimal string; null when unavailable", example = "3500", nullable = true)
     val usd: BigDecimal?,
+
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Current BTC price passed through from ld-crypto-service; null when unavailable", example = "0.00005", nullable = true)
+    val btc: BigDecimal? = null,
 )
 
 @Schema(description = "Crypto balance denominated in supported currencies")

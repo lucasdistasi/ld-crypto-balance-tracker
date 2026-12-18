@@ -18,7 +18,7 @@ data class CryptoPriceTargetResponse(
     val changeToTarget: CryptoPriceTargetChangeResponse,
 )
 
-@Schema(description = "Crypto identity, metadata, and current USD price")
+@Schema(description = "Crypto identity, metadata, and current unit price in USD and BTC")
 data class CryptoPriceTargetCryptoResponse(
     @field:Schema(description = "CoinGecko ID", example = "bitcoin")
     val coinGeckoId: String,
@@ -52,11 +52,15 @@ data class CryptoPriceTargetValueResponse(
     val usd: BigDecimal,
 )
 
-@Schema(description = "Current crypto price in USD")
+@Schema(description = "Current crypto price in supported currencies")
 data class CryptoPriceTargetCurrentPriceResponse(
     @field:NormalizedBigDecimal
     @field:Schema(type = "string", description = "Current USD price as a normalized decimal string; null when unavailable", example = "5", nullable = true)
     val usd: BigDecimal?,
+
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Current BTC price passed through from ld-crypto-service; null when unavailable", example = "0.00005", nullable = true)
+    val btc: BigDecimal? = null,
 )
 
 @Schema(description = "Signed price change required for the current price to reach the target")
