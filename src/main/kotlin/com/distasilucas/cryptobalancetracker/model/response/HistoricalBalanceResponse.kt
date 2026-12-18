@@ -1,30 +1,31 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.distasilucas.cryptobalancetracker.serialization.NormalizedBigDecimal
+import io.swagger.v3.oas.annotations.media.Schema
 import java.io.Serializable
 import java.math.BigDecimal
-import java.math.RoundingMode
 import java.time.LocalDate
 
 data class HistoricalBalanceResponse(
     val balances: List<DateBalance>,
     val percentageChange: Double,
-    val absoluteChange: String,
+
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Absolute balance change as a normalized decimal string", example = "62.5")
+    val absoluteChange: BigDecimal,
 ) : Serializable {
 
     constructor(balances: List<DateBalance>, percentageChange: BigDecimal, absoluteChange: BigDecimal) : this(
         balances,
         percentageChange.toDouble(),
-        absoluteChange.setScale(2, RoundingMode.HALF_UP).toPlainString(),
+        absoluteChange,
     )
 }
 
 data class DateBalance(
     val date: LocalDate,
-    val balance: String,
-) : Serializable {
 
-    constructor(date: LocalDate, balance: BigDecimal) : this(
-        date,
-        balance.setScale(2, RoundingMode.HALF_UP).toPlainString(),
-    )
-}
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Balance on this date as a normalized decimal string", example = "1234.5")
+    val balance: BigDecimal,
+) : Serializable

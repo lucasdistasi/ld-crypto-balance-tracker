@@ -42,7 +42,7 @@ class CryptoGoalMapperTest {
     }
 
     @Test
-    fun `should format quantities and round remaining USD half up`() {
+    fun `should preserve quantities and remaining USD precision`() {
         val goal = goal(
             targetQuantity = BigDecimal("1.230000"),
             currentQuantity = BigDecimal("0.200000"),
@@ -54,13 +54,20 @@ class CryptoGoalMapperTest {
             CryptoGoalResponse(
                 id = goalId,
                 crypto = cryptoResponse(),
-                targetQuantity = "1.23",
-                currentQuantity = "0.2",
+                targetQuantity = BigDecimal("1.230000"),
+                currentQuantity = BigDecimal("0.200000"),
                 completionPercentage = 16.0,
-                remainingQuantity = "1.03",
-                remainingValue = CryptoGoalValueResponse("1.01"),
+                remainingQuantity = BigDecimal("1.030000"),
+                remainingValue = CryptoGoalValueResponse(BigDecimal("1.005")),
             ),
         )
+    }
+
+    @Test
+    fun `should preserve remaining USD without presentation formatting`() {
+        val goal = goal(remainingValueUsd = BigDecimal("1.000000000000000000"))
+
+        assertThat(goal.toResponse().remainingValue.usd).isEqualTo(BigDecimal("1.000000000000000000"))
     }
 
     @Test

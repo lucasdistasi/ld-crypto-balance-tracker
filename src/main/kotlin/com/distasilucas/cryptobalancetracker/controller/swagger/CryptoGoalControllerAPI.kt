@@ -58,7 +58,7 @@ interface CryptoGoalControllerAPI {
                           "completionPercentage": 33.33,
                           "remainingQuantity": "1",
                           "remainingValue": {
-                            "usd": "50000.00"
+                            "usd": "50000"
                           }
                         }
                       ]
@@ -160,7 +160,7 @@ interface CryptoGoalControllerAPI {
                       "completionPercentage": 33.33,
                       "remainingQuantity": "1",
                       "remainingValue": {
-                        "usd": "50000.00"
+                        "usd": "50000"
                       }
                     }
                 """
@@ -269,10 +269,10 @@ interface CryptoGoalControllerAPI {
                       },
                       "targetQuantity": "1",
                       "currentQuantity": "0.5",
-                      "completionPercentage": 50.0,
+                      "completionPercentage": 50,
                       "remainingQuantity": "0.5",
                       "remainingValue": {
-                        "usd": "25000.00"
+                        "usd": "25000"
                       }
                     }
                 """
@@ -403,7 +403,7 @@ interface CryptoGoalControllerAPI {
                       "completionPercentage": 33.33,
                       "remainingQuantity": "1",
                       "remainingValue": {
-                        "usd": "50000.00"
+                        "usd": "50000"
                       }
                     }
                 """

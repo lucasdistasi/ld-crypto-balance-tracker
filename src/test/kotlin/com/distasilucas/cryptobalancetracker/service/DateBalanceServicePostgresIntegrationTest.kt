@@ -76,7 +76,7 @@ class DateBalanceServicePostgresIntegrationTest : AbstractIntegrationTest(), Pos
             DateBalance(today, BigDecimal("150")),
         )
         assertThat(result.percentageChange).isEqualTo(50.0)
-        assertThat(result.absoluteChange).isEqualTo("50.00")
+        assertThat(result.absoluteChange).isEqualTo("50")
 
         val allHistoryResult = dateBalanceService.retrieveDatesBalance(DateRange.ALL)
 

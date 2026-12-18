@@ -18,7 +18,7 @@ data class PlatformBalanceInsightResponse(
 
     @field:Schema(
         description = "Percentage of the total portfolio USD balance represented by this platform",
-        example = "40.0",
+        example = "40",
         minimum = "0",
         maximum = "100",
         nullable = true,

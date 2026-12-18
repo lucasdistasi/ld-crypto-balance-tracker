@@ -270,8 +270,8 @@ class CryptoPriceTargetServiceTest {
         assertThat(response.hasPreviousPage).isFalse()
         assertThat(response.content).hasSize(2)
         assertThat(response.content.map { it.id }).containsExactly(firstTargetId, secondTargetId)
-        assertThat(response.content.map { it.targetPrice.usd }).containsExactly("100000", "120000")
-        assertThat(response.content.map { it.changeToTarget.usd }).containsExactly("5000", "25000")
+        assertThat(response.content.map { it.targetPrice.usd }).containsExactly(BigDecimal("100000"), BigDecimal("120000"))
+        assertThat(response.content.map { it.changeToTarget.usd }).containsExactly(BigDecimal("5000"), BigDecimal("25000"))
 
         verifyOrder {
             cryptoPriceTargetRepository.findAll(pageable)

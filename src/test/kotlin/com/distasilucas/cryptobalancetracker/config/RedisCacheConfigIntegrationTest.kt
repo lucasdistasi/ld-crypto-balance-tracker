@@ -30,6 +30,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
+import java.math.BigDecimal
 import kotlin.test.assertEquals
 
 class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
@@ -72,8 +73,8 @@ class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
     fun `insights summary cache serializes nullable response fields`() {
         val response = InsightsSummaryResponse(
             balances = SummaryBalancesResponse(
-                total = SummaryTotalBalanceResponse(usd = "0.00", btc = null),
-                liquidity = "0.00",
+                total = SummaryTotalBalanceResponse(usd = BigDecimal.ZERO, btc = null),
+                liquidity = BigDecimal.ZERO,
             ),
             change24h = SummaryChange24hResponse(usd = null, btc = null),
             topPerformers24h = SummaryTopPerformers24hResponse(best = null, worst = null),

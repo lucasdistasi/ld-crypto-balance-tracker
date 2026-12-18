@@ -140,7 +140,7 @@ class CryptoInsightsService(
     fun retrieveInsightsSummary(): InsightsSummaryResponse {
         log.debug { "Retrieving portfolio insights summary" }
 
-        val holdings = cryptoHoldingRepository.findAll()
+        val holdings = cryptoHoldingRepository.findAll().toList()
         val holdingsByCryptoId = positiveHoldings(holdings, "portfolio summary")
             .groupBy(CryptoHoldingEntity::coinGeckoId)
         val cryptoIds = holdingsByCryptoId.keys
@@ -167,8 +167,8 @@ class CryptoInsightsService(
 
         return InsightsSummaryResponse(
             balances = SummaryBalancesResponse(
-                total = SummaryTotalBalanceResponse(usd = totalUsdBalance?.toUsdString()),
-                liquidity = liquidity?.toUsdString(),
+                total = SummaryTotalBalanceResponse(usd = totalUsdBalance),
+                liquidity = liquidity,
             ),
             change24h = SummaryChange24hResponse(
                 usd = calculateBalanceChange(totalUsdBalance, yesterdayBalance),
@@ -194,7 +194,7 @@ class CryptoInsightsService(
 
         val pricing = retrieveCryptoPricing(holdingsByCryptoId.keys, "top crypto insights")
 
-        val topCryptos = holdingsByCryptoId.mapNotNull { (coinGeckoId, holdings) ->
+        val topCryptos = holdingsByCryptoId.mapNotNull { [coinGeckoId, holdings] ->
             val crypto = pricing.cryptosById[coinGeckoId] ?: return@mapNotNull null
             val price = pricing.usdPricesByCryptoId[coinGeckoId] ?: return@mapNotNull null
             TopCryptoBalanceResponse(
@@ -204,7 +204,6 @@ class CryptoInsightsService(
         }
             .sortedWith(compareByDescending<TopCryptoBalanceResponse> { it.balance }.thenBy { it.ticker })
             .take(TOP_CRYPTOS_LIMIT)
-            .map { it.copy(balance = it.balance.setScale(2, RoundingMode.HALF_UP)) }
 
         return TopCryptosResponse(
             valuation = valuationMetadata(pricing.unpricedCryptoIds.size),
@@ -223,7 +222,7 @@ class CryptoInsightsService(
 
         if (holdingsByCryptoId.isEmpty()) {
             return AllCryptoInsightsResponse(
-                balances = CryptoInsightsBalanceResponse(BigDecimal.ZERO.toUsdString()),
+                balances = CryptoInsightsBalanceResponse(BigDecimal.ZERO),
                 cryptos = emptyList(),
             )
         }
@@ -231,7 +230,7 @@ class CryptoInsightsService(
         val cryptosById = cryptoService.retrieveAllByIds(holdingsByCryptoId.keys)
             .associateBy(CryptoResponse::coingeckoId)
 
-        val aggregatedCryptos = holdingsByCryptoId.map { (coingeckoId, holdings) ->
+        val aggregatedCryptos = holdingsByCryptoId.map { [coingeckoId, holdings] ->
             val quantity = holdings.sumOf(CryptoHoldingEntity::holding)
             val crypto = cryptosById[coingeckoId]
 
@@ -276,7 +275,7 @@ class CryptoInsightsService(
 
         return AllCryptoInsightsResponse(
             balances = CryptoInsightsBalanceResponse(
-                if (hasValuedCryptos) totalUsdBalance.toUsdString() else null,
+                if (hasValuedCryptos) totalUsdBalance else null,
             ),
             valuation = if (unpricedCryptoCount == 0) {
                 null
@@ -295,9 +294,9 @@ class CryptoInsightsService(
                     name = crypto?.name,
                     symbol = crypto?.symbol,
                     image = crypto?.image,
-                    quantity = aggregatedCrypto.quantity.toPlainString(),
-                    price = CryptoInsightUsdValueResponse(aggregatedCrypto.usdPrice?.toPlainString()),
-                    balances = CryptoInsightUsdValueResponse(usdBalance?.toUsdString()),
+                    quantity = aggregatedCrypto.quantity,
+                    price = CryptoInsightUsdValueResponse(aggregatedCrypto.usdPrice),
+                    balances = CryptoInsightUsdValueResponse(usdBalance),
                     allocationPercentage = usdBalance?.let {
                         calculateAllocationPercentage(totalUsdBalance, it)
                     },
@@ -325,7 +324,7 @@ class CryptoInsightsService(
 
         if (holdingsByCryptoId.isEmpty()) {
             return CryptoDistributionResponse(
-                balances = CryptoDistributionBalanceResponse(BigDecimal.ZERO.toUsdString()),
+                balances = CryptoDistributionBalanceResponse(BigDecimal.ZERO),
                 topCryptosLimit = TOP_CRYPTOS_LIMIT,
                 cryptos = emptyList(),
                 others = null,
@@ -334,7 +333,7 @@ class CryptoInsightsService(
 
         val pricing = retrieveCryptoPricing(holdingsByCryptoId.keys, "crypto distribution")
 
-        val pricedCryptos = holdingsByCryptoId.mapNotNull { (coingeckoId, holdings) ->
+        val pricedCryptos = holdingsByCryptoId.mapNotNull { [coingeckoId, holdings] ->
             val crypto = pricing.cryptosById[coingeckoId] ?: return@mapNotNull null
             val price = pricing.usdPricesByCryptoId[coingeckoId] ?: return@mapNotNull null
             val quantity = holdings.sumOf(CryptoHoldingEntity::holding)
@@ -362,7 +361,7 @@ class CryptoInsightsService(
                 name = pricedCrypto.crypto.name,
                 symbol = pricedCrypto.crypto.symbol,
                 image = pricedCrypto.crypto.image,
-                balances = CryptoDistributionBalanceResponse(pricedCrypto.usdBalance.toUsdString()),
+                balances = CryptoDistributionBalanceResponse(pricedCrypto.usdBalance),
                 allocationPercentage = rankedCrypto.allocationPercentage,
             )
         }
@@ -374,7 +373,7 @@ class CryptoInsightsService(
             val othersUsdBalance = remainingCryptos.sumOf { it.pricedCrypto.usdBalance }
             CryptoDistributionOthersResponse(
                 name = "Others",
-                balances = CryptoDistributionBalanceResponse(othersUsdBalance.toUsdString()),
+                balances = CryptoDistributionBalanceResponse(othersUsdBalance),
                 allocationPercentage = calculateAllocationPercentage(totalUsdBalance, othersUsdBalance),
                 cryptoCount = remainingCryptos.size,
             )
@@ -382,7 +381,7 @@ class CryptoInsightsService(
 
         return CryptoDistributionResponse(
             balances = CryptoDistributionBalanceResponse(
-                if (pricedCryptos.isEmpty()) null else totalUsdBalance.toUsdString(),
+                if (pricedCryptos.isEmpty()) null else totalUsdBalance,
             ),
             valuation = valuationMetadata(pricing.unpricedCryptoIds.size),
             topCryptosLimit = TOP_CRYPTOS_LIMIT,
@@ -402,7 +401,7 @@ class CryptoInsightsService(
 
         if (holdings.isEmpty()) {
             return PlatformDistributionResponse(
-                balances = PlatformDistributionBalanceResponse(BigDecimal.ZERO.toUsdString()),
+                balances = PlatformDistributionBalanceResponse(BigDecimal.ZERO),
                 topPlatformsLimit = TOP_PLATFORMS_LIMIT,
                 platforms = emptyList(),
                 others = null,
@@ -417,7 +416,7 @@ class CryptoInsightsService(
             context = "platform distribution",
         )
 
-        val pricedPlatforms = holdingsByPlatformId.mapNotNull { (platformId, platformHoldings) ->
+        val pricedPlatforms = holdingsByPlatformId.mapNotNull { [platformId, platformHoldings] ->
             val platform = platformHoldings.first().platform
             val valuedHoldings = platformHoldings.filter { it.coinGeckoId in pricing.usdPricesByCryptoId }
             if (valuedHoldings.isEmpty()) {
@@ -442,7 +441,7 @@ class CryptoInsightsService(
                 id = platform.platformId,
                 name = platform.platformName,
                 type = platform.platformType,
-                balances = PlatformDistributionBalanceResponse(checkNotNull(platform.usdBalance).toUsdString()),
+                balances = PlatformDistributionBalanceResponse(checkNotNull(platform.usdBalance)),
                 allocationPercentage = checkNotNull(rankedPlatform.allocationPercentage),
             )
         }
@@ -453,7 +452,7 @@ class CryptoInsightsService(
             val othersUsdBalance = remainingPlatforms.sumOf { it.platform.usdBalance ?: BigDecimal.ZERO }
             PlatformDistributionOthersResponse(
                 name = "Others",
-                balances = PlatformDistributionBalanceResponse(othersUsdBalance.toUsdString()),
+                balances = PlatformDistributionBalanceResponse(othersUsdBalance),
                 allocationPercentage = calculateAllocationPercentage(totalUsdBalance, othersUsdBalance),
                 platformCount = remainingPlatforms.size,
             )
@@ -461,7 +460,7 @@ class CryptoInsightsService(
 
         return PlatformDistributionResponse(
             balances = PlatformDistributionBalanceResponse(
-                if (pricedPlatforms.isEmpty()) null else totalUsdBalance.toUsdString(),
+                if (pricedPlatforms.isEmpty()) null else totalUsdBalance,
             ),
             valuation = valuationMetadata(pricing.unpricedCryptoIds.size),
             topPlatformsLimit = TOP_PLATFORMS_LIMIT,
@@ -495,7 +494,7 @@ class CryptoInsightsService(
             .groupBy {
                 it.platform.id ?: throw IllegalStateException("Platform ID is missing for a persisted crypto holding")
             }
-        val usdBalancesByPlatformId = holdingsByPlatformId.mapNotNull { (platformId, platformHoldings) ->
+        val usdBalancesByPlatformId = holdingsByPlatformId.mapNotNull { [platformId, platformHoldings] ->
             val valuedHoldings = platformHoldings.filter { it.coinGeckoId in pricing.usdPricesByCryptoId }
             if (valuedHoldings.isEmpty()) {
                 return@mapNotNull null
@@ -530,7 +529,7 @@ class CryptoInsightsService(
                     id = platform.platformId,
                     name = platform.platformName,
                     type = platform.platformType,
-                    balances = PlatformInsightsBalanceResponse(platform.usdBalance?.toUsdString()),
+                    balances = PlatformInsightsBalanceResponse(platform.usdBalance),
                     allocationPercentage = rankedPlatform.allocationPercentage,
                 )
             },
@@ -550,7 +549,7 @@ class CryptoInsightsService(
 
         val pricing = retrieveCryptoPricing(holdingsByCryptoId.keys, "crypto changes")
 
-        val cryptos = holdingsByCryptoId.map { (coingeckoId, _) ->
+        val cryptos = holdingsByCryptoId.map { [coingeckoId, _] ->
             val crypto = pricing.cryptosById[coingeckoId]
             CryptoChangeResponse(
                 coingeckoId = coingeckoId,
@@ -604,7 +603,7 @@ class CryptoInsightsService(
             .groupBy {
                 it.platform.id ?: throw IllegalStateException("Platform ID is missing for a persisted crypto holding")
             }
-            .map { (platformId, platformHoldings) ->
+            .map { [platformId, platformHoldings] ->
                 val platform = platformHoldings.first().platform
                 val quantity = platformHoldings.sumOf(CryptoHoldingEntity::holding)
                 val usdBalance = usdPrice?.multiply(quantity)
@@ -632,8 +631,8 @@ class CryptoInsightsService(
             CryptoPlatformInsightResponse(
                 platformId = platform.platformId,
                 platformName = platform.platformName,
-                quantity = platform.quantity.toPlainString(),
-                balances = CryptoInsightsBalanceResponse(platform.usdBalance?.toUsdString()),
+                quantity = platform.quantity,
+                balances = CryptoInsightsBalanceResponse(platform.usdBalance),
                 allocationPercentage = platform.allocationPercentage,
             )
         }
@@ -648,8 +647,8 @@ class CryptoInsightsService(
                 ?.sumOf { it }
             CryptoPlatformsOthersInsightResponse(
                 name = "Others",
-                quantity = othersQuantity.toPlainString(),
-                balances = CryptoInsightsBalanceResponse(othersUsdBalance?.toUsdString()),
+                quantity = othersQuantity,
+                balances = CryptoInsightsBalanceResponse(othersUsdBalance),
                 allocationPercentage = if (totalUsdBalance == null || othersUsdBalance == null) {
                     null
                 } else {
@@ -665,11 +664,11 @@ class CryptoInsightsService(
                 name = crypto?.name,
                 symbol = crypto?.symbol,
                 image = crypto?.image,
-                price = CryptoInsightsPriceResponse(usdPrice?.toPlainString()),
+                price = CryptoInsightsPriceResponse(usdPrice),
                 valuationStatus = if (usdPrice == null) CryptoValuationStatus.UNAVAILABLE else null,
             ),
-            quantity = totalQuantity.toPlainString(),
-            balances = CryptoInsightsBalanceResponse(totalUsdBalance?.toUsdString()),
+            quantity = totalQuantity,
+            balances = CryptoInsightsBalanceResponse(totalUsdBalance),
             valuation = valuationMetadata(if (usdPrice == null) 1 else 0),
             topPlatformsLimit = TOP_INSIGHT_ITEMS_LIMIT,
             platforms = platformInsights,
@@ -694,7 +693,7 @@ class CryptoInsightsService(
                     name = platform.name,
                     type = platform.type,
                 ),
-                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO.toUsdString()),
+                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
                 topCryptosLimit = TOP_INSIGHT_ITEMS_LIMIT,
                 cryptos = emptyList(),
                 others = null,
@@ -744,8 +743,8 @@ class CryptoInsightsService(
                 name = crypto?.name,
                 symbol = crypto?.symbol,
                 image = crypto?.image,
-                quantity = holding.holding.toPlainString(),
-                balances = PlatformInsightsBalanceResponse(pricedCrypto.usdBalance?.toUsdString()),
+                quantity = holding.holding,
+                balances = PlatformInsightsBalanceResponse(pricedCrypto.usdBalance),
                 allocationPercentage = rankedCrypto.allocationPercentage,
                 valuationStatus = if (pricedCrypto.usdBalance == null) CryptoValuationStatus.UNAVAILABLE else null,
             )
@@ -760,7 +759,7 @@ class CryptoInsightsService(
             val othersUsdBalance = remainingCryptos.mapNotNull { it.pricedCrypto.usdBalance }.sumOf { it }
             PlatformCryptosOthersInsightResponse(
                 name = "Others",
-                balances = PlatformInsightsBalanceResponse(othersUsdBalance.toUsdString()),
+                balances = PlatformInsightsBalanceResponse(othersUsdBalance),
                 allocationPercentage = calculateAllocationPercentage(checkNotNull(totalUsdBalance), othersUsdBalance),
                 cryptoCount = remainingCryptos.size,
             )
@@ -772,7 +771,7 @@ class CryptoInsightsService(
                 name = platform.name,
                 type = platform.type,
             ),
-            balances = PlatformInsightsBalanceResponse(totalUsdBalance?.toUsdString()),
+            balances = PlatformInsightsBalanceResponse(totalUsdBalance),
             valuation = valuationMetadata(pricing.unpricedCryptoIds.size),
             topCryptosLimit = TOP_INSIGHT_ITEMS_LIMIT,
             cryptos = cryptos,
@@ -781,7 +780,7 @@ class CryptoInsightsService(
     }
 
     private fun positiveHoldings(holdings: List<CryptoHoldingEntity>, context: String): List<CryptoHoldingEntity> {
-        val (positiveHoldings, ignoredHoldings) = holdings.partition { it.holding > BigDecimal.ZERO }
+        val [positiveHoldings, ignoredHoldings] = holdings.partition { it.holding > BigDecimal.ZERO }
 
         ignoredHoldings.forEach { holding ->
             log.warn {
@@ -841,7 +840,7 @@ class CryptoInsightsService(
             return BigDecimal.ZERO
         }
 
-        val valuedBalances = holdingsByCryptoId.mapNotNull { (cryptoId, holdings) ->
+        val valuedBalances = holdingsByCryptoId.mapNotNull { [cryptoId, holdings] ->
             val price = pricing.usdPricesByCryptoId[cryptoId] ?: return@mapNotNull null
             holdings.sumOf(CryptoHoldingEntity::holding).multiply(price)
         }
@@ -873,9 +872,6 @@ class CryptoInsightsService(
         }
     }
 
-    private fun BigDecimal.toUsdString(): String =
-        setScale(2, RoundingMode.HALF_UP).toPlainString()
-
     private fun calculateBalanceChange(
         currentBalance: BigDecimal?,
         previousBalance: BigDecimal?,
@@ -894,7 +890,7 @@ class CryptoInsightsService(
         }
 
         return SummaryCurrencyChangeResponse(
-            amount = absoluteChange.toUsdString(),
+            amount = absoluteChange,
             percentage = percentageChange.toDouble(),
         )
     }
@@ -911,7 +907,7 @@ class CryptoInsightsService(
             name = crypto.name,
             symbol = crypto.symbol,
             image = crypto.image,
-            price = CryptoInsightsPriceResponse(usdPrice.toPlainString()),
+            price = CryptoInsightsPriceResponse(usdPrice),
             change24h = SummaryPercentageChangeResponse(crypto.priceChange.changePercentageIn24h),
         )
     }
@@ -940,7 +936,7 @@ class CryptoInsightsService(
             RankedPlatformDistribution(
                 platform = platform,
                 allocationPercentage = platform.usdBalance?.let { balance ->
-                    if (totalUsdBalance == BigDecimal.ZERO) {
+                    if (totalUsdBalance.compareTo(BigDecimal.ZERO) == 0) {
                         0.0
                     } else {
                         calculateAllocationPercentage(totalUsdBalance, balance)

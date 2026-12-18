@@ -1,7 +1,9 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.distasilucas.cryptobalancetracker.serialization.NormalizedBigDecimal
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
+import java.math.BigDecimal
 import java.util.UUID
 
 @Schema(description = "Platform balance and crypto allocation insights")
@@ -48,8 +50,14 @@ data class PlatformInsightsInfoResponse(
 
 @Schema(description = "Platform balance denominated in supported currencies")
 data class PlatformInsightsBalanceResponse(
-    @field:Schema(description = "USD balance as a decimal string; null when no holdings could be valued", example = "10000.00", nullable = true)
-    val usd: String?,
+    @field:NormalizedBigDecimal
+    @field:Schema(
+        type = "string",
+        description = "USD balance as a normalized decimal string; null when no holdings could be valued",
+        example = "10000",
+        nullable = true,
+    )
+    val usd: BigDecimal?,
 )
 
 @Schema(description = "A crypto holding and its allocation on a platform")
@@ -69,15 +77,16 @@ data class PlatformCryptoInsightResponse(
     @field:Schema(description = "Crypto image URL", example = "https://example.com/bitcoin.png", nullable = true)
     val image: String?,
 
-    @field:Schema(description = "Quantity held on this platform as a decimal string", example = "0.5")
-    val quantity: String,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Quantity held on this platform as a normalized decimal string", example = "0.5")
+    val quantity: BigDecimal,
 
-    @field:Schema(description = "USD balance as a decimal string", example = "35000.00")
+    @field:Schema(description = "USD balance as a decimal string", example = "35000")
     val balances: PlatformInsightsBalanceResponse,
 
     @field:Schema(
         description = "Percentage of the platform's total USD balance held in this crypto",
-        example = "70.0",
+        example = "70",
         minimum = "0",
         maximum = "100",
         nullable = true,

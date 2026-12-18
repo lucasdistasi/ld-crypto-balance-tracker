@@ -59,7 +59,7 @@ class CryptoHoldingControllerMvcTest {
             {
               "coinGeckoId": "tether",
               "coinMarketCapId": 825,
-              "quantity": 100.0,
+              "quantity": 1.230000000000000000,
               "platformId": "$PLATFORM_ID"
             }
         """
@@ -68,21 +68,21 @@ class CryptoHoldingControllerMvcTest {
               "id": "$HOLDING_ID",
               "coinGeckoId": "tether",
               "coinMarketCapId": 825,
-              "holding": 100.0,
+              "holding": "1.23",
               "platformId": "$PLATFORM_ID"
             }
         """
         val command = UpsertStablecoinHoldingCommand(
             coinGeckoId = "tether",
             coinMarketCapId = 825L,
-            quantity = BigDecimal("100.0"),
+            quantity = BigDecimal("1.230000000000000000"),
             platformId = UUID.fromString(PLATFORM_ID),
         )
         val holding = StablecoinHolding(
             id = UUID.fromString(HOLDING_ID),
             coinGeckoId = "tether",
             coinMarketCapId = 825L,
-            holding = BigDecimal("100.0"),
+            holding = BigDecimal("1.230000000000000000"),
             platformId = UUID.fromString(PLATFORM_ID),
         )
 
@@ -111,7 +111,7 @@ class CryptoHoldingControllerMvcTest {
                   "name": "Bitcoin",
                   "ticker": "BTC",
                   "image": "https://example.com/bitcoin.png",
-                  "holding": 0.5
+                  "holding": "1.23"
                 }
               ],
               "stablecoinHoldings": [
@@ -121,7 +121,7 @@ class CryptoHoldingControllerMvcTest {
                   "name": "Tether",
                   "ticker": "USDT",
                   "image": "https://example.com/tether.png",
-                  "holding": 100
+                  "holding": "100"
                 }
               ]
             }
@@ -136,7 +136,7 @@ class CryptoHoldingControllerMvcTest {
                     1L,
                     "Bitcoin",
                     "BTC",
-                    BigDecimal("0.5"),
+                    BigDecimal("1.230000000000000000"),
                     image = "https://example.com/bitcoin.png",
                 )
             ),
@@ -146,7 +146,7 @@ class CryptoHoldingControllerMvcTest {
                     825L,
                     "Tether",
                     "USDT",
-                    BigDecimal("100"),
+                    BigDecimal("100.000000000000000000"),
                     image = "https://example.com/tether.png",
                 )
             ),

@@ -95,7 +95,7 @@ class CryptoGoalControllerMvcTest {
               "completionPercentage": 50.0,
               "remainingQuantity": "0.5",
               "remainingValue": {
-                "usd": "25000.00"
+                "usd": "25000"
               }
             }
         """
@@ -339,7 +339,7 @@ class CryptoGoalControllerMvcTest {
               "completionPercentage": 33.33,
               "remainingQuantity": "1",
               "remainingValue": {
-                "usd": "50000.00"
+                "usd": "50000"
               }
             }
         """
@@ -442,11 +442,11 @@ class CryptoGoalControllerMvcTest {
                 symbol = "BTC",
                 image = "https://example.com/bitcoin.png",
             ),
-            targetQuantity = "1.5",
-            currentQuantity = "0.5",
+            targetQuantity = BigDecimal("1.5"),
+            currentQuantity = BigDecimal("0.5"),
             completionPercentage = 33.33,
-            remainingQuantity = "1",
-            remainingValue = CryptoGoalValueResponse("50000.00"),
+            remainingQuantity = BigDecimal.ONE,
+            remainingValue = CryptoGoalValueResponse(BigDecimal("50000")),
         )
         val response = PageCryptoGoalResponse(
             page = 0,
@@ -480,7 +480,7 @@ class CryptoGoalControllerMvcTest {
                   "completionPercentage": 33.33,
                   "remainingQuantity": "1",
                   "remainingValue": {
-                    "usd": "50000.00"
+                    "usd": "50000"
                   }
                 }
               ]
@@ -564,7 +564,7 @@ class CryptoGoalControllerMvcTest {
               "completionPercentage": 33.33,
               "remainingQuantity": "1",
               "remainingValue": {
-                "usd": "50000.00"
+                "usd": "50000"
               }
             }
         """

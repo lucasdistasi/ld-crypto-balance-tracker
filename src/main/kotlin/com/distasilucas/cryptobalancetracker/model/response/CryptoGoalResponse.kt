@@ -1,7 +1,9 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.distasilucas.cryptobalancetracker.serialization.NormalizedBigDecimal
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
+import java.math.BigDecimal
 import java.util.UUID
 
 @Schema(description = "A crypto goal with current holdings and progress")
@@ -11,11 +13,13 @@ data class CryptoGoalResponse(
 
     val crypto: CryptoGoalCryptoResponse,
 
-    @field:Schema(description = "Target crypto quantity as a decimal string", example = "0.33")
-    val targetQuantity: String,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Target crypto quantity as a normalized decimal string", example = "0.33")
+    val targetQuantity: BigDecimal,
 
-    @field:Schema(description = "Current quantity held across all platforms", example = "0.11")
-    val currentQuantity: String,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Current quantity held across all platforms as a normalized decimal string", example = "0.11")
+    val currentQuantity: BigDecimal,
 
     @field:Schema(
         description = "Completion percentage rounded to two decimals; reaches 100 only when the target is met",
@@ -25,8 +29,9 @@ data class CryptoGoalResponse(
     )
     val completionPercentage: Double,
 
-    @field:Schema(description = "Quantity still needed to reach the goal", example = "0.22")
-    val remainingQuantity: String,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Quantity still needed to reach the goal as a normalized decimal string", example = "0.22")
+    val remainingQuantity: BigDecimal,
 
     val remainingValue: CryptoGoalValueResponse,
 )
@@ -58,10 +63,12 @@ data class CryptoGoalCryptoResponse(
 
 @Schema(description = "Value of the remaining goal quantity")
 data class CryptoGoalValueResponse(
+    @field:NormalizedBigDecimal
     @field:Schema(
-        description = "Remaining goal value in USD, or null when the current price is unavailable",
-        example = "13200.00",
+        type = "string",
+        description = "Remaining goal value in USD as a normalized decimal string, or null when the current price is unavailable",
+        example = "13200",
         nullable = true,
     )
-    val usd: String?,
+    val usd: BigDecimal?,
 )

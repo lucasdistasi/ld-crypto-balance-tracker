@@ -1,7 +1,9 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.distasilucas.cryptobalancetracker.serialization.NormalizedBigDecimal
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
+import java.math.BigDecimal
 import java.util.UUID
 
 @Schema(description = "Platform portfolio distribution with a server-calculated Others aggregate")
@@ -50,7 +52,7 @@ data class PlatformDistributionPlatformResponse(
 
     @field:Schema(
         description = "Percentage of the total portfolio USD balance represented by this platform",
-        example = "40.0",
+        example = "40",
         minimum = "0",
         maximum = "100",
     )
@@ -78,6 +80,12 @@ data class PlatformDistributionOthersResponse(
 
 @Schema(description = "Balance denominated in supported currencies")
 data class PlatformDistributionBalanceResponse(
-    @field:Schema(description = "USD balance as a decimal string; null when no assets could be valued", example = "40000.00", nullable = true)
-    val usd: String?,
+    @field:NormalizedBigDecimal
+    @field:Schema(
+        type = "string",
+        description = "USD balance as a normalized decimal string; null when no assets could be valued",
+        example = "40000",
+        nullable = true,
+    )
+    val usd: BigDecimal?,
 )

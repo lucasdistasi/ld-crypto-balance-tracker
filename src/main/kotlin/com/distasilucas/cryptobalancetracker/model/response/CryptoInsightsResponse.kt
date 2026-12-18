@@ -1,15 +1,18 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.distasilucas.cryptobalancetracker.serialization.NormalizedBigDecimal
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
+import java.math.BigDecimal
 import java.util.*
 
 @Schema(description = "Crypto balance and platform allocation insights")
 data class CryptoInsightsResponse(
     val cryptoInfo: CryptoInsightsInfoResponse,
 
-    @field:Schema(description = "Total quantity held across all platforms", example = "2.5")
-    val quantity: String,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Total quantity held across all platforms as a normalized decimal string", example = "2.5")
+    val quantity: BigDecimal,
     val balances: CryptoInsightsBalanceResponse,
 
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
@@ -57,14 +60,16 @@ data class CryptoInsightsInfoResponse(
 
 @Schema(description = "Crypto unit price")
 data class CryptoInsightsPriceResponse(
-    @field:Schema(description = "Current USD price as a decimal string; null when unavailable", example = "3500.00", nullable = true)
-    val usd: String?,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Current USD price as a normalized decimal string; null when unavailable", example = "3500", nullable = true)
+    val usd: BigDecimal?,
 )
 
 @Schema(description = "Crypto balance denominated in supported currencies")
 data class CryptoInsightsBalanceResponse(
-    @field:Schema(description = "USD balance as a decimal string; null when unavailable", example = "8750.00", nullable = true)
-    val usd: String?,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "USD balance as a normalized decimal string; null when unavailable", example = "8750", nullable = true)
+    val usd: BigDecimal?,
 )
 
 @Schema(description = "A platform's holdings and allocation for this crypto")
@@ -75,13 +80,14 @@ data class CryptoPlatformInsightResponse(
     @field:Schema(description = "Platform name", example = "BINANCE")
     val platformName: String,
 
-    @field:Schema(description = "Quantity held on this platform as a decimal string", example = "1.75")
-    val quantity: String,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Quantity held on this platform as a normalized decimal string", example = "1.75")
+    val quantity: BigDecimal,
     val balances: CryptoInsightsBalanceResponse,
 
     @field:Schema(
         description = "Percentage of this crypto's total USD balance held on this platform",
-        example = "70.0",
+        example = "70",
         minimum = "0",
         maximum = "100",
         nullable = true,
@@ -94,8 +100,9 @@ data class CryptoPlatformsOthersInsightResponse(
     @field:Schema(description = "Aggregate label", example = "Others")
     val name: String,
 
-    @field:Schema(description = "Total quantity of this crypto held on the aggregated platforms", example = "0.5")
-    val quantity: String,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Total quantity of this crypto held on the aggregated platforms as a normalized decimal string", example = "0.5")
+    val quantity: BigDecimal,
 
     val balances: CryptoInsightsBalanceResponse,
 

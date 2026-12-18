@@ -1,7 +1,9 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.distasilucas.cryptobalancetracker.serialization.NormalizedBigDecimal
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
+import java.math.BigDecimal
 
 @Schema(description = "Insights for every owned crypto, aggregated across platforms")
 data class AllCryptoInsightsResponse(
@@ -46,8 +48,9 @@ data class AllCryptoInsightResponse(
     @field:Schema(description = "Crypto image URL; null when unavailable", example = "https://example.com/bitcoin.png", nullable = true)
     val image: String?,
 
-    @field:Schema(description = "Total quantity held across all platforms", example = "0.5")
-    val quantity: String,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Total quantity held across all platforms as a normalized decimal string", example = "0.5")
+    val quantity: BigDecimal,
 
     @field:Schema(description = "Current USD unit price; null when unavailable")
     val price: CryptoInsightUsdValueResponse,
@@ -57,7 +60,7 @@ data class AllCryptoInsightResponse(
 
     @field:Schema(
         description = "Share of the valued total portfolio USD balance; null when this crypto could not be valued",
-        example = "40.0",
+        example = "40",
         minimum = "0",
         maximum = "100",
         nullable = true,
@@ -77,8 +80,9 @@ data class AllCryptoInsightResponse(
 
 @Schema(description = "USD monetary value; null when it cannot be calculated")
 data class CryptoInsightUsdValueResponse(
-    @field:Schema(description = "USD value as a decimal string", example = "10000.00", nullable = true)
-    val usd: String?,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "USD value as a normalized decimal string", example = "10000", nullable = true)
+    val usd: BigDecimal?,
 )
 
 @Schema(description = "Crypto price change percentages")

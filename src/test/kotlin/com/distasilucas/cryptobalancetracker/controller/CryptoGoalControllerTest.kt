@@ -142,10 +142,10 @@ class CryptoGoalControllerTest {
             symbol = "BTC",
             image = "https://example.com/bitcoin.png",
         ),
-        targetQuantity = "1.5",
-        currentQuantity = "0.5",
+        targetQuantity = BigDecimal("1.5"),
+        currentQuantity = BigDecimal("0.5"),
         completionPercentage = 33.33,
-        remainingQuantity = "1",
-        remainingValue = CryptoGoalValueResponse("50000.00"),
+        remainingQuantity = BigDecimal.ONE,
+        remainingValue = CryptoGoalValueResponse(BigDecimal("50000.00")),
     )
 }

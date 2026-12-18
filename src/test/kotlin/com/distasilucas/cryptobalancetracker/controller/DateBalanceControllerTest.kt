@@ -22,8 +22,8 @@ class DateBalanceControllerTest {
     @Test
     fun `should return the balance summary when available`() {
         val expected = BalanceSummaryResponse(
-            balance = "320.10",
-            netChange24h = "25.00",
+            balance = BigDecimal("320.1"),
+            netChange24h = BigDecimal("25"),
             percentChange24h = 8.47,
         )
 
@@ -54,7 +54,7 @@ class DateBalanceControllerTest {
                 DateBalance(LocalDate.of(2026, 12, 2), BigDecimal("1234.50")),
             ),
             percentageChange = 5.33,
-            absoluteChange = "62.50",
+            absoluteChange = BigDecimal("62.5"),
         )
 
         every { dateBalanceServiceMock.retrieveDatesBalance(dateRange) } returns expected

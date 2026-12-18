@@ -29,8 +29,8 @@ interface DateBalanceControllerAPI {
             examples = [ExampleObject(
                 value = """
                     {
-                      "balance": "320.10",
-                      "netChange24h": "25.00",
+                      "balance": "320.1",
+                      "netChange24h": "25",
                       "percentChange24h": 8.47
                     }
                 """,
@@ -81,15 +81,15 @@ interface DateBalanceControllerAPI {
                       "balances": [
                         {
                           "date": "2026-11-25",
-                          "balance": "1172.00"
+                          "balance": "1172"
                         },
                         {
                           "date": "2026-12-02",
-                          "balance": "1234.50"
+                          "balance": "1234.5"
                         }
                       ],
                       "percentageChange": 5.33,
-                      "absoluteChange": "62.50"
+                      "absoluteChange": "62.5"
                     }
                 """,
             )],

@@ -95,10 +95,10 @@ class CryptoPriceTargetControllerTest {
                 name = "Bitcoin",
                 symbol = "BTC",
                 image = "https://example.com/bitcoin.png",
-                price = CryptoPriceTargetCurrentPriceResponse("5"),
+                price = CryptoPriceTargetCurrentPriceResponse(BigDecimal("5")),
             ),
-            targetPrice = CryptoPriceTargetValueResponse("100000"),
-            changeToTarget = CryptoPriceTargetChangeResponse("99995", 1999900.0),
+            targetPrice = CryptoPriceTargetValueResponse(BigDecimal("100000.00")),
+            changeToTarget = CryptoPriceTargetChangeResponse(BigDecimal("99995"), 1999900.0),
         )
 
         every { cryptoPriceTargetService.savePriceTarget(command) } returns target
@@ -136,10 +136,10 @@ class CryptoPriceTargetControllerTest {
                 name = "Bitcoin",
                 symbol = "BTC",
                 image = "https://example.com/bitcoin.png",
-                price = CryptoPriceTargetCurrentPriceResponse("95000"),
+                price = CryptoPriceTargetCurrentPriceResponse(BigDecimal("95000")),
             ),
-            targetPrice = CryptoPriceTargetValueResponse("100000"),
-            changeToTarget = CryptoPriceTargetChangeResponse("5000", 5.26),
+            targetPrice = CryptoPriceTargetValueResponse(BigDecimal("100000")),
+            changeToTarget = CryptoPriceTargetChangeResponse(BigDecimal("5000"), 5.26),
         )
 
         every { cryptoPriceTargetService.getPriceTargetById(targetId) } returns target
@@ -179,10 +179,10 @@ class CryptoPriceTargetControllerTest {
                 name = "Bitcoin",
                 symbol = "BTC",
                 image = "https://example.com/bitcoin.png",
-                price = CryptoPriceTargetCurrentPriceResponse("95000"),
+                price = CryptoPriceTargetCurrentPriceResponse(BigDecimal("95000")),
             ),
-            targetPrice = CryptoPriceTargetValueResponse("120000"),
-            changeToTarget = CryptoPriceTargetChangeResponse("25000", 26.32),
+            targetPrice = CryptoPriceTargetValueResponse(BigDecimal("120000.00")),
+            changeToTarget = CryptoPriceTargetChangeResponse(BigDecimal("25000"), 26.32),
         )
 
         every { cryptoPriceTargetService.updatePriceTarget(targetId, command) } returns target

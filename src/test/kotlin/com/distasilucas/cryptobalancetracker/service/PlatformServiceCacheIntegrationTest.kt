@@ -25,6 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
 import org.springframework.cache.interceptor.SimpleKey
 import org.springframework.web.server.ResponseStatusException
+import java.math.BigDecimal
 import java.util.Optional
 import java.util.UUID
 import kotlin.test.assertEquals
@@ -82,7 +83,7 @@ class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
                     id = existingPlatform.id!!,
                     name = existingPlatform.name,
                     type = existingPlatform.type,
-                    balances = PlatformInsightsBalanceResponse("100.00"),
+                    balances = PlatformInsightsBalanceResponse(BigDecimal("100.00")),
                     allocationPercentage = 100.0,
                 ),
             ),

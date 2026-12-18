@@ -46,15 +46,15 @@ class DateBalanceControllerMvcTest {
     fun `should return the total balance summary`() {
         val expectedJson = """
             {
-              "balance": "320.10",
-              "netChange24h": "25.00",
+              "balance": "320.1",
+              "netChange24h": "25",
               "percentChange24h": 8.47
             }
         """
 
         every {
             dateBalanceServiceMock.retrieveBalanceSummary()
-        } returns BalanceSummaryResponse("320.10", "25.00", 8.47)
+        } returns BalanceSummaryResponse(BigDecimal("320.10"), BigDecimal("25.00"), BigDecimal("8.47"))
 
         mockMvc.get(TOTAL_BALANCE_ENDPOINT).andExpect {
             status { isOk() }
@@ -83,15 +83,15 @@ class DateBalanceControllerMvcTest {
               "balances": [
                 {
                   "date": "2026-11-25",
-                  "balance": "1172.00"
+                  "balance": "1172"
                 },
                 {
                   "date": "2026-12-02",
-                  "balance": "1234.50"
+                  "balance": "1234.5"
                 }
               ],
               "percentageChange": 5.33,
-              "absoluteChange": "62.50"
+              "absoluteChange": "62.5"
             }
         """
         every {
@@ -127,16 +127,12 @@ class DateBalanceControllerMvcTest {
             {
               "balances": [],
               "percentageChange": 0.0,
-              "absoluteChange": "0.00"
+              "absoluteChange": "0"
             }
         """
         every {
             dateBalanceServiceMock.retrieveDatesBalance(DateRange.ONE_WEEK)
-        } returns HistoricalBalanceResponse(
-            balances = emptyList(),
-            percentageChange = 0.0,
-            absoluteChange = "0.00",
-        )
+        } returns HistoricalBalanceResponse(emptyList(), BigDecimal.ZERO, BigDecimal.ZERO)
 
         mockMvc.get(DATE_BALANCES_ENDPOINT).andExpect {
             status { isOk() }
@@ -173,7 +169,7 @@ class DateBalanceControllerMvcTest {
             DateBalance(LocalDate.of(2026, 11, 25), BigDecimal("1172.00")),
             DateBalance(LocalDate.of(2026, 12, 2), BigDecimal("1234.50")),
         ),
-        percentageChange = 5.33,
-        absoluteChange = "62.50",
+        percentageChange = BigDecimal("5.33"),
+        absoluteChange = BigDecimal("62.50"),
     )
 }

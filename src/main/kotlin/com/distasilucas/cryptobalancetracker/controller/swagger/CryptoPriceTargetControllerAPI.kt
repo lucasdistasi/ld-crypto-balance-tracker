@@ -167,7 +167,7 @@ interface CryptoPriceTargetControllerAPI {
                           },
                           "changeToTarget": {
                             "usd": "5",
-                            "percentage": 100.0
+                            "percentage": 100
                           }
                         }
                     """,

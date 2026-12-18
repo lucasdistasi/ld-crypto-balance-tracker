@@ -1,5 +1,6 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.distasilucas.cryptobalancetracker.serialization.NormalizedBigDecimal
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
 import java.math.BigDecimal
@@ -12,7 +13,8 @@ data class CryptoChangeResponse(
     @field:Schema(description = "Crypto ticker; null when metadata is unavailable", nullable = true)
     val symbol: String?,
 
-    @field:Schema(description = "Current USD unit price; null when unavailable", nullable = true)
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Current USD unit price as a normalized decimal string; null when unavailable", example = "67250.25", nullable = true)
     val price: BigDecimal?,
 
     @field:Schema(description = "24-hour price change percentage; null when metadata is unavailable", nullable = true)
