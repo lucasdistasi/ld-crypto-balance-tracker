@@ -72,6 +72,7 @@ class CryptoPriceTargetControllerMvcTest {
             ),
             targetPrice = BigDecimal("100000"),
             currentPriceUsd = BigDecimal("95000"),
+            currentPriceBtc = BigDecimal.ONE,
             changeToTargetUsd = BigDecimal("5000"),
             changeToTargetPercentage = 5.26,
             usdPriceAvailable = true,
@@ -103,7 +104,8 @@ class CryptoPriceTargetControllerMvcTest {
                     "symbol": "BTC",
                     "image": "https://example.com/bitcoin.png",
                     "price": {
-                      "usd": "95000"
+                      "usd": "95000",
+                      "btc": "1"
                     }
                   },
                   "targetPrice": {
@@ -248,7 +250,8 @@ class CryptoPriceTargetControllerMvcTest {
                 "symbol": "BTC",
                 "image": "https://example.com/bitcoin.png",
                 "price": {
-                  "usd": "95000"
+                  "usd": "95000",
+                  "btc": null
                 }
               },
               "targetPrice": {
@@ -302,7 +305,8 @@ class CryptoPriceTargetControllerMvcTest {
                 "symbol": "BTC",
                 "image": "https://example.com/bitcoin.png",
                 "price": {
-                  "usd": "95000"
+                  "usd": "95000",
+                  "btc": null
                 }
               },
               "targetPrice": {
@@ -403,7 +407,8 @@ class CryptoPriceTargetControllerMvcTest {
                 "symbol": "BTC",
                 "image": "https://example.com/bitcoin.png",
                 "price": {
-                  "usd": null
+                  "usd": null,
+                  "btc": null
                 },
                 "valuationStatus": "UNAVAILABLE"
               },
@@ -569,7 +574,8 @@ class CryptoPriceTargetControllerMvcTest {
                 "symbol": "BTC",
                 "image": "https://example.com/bitcoin.png",
                 "price": {
-                  "usd": "95000"
+                  "usd": "95000",
+                  "btc": null
                 }
               },
               "targetPrice": {

@@ -7,6 +7,7 @@ import com.distasilucas.cryptobalancetracker.model.TransactionType
 import com.distasilucas.cryptobalancetracker.model.command.CryptoReference
 import com.distasilucas.cryptobalancetracker.model.command.RecordCryptoTransactionCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.CryptoTransactionIdempotencyRepository
@@ -26,7 +27,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.time.LocalDateTime
-import java.util.UUID
+import java.util.*
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -74,9 +75,10 @@ class CryptoTransactionServicePostgresIntegrationTest : AbstractIntegrationTest(
     fun `should apply buy and sell balances and persist transaction outbox events`() {
         cryptoHoldingRepository.upsertHolding(UUID.randomUUID(), "tether", 825L, BigDecimal("100"), platformId)
 
-        every {
-            cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
-        } returns cryptoResponse("bitcoin", "Bitcoin", "BTC", stablecoin = false).copy(price = "50000")
+        val bitcoin = cryptoResponse("bitcoin", "Bitcoin", "BTC", stablecoin = false)
+            .copy(price = Price(usd = BigDecimal("50000"), btc = null))
+
+        every { cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L) } returns bitcoin
         every { cryptoServiceMock.saveCrypto("bitcoin", 1L) } returns Unit
 
         cryptoTransactionService.makeCEXTransaction(
@@ -410,7 +412,7 @@ class CryptoTransactionServicePostgresIntegrationTest : AbstractIntegrationTest(
         coingeckoId = coingeckoId,
         symbol = symbol,
         image = null,
-        price = "1.00",
+        price = Price(usd = BigDecimal("1.00"), btc = null),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = stablecoin,
     )
@@ -420,7 +422,7 @@ class CryptoTransactionServicePostgresIntegrationTest : AbstractIntegrationTest(
         coingeckoId = "tether",
         symbol = "USDT",
         image = null,
-        price = "1.00",
+        price = Price(usd = BigDecimal("1.00"), btc = null),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = true,
     )

@@ -53,7 +53,8 @@ interface CryptoPriceTargetControllerAPI {
                             "symbol": "BTC",
                             "image": "https://example.com/bitcoin.png",
                             "price": {
-                              "usd": "95000"
+                              "usd": "95000",
+                              "btc": "1"
                             }
                           },
                           "targetPrice": {
@@ -159,7 +160,8 @@ interface CryptoPriceTargetControllerAPI {
                             "symbol": "BTC",
                             "image": "https://example.com/bitcoin.png",
                             "price": {
-                              "usd": "5"
+                              "usd": "5",
+                              "btc": "1"
                             }
                           },
                           "targetPrice": {
@@ -184,7 +186,8 @@ interface CryptoPriceTargetControllerAPI {
                             "symbol": "BTC",
                             "image": "https://example.com/bitcoin.png",
                             "price": {
-                              "usd": null
+                              "usd": null,
+                              "btc": null
                             },
                             "valuationStatus": "UNAVAILABLE"
                           },
@@ -337,7 +340,8 @@ interface CryptoPriceTargetControllerAPI {
                         "symbol": "BTC",
                         "image": "https://example.com/bitcoin.png",
                         "price": {
-                          "usd": "95000"
+                          "usd": "95000",
+                          "btc": "1"
                         }
                       },
                       "targetPrice": {
@@ -456,7 +460,8 @@ interface CryptoPriceTargetControllerAPI {
                             "symbol": "BTC",
                             "image": "https://example.com/bitcoin.png",
                             "price": {
-                              "usd": "95000"
+                              "usd": "95000",
+                              "btc": "1"
                             }
                           },
                           "targetPrice": {
@@ -481,7 +486,8 @@ interface CryptoPriceTargetControllerAPI {
                             "symbol": "BTC",
                             "image": "https://example.com/bitcoin.png",
                             "price": {
-                              "usd": null
+                              "usd": null,
+                              "btc": null
                             },
                             "valuationStatus": "UNAVAILABLE"
                           },

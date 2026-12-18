@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.DateRange
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.DateBalance
@@ -76,7 +77,7 @@ class DateBalanceServiceTest {
 
         every { dateBalanceRepository.findByDate(today) } returns null
         every { cryptoHoldingRepository.findAll() } returns listOf(holding("bitcoin", 1L, "0.5", "BINANCE"))
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse("bitcoin", "40000"))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse("bitcoin", BigDecimal("40000")))
         every {
             dateBalanceRepository.findByDate(yesterday)
         } returns DateBalanceEntity(date = yesterday, balance = BigDecimal("15000"))
@@ -141,9 +142,11 @@ class DateBalanceServiceTest {
         val balanceSlot = slot<BigDecimal>()
 
         every { cryptoHoldingRepository.findAll() } returns holdings
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum")) } returns listOf(
-            cryptoResponse("bitcoin", "40000"),
-            cryptoResponse("ethereum", "2000"),
+        every {
+            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
+        } returns listOf(
+            cryptoResponse("bitcoin", BigDecimal("40000")),
+            cryptoResponse("ethereum", BigDecimal("2000")),
         )
         justRun {
             dateBalanceRepository.upsert(capture(idSlot), capture(dateSlot), capture(balanceSlot))
@@ -190,9 +193,9 @@ class DateBalanceServiceTest {
             holding("bitcoin", 1L, "1", "BINANCE"),
             holding("ethereum", 1027L, "2", "BINANCE"),
         )
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum")) } returns listOf(
-            cryptoResponse("bitcoin", "40000"),
-        )
+        every {
+            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
+        } returns listOf(cryptoResponse("bitcoin", BigDecimal("40000")))
         justRun {
             dateBalanceRepository.upsert(capture(idSlot), capture(dateSlot), capture(balanceSlot))
         }
@@ -357,12 +360,12 @@ class DateBalanceServiceTest {
         platform = PlatformEntity(platformName, "CEX"),
     )
 
-    private fun cryptoResponse(coinGeckoId: String, price: String) = CryptoResponse(
+    private fun cryptoResponse(coinGeckoId: String, price: BigDecimal) = CryptoResponse(
         name = coinGeckoId,
         coingeckoId = coinGeckoId,
         symbol = coinGeckoId.uppercase(),
         image = null,
-        price = price,
+        price = Price(usd = price, btc = null),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = false,
     )

@@ -7,6 +7,7 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_GAINER_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_24H_PERFORMERS_CACHE
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import com.ninjasquad.springmockk.MockkBean
@@ -16,6 +17,7 @@ import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Test
+import org.junit.jupiter.api.assertThrows
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
 import org.springframework.core.ParameterizedTypeReference
@@ -26,6 +28,8 @@ import org.springframework.web.client.RestClient
 import org.springframework.web.client.body
 import org.springframework.web.util.UriBuilder
 import tools.jackson.databind.ObjectMapper
+import tools.jackson.databind.exc.InvalidFormatException
+import java.math.BigDecimal
 import java.net.URI
 import java.util.function.Function
 
@@ -73,14 +77,17 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
     }
 
     @Test
-    fun `should deserialize stablecoin from ld-crypto-service wire field`() {
+    fun `should deserialize price object and stablecoin from ld-crypto-service response`() {
         val json = """
             {
               "name": "Tether",
               "id": "tether",
               "symbol": "USDT",
               "image": null,
-              "price": "1.00",
+              "price": {
+                "usd": "1.00",
+                "btc": "0.000018"
+              },
               "priceChange": {
                 "changePercentageIn1h": 0.0,
                 "changePercentageIn24h": 0.0,
@@ -94,6 +101,61 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
         val result = objectMapper.readValue(json, CryptoResponse::class.java)
 
         assertThat(result.stablecoin).isTrue()
+        assertThat(result.price.usd).isEqualByComparingTo("1.00")
+        assertThat(result.price.btc).isEqualByComparingTo("0.000018")
+    }
+
+    @Test
+    fun `should deserialize null btc price from ld-crypto-service response`() {
+        val json = """
+            {
+              "name": "Tether",
+              "id": "tether",
+              "symbol": "USDT",
+              "image": null,
+              "price": {
+                "usd": "1.00",
+                "btc": null
+              },
+              "priceChange": {
+                "changePercentageIn1h": 0.0,
+                "changePercentageIn24h": 0.0,
+                "changePercentageIn7d": 0.0,
+                "changePercentageIn30d": 0.0
+              },
+              "stablecoin": true
+            }
+        """
+
+        val result = objectMapper.readValue(json, CryptoResponse::class.java)
+
+        assertThat(result.price.usd).isEqualByComparingTo("1.00")
+        assertThat(result.price.btc).isNull()
+    }
+
+    @Test
+    fun `should fail to deserialize malformed USD price from ld-crypto-service`() {
+        val json = """
+            {
+              "name": "Tether",
+              "id": "tether",
+              "symbol": "USDT",
+              "image": null,
+              "price": {
+                "usd": "not-a-price",
+                "btc": null
+              },
+              "priceChange": {
+                "changePercentageIn1h": 0.0,
+                "changePercentageIn24h": 0.0,
+                "changePercentageIn7d": 0.0,
+                "changePercentageIn30d": 0.0
+              },
+              "stablecoin": true
+            }
+        """
+
+        assertThrows<InvalidFormatException> { objectMapper.readValue(json, CryptoResponse::class.java) }
     }
 
     @Test
@@ -235,7 +297,7 @@ class CryptoServiceClientCacheIntegrationTest : AbstractIntegrationTest() {
         coingeckoId = id,
         symbol = symbol,
         image = "$id.png",
-        price = "50000.00",
+        price = Price(usd = BigDecimal("50000.00"), btc = null),
         priceChange = PriceChange(
             changePercentageIn1h = 0.1,
             changePercentageIn24h = 1.5,

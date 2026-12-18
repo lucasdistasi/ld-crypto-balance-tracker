@@ -4,6 +4,7 @@ import com.distasilucas.cryptobalancetracker.entity.CryptoPriceTargetEntity
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoPriceTargetCommand
 import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoPriceTargetCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
 import com.distasilucas.cryptobalancetracker.repository.CryptoPriceTargetRepository
@@ -42,7 +43,7 @@ class CryptoPriceTargetServiceTest {
         every {
             cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPrice("bitcoin", BigDecimal("100000.00"))
         } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse()
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(btc = BigDecimal("1"))
         every { cryptoService.saveCrypto("bitcoin", 1L) } returns Unit
         every {
             cryptoPriceTargetRepository.save(capture(savedTarget))
@@ -58,6 +59,7 @@ class CryptoPriceTargetServiceTest {
         assertThat(result.crypto.image).isEqualTo("https://example.com/bitcoin.png")
         assertThat(result.targetPrice).isEqualByComparingTo("100000.00")
         assertThat(result.currentPriceUsd).isEqualByComparingTo("95000")
+        assertThat(result.currentPriceBtc).isEqualByComparingTo("1")
         assertThat(result.changeToTargetUsd).isEqualByComparingTo("5000")
         assertThat(result.changeToTargetPercentage).isEqualTo(5.26)
         assertThat(result.usdPriceAvailable).isTrue()
@@ -81,7 +83,7 @@ class CryptoPriceTargetServiceTest {
         every {
             cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPrice("bitcoin", BigDecimal("5"))
         } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "10")
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("10"))
         every { cryptoService.saveCrypto("bitcoin", 1L) } returns Unit
         every { cryptoPriceTargetRepository.save(capture(savedTarget)) } answers { firstArg() }
 
@@ -94,15 +96,15 @@ class CryptoPriceTargetServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["invalid", "0", "-1"])
-    fun `should persist target and return unavailable valuation for an invalid current price`(price: String) {
+    @ValueSource(strings = ["0", "-1"])
+    fun `should persist target and return unavailable valuation for a non-positive current price`(price: String) {
         val savedTarget = slot<CryptoPriceTargetEntity>()
 
         every { cryptoPriceTargetRepository.countByCoinGeckoId("bitcoin") } returns 0L
         every {
             cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPrice("bitcoin", BigDecimal("100000.00"))
         } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = price)
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal(price))
         every { cryptoService.saveCrypto("bitcoin", 1L) } returns Unit
         every {
             cryptoPriceTargetRepository.save(capture(savedTarget))
@@ -208,7 +210,7 @@ class CryptoPriceTargetServiceTest {
         val target = priceTarget(targetId)
 
         every { cryptoPriceTargetRepository.findById(targetId) } returns Optional.of(target)
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "95000")
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("95000"))
 
         val result = cryptoPriceTargetService.getPriceTargetById(targetId)
 
@@ -228,12 +230,12 @@ class CryptoPriceTargetServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["invalid", "0", "-1"])
-    fun `should return unavailable valuation for an invalid or non-positive price by ID`(price: String) {
+    @ValueSource(strings = ["0", "-1"])
+    fun `should return unavailable valuation for a non-positive price by ID`(price: String) {
         val targetId = UUID.randomUUID()
 
         every { cryptoPriceTargetRepository.findById(targetId) } returns Optional.of(priceTarget(targetId))
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = price)
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal(price))
 
         val result = cryptoPriceTargetService.getPriceTargetById(targetId)
 
@@ -258,7 +260,7 @@ class CryptoPriceTargetServiceTest {
         every {
             cryptoPriceTargetRepository.findAll(pageable)
         } returns PageImpl(listOf(firstTarget, secondTarget), pageable, 3)
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = "95000"))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("95000")))
 
         val response = cryptoPriceTargetService.getPriceTargets(pageable)
 
@@ -282,14 +284,14 @@ class CryptoPriceTargetServiceTest {
     }
 
     @Test
-    fun `should retain a paginated target and mark its invalid price valuation unavailable`() {
+    fun `should retain a paginated target and mark its non-positive price valuation unavailable`() {
         val targetId = UUID.randomUUID()
         val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId", "targetPrice"))
 
         every {
             cryptoPriceTargetRepository.findAll(pageable)
         } returns PageImpl(listOf(priceTarget(targetId)), pageable, 1)
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = "invalid"))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("0")))
 
         val response = cryptoPriceTargetService.getPriceTargets(pageable)
 
@@ -367,7 +369,7 @@ class CryptoPriceTargetServiceTest {
         every {
             cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot("bitcoin", command.targetPrice, targetId)
         } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "95000")
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("95000"))
         every { cryptoPriceTargetRepository.save(capture(savedTarget)) } answers { firstArg() }
 
         val result = cryptoPriceTargetService.updatePriceTarget(targetId, command)
@@ -402,7 +404,7 @@ class CryptoPriceTargetServiceTest {
         every {
             cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot("bitcoin", command.targetPrice, targetId)
         } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "95000")
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("95000"))
         every { cryptoPriceTargetRepository.save(any()) } answers { firstArg() }
 
         val result = cryptoPriceTargetService.updatePriceTarget(targetId, command)
@@ -482,8 +484,8 @@ class CryptoPriceTargetServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["invalid", "0", "-1"])
-    fun `should update target and return unavailable valuation for an invalid current price`(price: String) {
+    @ValueSource(strings = ["0", "-1"])
+    fun `should update target and return unavailable valuation for a non-positive current price`(price: String) {
         val targetId = UUID.randomUUID()
         val target = priceTarget(targetId)
         val command = UpdateCryptoPriceTargetCommand(BigDecimal("120000"))
@@ -492,7 +494,7 @@ class CryptoPriceTargetServiceTest {
         every {
             cryptoPriceTargetRepository.existsByCoinGeckoIdAndTargetPriceAndIdNot("bitcoin", command.targetPrice, targetId)
         } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = price)
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal(price))
         every { cryptoPriceTargetRepository.save(any()) } answers { firstArg() }
 
         val result = cryptoPriceTargetService.updatePriceTarget(targetId, command)
@@ -528,12 +530,12 @@ class CryptoPriceTargetServiceTest {
         targetPrice = targetPrice,
     )
 
-    private fun cryptoResponse(price: String = "95000") = CryptoResponse(
+    private fun cryptoResponse(price: BigDecimal = BigDecimal("95000"), btc: BigDecimal? = null) = CryptoResponse(
         name = "Bitcoin",
         coingeckoId = "bitcoin",
         symbol = "BTC",
         image = "https://example.com/bitcoin.png",
-        price = price,
+        price = Price(usd = price, btc = btc),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = false,
     )

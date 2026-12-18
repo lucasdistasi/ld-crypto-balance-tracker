@@ -9,12 +9,13 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesRespons
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightPriceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsValuationResponse
-import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.InsightsSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
@@ -98,7 +99,7 @@ class CryptoInsightsControllerMvcTest {
                     name = "Solana",
                     symbol = "SOL",
                     image = "https://example.com/sol.png",
-                    price = CryptoInsightsPriceResponse(BigDecimal("142.5")),
+                    price = CryptoInsightsPriceResponse(BigDecimal("142.5"), BigDecimal("0.0035625")),
                     change24h = SummaryPercentageChangeResponse(5.65),
                 ),
                 worst = SummaryTopPerformerResponse(
@@ -106,7 +107,7 @@ class CryptoInsightsControllerMvcTest {
                     name = "Ethereum",
                     symbol = "ETH",
                     image = "https://example.com/eth.png",
-                    price = CryptoInsightsPriceResponse(BigDecimal("3120.4")),
+                    price = CryptoInsightsPriceResponse(BigDecimal("3120.4"), BigDecimal("0.07801")),
                     change24h = SummaryPercentageChangeResponse(-1.42),
                 ),
             ),
@@ -134,7 +135,8 @@ class CryptoInsightsControllerMvcTest {
                   "symbol": "SOL",
                   "image": "https://example.com/sol.png",
                   "price": {
-                    "usd": "142.5"
+                    "usd": "142.5",
+                    "btc": "0.0035625"
                   },
                   "change24h": {
                     "percentage": 5.65
@@ -146,7 +148,8 @@ class CryptoInsightsControllerMvcTest {
                   "symbol": "ETH",
                   "image": "https://example.com/eth.png",
                   "price": {
-                    "usd": "3120.4"
+                    "usd": "3120.4",
+                    "btc": "0.07801"
                   },
                   "change24h": {
                     "percentage": -1.42
@@ -234,7 +237,7 @@ class CryptoInsightsControllerMvcTest {
                     symbol = "BTC",
                     image = null,
                     quantity = BigDecimal("0.1"),
-                    price = CryptoInsightUsdValueResponse(BigDecimal("100000")),
+                    price = CryptoInsightPriceResponse(BigDecimal("100000"), BigDecimal.ONE),
                     balances = CryptoInsightUsdValueResponse(BigDecimal("10000")),
                     allocationPercentage = 100.0,
                     priceChange = AllCryptoPriceChangeResponse(2.41, -1.2, 8.73),
@@ -246,7 +249,7 @@ class CryptoInsightsControllerMvcTest {
                     symbol = null,
                     image = null,
                     quantity = BigDecimal("5"),
-                    price = CryptoInsightUsdValueResponse(null),
+                    price = CryptoInsightPriceResponse(null),
                     balances = CryptoInsightUsdValueResponse(null),
                     allocationPercentage = null,
                     priceChange = null,
@@ -271,7 +274,8 @@ class CryptoInsightsControllerMvcTest {
                   "image": null,
                   "quantity": "0.1",
                   "price": {
-                    "usd": "100000"
+                    "usd": "100000",
+                    "btc": "1"
                   },
                   "balances": {
                     "usd": "10000"
@@ -290,7 +294,8 @@ class CryptoInsightsControllerMvcTest {
                   "image": null,
                   "quantity": "5",
                   "price": {
-                    "usd": null
+                    "usd": null,
+                    "btc": null
                   },
                   "balances": {
                     "usd": null
@@ -324,7 +329,7 @@ class CryptoInsightsControllerMvcTest {
                     symbol = "BTC",
                     image = null,
                     quantity = BigDecimal("1"),
-                    price = CryptoInsightUsdValueResponse(BigDecimal("10")),
+                    price = CryptoInsightPriceResponse(BigDecimal("10")),
                     balances = CryptoInsightUsdValueResponse(BigDecimal("10")),
                     allocationPercentage = 100.0,
                     priceChange = AllCryptoPriceChangeResponse(1.0, 2.0, 3.0),
@@ -345,7 +350,8 @@ class CryptoInsightsControllerMvcTest {
                   "image": null,
                   "quantity": "1",
                   "price": {
-                    "usd": "10"
+                    "usd": "10",
+                    "btc": null
                   },
                   "balances": {
                     "usd": "10"
@@ -709,7 +715,7 @@ class CryptoInsightsControllerMvcTest {
                 name = "Ethereum",
                 symbol = "ETH",
                 image = "https://example.com/ethereum.png",
-                price = CryptoInsightsPriceResponse(BigDecimal("3500")),
+                price = CryptoInsightsPriceResponse(BigDecimal("3500"), BigDecimal("0.0875")),
             ),
             quantity = BigDecimal("2.5"),
             balances = CryptoInsightsBalanceResponse(BigDecimal("8750")),
@@ -733,7 +739,8 @@ class CryptoInsightsControllerMvcTest {
                 "symbol": "ETH",
                 "image": "https://example.com/ethereum.png",
                 "price": {
-                  "usd": "3500"
+                  "usd": "3500",
+                  "btc": "0.0875"
                 }
               },
               "quantity": "2.5",

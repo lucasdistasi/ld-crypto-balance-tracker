@@ -4,6 +4,7 @@ import com.distasilucas.cryptobalancetracker.entity.CryptoGoalEntity
 import com.distasilucas.cryptobalancetracker.model.command.CreateCryptoGoalCommand
 import com.distasilucas.cryptobalancetracker.model.command.UpdateCryptoGoalCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.repository.CoinGeckoIdQuantity
 import com.distasilucas.cryptobalancetracker.repository.CryptoGoalRepository
@@ -46,7 +47,7 @@ class CryptoGoalServiceTest {
         val savedGoal = slot<CryptoGoalEntity>()
 
         every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "60000")
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("60000"))
         every { cryptoService.saveCrypto("bitcoin", 1L) } returns Unit
         every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.11")
         every { cryptoGoalRepository.save(capture(savedGoal)) } answers { firstArg() }
@@ -78,7 +79,7 @@ class CryptoGoalServiceTest {
     @Test
     fun `should return capped completion and zero remaining values when holdings exceed target`() {
         every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "50000")
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("50000"))
         every { cryptoService.saveCrypto("bitcoin", 1L) } returns Unit
         every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("1.2")
         every { cryptoGoalRepository.save(any()) } answers { firstArg() }
@@ -94,7 +95,7 @@ class CryptoGoalServiceTest {
     @Test
     fun `should not round incomplete progress up to one hundred percent`() {
         every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "50000")
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("50000"))
         every { cryptoService.saveCrypto("bitcoin", 1L) } returns Unit
         every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.999999999999999999")
         every { cryptoGoalRepository.save(any()) } answers { firstArg() }
@@ -106,9 +107,9 @@ class CryptoGoalServiceTest {
     }
 
     @Test
-    fun `should save goal with unavailable remaining value when price is invalid`() {
+    fun `should save goal with unavailable remaining value when price is not positive`() {
         every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "invalid")
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("0"))
         every { cryptoService.saveCrypto("bitcoin", 1L) } returns Unit
         every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.5")
         every { cryptoGoalRepository.save(any()) } answers { firstArg() }
@@ -167,7 +168,7 @@ class CryptoGoalServiceTest {
     @Test
     fun `should not persist goal when saving crypto fails`() {
         every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "60000")
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("60000"))
         every {
             cryptoService.saveCrypto("bitcoin", 1L)
         } throws ResponseStatusException(HttpStatus.BAD_GATEWAY, "Crypto service unavailable")
@@ -187,7 +188,7 @@ class CryptoGoalServiceTest {
         val savedGoal = slot<CryptoGoalEntity>()
 
         every { cryptoGoalRepository.findById(goalId) } returns Optional.of(existingGoal)
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "50000")
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("50000"))
         every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.5")
         every { cryptoGoalRepository.save(capture(savedGoal)) } answers { firstArg() }
 
@@ -214,13 +215,13 @@ class CryptoGoalServiceTest {
     }
 
     @Test
-    fun `should persist updated target with unavailable value when price is invalid`() {
+    fun `should persist updated target with unavailable value when price is not positive`() {
         val goalId = UUID.randomUUID()
         val existingGoal = goalEntity(goalId)
         val savedGoal = slot<CryptoGoalEntity>()
 
         every { cryptoGoalRepository.findById(goalId) } returns Optional.of(existingGoal)
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = "invalid")
+        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("0"))
         every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.5")
         every { cryptoGoalRepository.save(capture(savedGoal)) } answers { firstArg() }
 
@@ -290,7 +291,7 @@ class CryptoGoalServiceTest {
         val goalId = UUID.randomUUID()
 
         every { cryptoGoalRepository.findById(goalId) } returns Optional.of(goalEntity(goalId))
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = "60000"))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("60000")))
         every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.11")
 
         val response = cryptoGoalService.getGoalById(goalId)
@@ -312,12 +313,12 @@ class CryptoGoalServiceTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = ["invalid", "0", "-1"])
-    fun `should return unavailable remaining value for an invalid or non-positive price by ID`(price: String) {
+    @ValueSource(strings = ["0", "-1"])
+    fun `should return unavailable remaining value for a non-positive price by ID`(price: String) {
         val goalId = UUID.randomUUID()
 
         every { cryptoGoalRepository.findById(goalId) } returns Optional.of(goalEntity(goalId))
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(BigDecimal(price)))
         every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.11")
 
         val response = cryptoGoalService.getGoalById(goalId)
@@ -365,7 +366,7 @@ class CryptoGoalServiceTest {
         val goal = goalEntity(goalId)
 
         every { cryptoGoalRepository.findAll(pageable) } returns PageImpl(listOf(goal), pageable, 11)
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = "50000"))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("50000")))
         every {
             cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin"))
         } returns listOf(CoinGeckoIdQuantity("bitcoin", BigDecimal("0.5")))
@@ -399,12 +400,12 @@ class CryptoGoalServiceTest {
     }
 
     @Test
-    fun `should retain a paginated goal and mark its invalid price valuation unavailable`() {
+    fun `should retain a paginated goal and mark its non-positive price valuation unavailable`() {
         val goalId = UUID.randomUUID()
         val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
 
         every { cryptoGoalRepository.findAll(pageable) } returns PageImpl(listOf(goalEntity(goalId)), pageable, 1)
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = "invalid"))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("0")))
         every {
             cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin"))
         } returns listOf(CoinGeckoIdQuantity("bitcoin", BigDecimal("0.11")))
@@ -425,7 +426,7 @@ class CryptoGoalServiceTest {
         val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
 
         every { cryptoGoalRepository.findAll(pageable) } returns PageImpl(listOf(goalEntity(goalId)), pageable, 1)
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = "50000"))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("50000")))
         every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin")) } returns emptyList()
 
         val response = cryptoGoalService.getGoals(pageable)
@@ -477,12 +478,12 @@ class CryptoGoalServiceTest {
         targetQuantity = BigDecimal("0.33"),
     )
 
-    private fun cryptoResponse(price: String) = CryptoResponse(
+    private fun cryptoResponse(price: BigDecimal) = CryptoResponse(
         name = "Bitcoin",
         coingeckoId = "bitcoin",
         symbol = "BTC",
         image = "https://example.com/bitcoin.png",
-        price = price,
+        price = Price(usd = price, btc = null),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = false,
     )

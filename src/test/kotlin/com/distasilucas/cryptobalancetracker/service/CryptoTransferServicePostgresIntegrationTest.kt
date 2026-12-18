@@ -9,6 +9,7 @@ import com.distasilucas.cryptobalancetracker.model.command.CryptoReference
 import com.distasilucas.cryptobalancetracker.model.command.TransferCryptoCommand
 import com.distasilucas.cryptobalancetracker.model.command.TransferFeeCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.CryptoTransactionIdempotencyRepository
@@ -504,7 +505,7 @@ class CryptoTransferServicePostgresIntegrationTest : AbstractIntegrationTest(), 
         coingeckoId = coingeckoId,
         symbol = symbol,
         image = null,
-        price = "1.00",
+        price = Price(usd = BigDecimal("1.00"), btc = null),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = false,
     )

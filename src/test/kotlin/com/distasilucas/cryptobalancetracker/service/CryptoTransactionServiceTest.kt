@@ -8,6 +8,7 @@ import com.distasilucas.cryptobalancetracker.model.command.CryptoReference
 import com.distasilucas.cryptobalancetracker.model.command.FeeCommand
 import com.distasilucas.cryptobalancetracker.model.command.RecordCryptoTransactionCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.external.kafka.CryptoTransaction
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
@@ -598,7 +599,7 @@ class CryptoTransactionServiceTest {
         coingeckoId = coingeckoId,
         symbol = symbol,
         image = null,
-        price = "1.00",
+        price = Price(usd = BigDecimal("1.00"), btc = null),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = stablecoin,
     )

@@ -4,6 +4,7 @@ import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResponse
@@ -15,6 +16,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBa
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionOthersResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
@@ -93,19 +95,15 @@ class CryptoInsightsServiceTest {
             holding("ethereum", 1027, "1", platform),
         )
         val ids = setOf("bitcoin", "tether", "solana", "ethereum")
-        val solana = crypto("solana", "SOL", "142.50", 5.65).copy(
-            name = "Solana",
-            image = "https://example.com/sol.png",
-        )
-        val ethereum = crypto("ethereum", "ETH", "3120.40", -1.42).copy(
-            name = "Ethereum",
-            image = "https://example.com/eth.png",
-        )
+        val solana = crypto("solana", "SOL", BigDecimal("142.50"), 5.65, btc = BigDecimal("0.0035625"))
+            .copy(name = "Solana", image = "https://example.com/sol.png")
+        val ethereum = crypto("ethereum", "ETH", BigDecimal("3120.40"), -1.42, btc = BigDecimal("0.07801"))
+            .copy(name = "Ethereum", image = "https://example.com/eth.png")
 
         every { cryptoHoldingRepository.findAll() } returns holdings
         every { cryptoService.retrieveAllByIds(ids) } returns listOf(
-            crypto("bitcoin", "BTC", "50000"),
-            crypto("tether", "USDT", "1.00").copy(name = "Tether", stablecoin = true),
+            crypto("bitcoin", "BTC", BigDecimal("50000")),
+            crypto("tether", "USDT", BigDecimal("1.00")).copy(name = "Tether", stablecoin = true),
             solana,
             ethereum,
         )
@@ -135,7 +133,7 @@ class CryptoInsightsServiceTest {
                         name = "Solana",
                         symbol = "SOL",
                         image = "https://example.com/sol.png",
-                        price = CryptoInsightsPriceResponse(BigDecimal("142.50")),
+                        price = CryptoInsightsPriceResponse(BigDecimal("142.50"), BigDecimal("0.0035625")),
                         change24h = SummaryPercentageChangeResponse(5.65),
                     ),
                     worst = SummaryTopPerformerResponse(
@@ -143,7 +141,7 @@ class CryptoInsightsServiceTest {
                         name = "Ethereum",
                         symbol = "ETH",
                         image = "https://example.com/eth.png",
-                        price = CryptoInsightsPriceResponse(BigDecimal("3120.40")),
+                        price = CryptoInsightsPriceResponse(BigDecimal("3120.40"), BigDecimal("0.07801")),
                         change24h = SummaryPercentageChangeResponse(-1.42),
                     ),
                 ),
@@ -184,7 +182,7 @@ class CryptoInsightsServiceTest {
         val id = setOf("bitcoin")
 
         every { cryptoHoldingRepository.findAll() } returns listOf(holding("bitcoin", 1, "1", platform))
-        every { cryptoService.retrieveAllByIds(id) } returns listOf(crypto("bitcoin", "BTC", "50000"))
+        every { cryptoService.retrieveAllByIds(id) } returns listOf(crypto("bitcoin", "BTC", BigDecimal("50000")))
         every {
             cryptoService.retrieveTopPerformers24h(id)
         } returns TopPerformers24hResponse(best = null, worst = null)
@@ -214,8 +212,8 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(ids)
         } returns listOf(
-            crypto("bitcoin", "BTC", "50000"),
-            crypto("tether", "USDT", "invalid").copy(name = "Tether", stablecoin = true),
+            crypto("bitcoin", "BTC", BigDecimal("50000")),
+            crypto("tether", "USDT", BigDecimal("0")).copy(name = "Tether", stablecoin = true),
         )
         every {
             cryptoService.retrieveTopPerformers24h(ids)
@@ -249,9 +247,9 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum", "tether"))
         } returns listOf(
-            crypto("bitcoin", "BTC", "40000"),
-            crypto("ethereum", "ETH", "3000"),
-            crypto("tether", "USDT", "1"),
+            crypto("bitcoin", "BTC", BigDecimal("40000")),
+            crypto("ethereum", "ETH", BigDecimal("3000")),
+            crypto("tether", "USDT", BigDecimal("1")),
         )
 
         val result = cryptoInsightsService.retrieveTopCryptos()
@@ -277,7 +275,7 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(ids.toSet())
         } returns ids.mapIndexed { index, id ->
-            crypto(id, "T${index + 1}", "1")
+            crypto(id, "T${index + 1}", BigDecimal("1"))
         }
 
         val result = cryptoInsightsService.retrieveTopCryptos()
@@ -288,7 +286,7 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
-    fun `should exclude holdings with missing crypto metadata or invalid prices`() {
+    fun `should exclude holdings with missing crypto metadata or non-positive prices`() {
         every {
             cryptoHoldingRepository.findAll()
         } returns listOf(
@@ -299,8 +297,8 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum", "missing"))
         } returns listOf(
-            crypto("bitcoin", "BTC", "not-a-price"),
-            crypto("ethereum", "ETH", "0"),
+            crypto("bitcoin", "BTC", BigDecimal("0")),
+            crypto("ethereum", "ETH", BigDecimal("0")),
         )
 
         val result = cryptoInsightsService.retrieveTopCryptos()
@@ -346,15 +344,15 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(cryptoIds)
         } returns listOf(
-            crypto("bitcoin", "BTC", "100000").copy(name = "Bitcoin", image = "https://example.com/bitcoin.png"),
-            crypto("ethereum", "ETH", "3000").copy(name = "Ethereum"),
-            crypto("tether", "USDT", "1").copy(name = "Tether", stablecoin = true),
-            crypto("invalid", "BAD", "not-a-price", change24h = 1.5)
+            crypto("bitcoin", "BTC", BigDecimal("100000")).copy(name = "Bitcoin", image = "https://example.com/bitcoin.png"),
+            crypto("ethereum", "ETH", BigDecimal("3000"), btc = BigDecimal("0.075")).copy(name = "Ethereum"),
+            crypto("tether", "USDT", BigDecimal("1")).copy(name = "Tether", stablecoin = true),
+            crypto("invalid", "BAD", BigDecimal("0"), change24h = 1.5)
                 .copy(
                     name = "Invalid Coin",
                     priceChange = PriceChange(0.0, 1.5, -0.5, 3.2),
                 ),
-            crypto("zero-price", "ZERO", "0").copy(name = "Zero Price"),
+            crypto("zero-price", "ZERO", BigDecimal("0")).copy(name = "Zero Price"),
         )
 
         val result = cryptoInsightsService.retrieveAllCryptoInsights()
@@ -370,7 +368,7 @@ class CryptoInsightsServiceTest {
                         symbol = "BTC",
                         image = "https://example.com/bitcoin.png",
                         quantity = BigDecimal("0.3"),
-                        price = CryptoInsightUsdValueResponse(BigDecimal("100000")),
+                        price = CryptoInsightPriceResponse(BigDecimal("100000")),
                         balances = CryptoInsightUsdValueResponse(BigDecimal("30000.0")),
                         allocationPercentage = 80.0,
                         priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
@@ -382,7 +380,7 @@ class CryptoInsightsServiceTest {
                         symbol = "ETH",
                         image = null,
                         quantity = BigDecimal("2"),
-                        price = CryptoInsightUsdValueResponse(BigDecimal("3000")),
+                        price = CryptoInsightPriceResponse(BigDecimal("3000"), BigDecimal("0.075")),
                         balances = CryptoInsightUsdValueResponse(BigDecimal("6000")),
                         allocationPercentage = 16.0,
                         priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
@@ -394,7 +392,7 @@ class CryptoInsightsServiceTest {
                         symbol = "USDT",
                         image = null,
                         quantity = BigDecimal("1500"),
-                        price = CryptoInsightUsdValueResponse(BigDecimal("1")),
+                        price = CryptoInsightPriceResponse(BigDecimal("1")),
                         balances = CryptoInsightUsdValueResponse(BigDecimal("1500")),
                         allocationPercentage = 4.0,
                         priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
@@ -406,7 +404,7 @@ class CryptoInsightsServiceTest {
                         symbol = null,
                         image = null,
                         quantity = BigDecimal("5"),
-                        price = CryptoInsightUsdValueResponse(null),
+                        price = CryptoInsightPriceResponse(null),
                         balances = CryptoInsightUsdValueResponse(null),
                         allocationPercentage = null,
                         priceChange = null,
@@ -418,7 +416,7 @@ class CryptoInsightsServiceTest {
                         symbol = "BAD",
                         image = null,
                         quantity = BigDecimal("4"),
-                        price = CryptoInsightUsdValueResponse(null),
+                        price = CryptoInsightPriceResponse(null),
                         balances = CryptoInsightUsdValueResponse(null),
                         allocationPercentage = null,
                         priceChange = AllCryptoPriceChangeResponse(1.5, -0.5, 3.2),
@@ -430,7 +428,7 @@ class CryptoInsightsServiceTest {
                         symbol = "ZERO",
                         image = null,
                         quantity = BigDecimal("1"),
-                        price = CryptoInsightUsdValueResponse(null),
+                        price = CryptoInsightPriceResponse(null),
                         balances = CryptoInsightUsdValueResponse(null),
                         allocationPercentage = null,
                         priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
@@ -473,7 +471,7 @@ class CryptoInsightsServiceTest {
             cryptoService.retrieveAllByIds(ids.toSet())
         } returns ids.mapIndexed { index, id ->
             val number = index + 1
-            crypto(id, "T$number", "1").copy(name = "Crypto $number")
+            crypto(id, "T$number", BigDecimal("1")).copy(name = "Crypto $number")
         }
 
         val result = cryptoInsightsService.retrieveCryptoDistribution()
@@ -518,8 +516,8 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
         } returns listOf(
-            crypto("bitcoin", "BTC", "1").copy(name = "Bitcoin"),
-            crypto("ethereum", "ETH", "1").copy(name = "Ethereum"),
+            crypto("bitcoin", "BTC", BigDecimal("1")).copy(name = "Bitcoin"),
+            crypto("ethereum", "ETH", BigDecimal("1")).copy(name = "Ethereum"),
         )
 
         val result = cryptoInsightsService.retrieveCryptoDistribution()
@@ -564,7 +562,7 @@ class CryptoInsightsServiceTest {
             cryptoService.retrieveAllByIds(ids.toSet())
         } returns ids.mapIndexed { index, id ->
             val number = index + 1
-            crypto(id, "T$number", "1")
+            crypto(id, "T$number", BigDecimal("1"))
         }
 
         val result = cryptoInsightsService.retrieveCryptoDistribution()
@@ -589,9 +587,9 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(setOf("zeta-id", "alpha-id", "beta-id"))
         } returns listOf(
-            crypto("zeta-id", "ZED", "10").copy(name = "Same"),
-            crypto("alpha-id", "ALP", "10").copy(name = "Same"),
-            crypto("beta-id", "BET", "10").copy(name = "Alpha"),
+            crypto("zeta-id", "ZED", BigDecimal("10")).copy(name = "Same"),
+            crypto("alpha-id", "ALP", BigDecimal("10")).copy(name = "Same"),
+            crypto("beta-id", "BET", BigDecimal("10")).copy(name = "Alpha"),
         )
 
         val result = cryptoInsightsService.retrieveCryptoDistribution()
@@ -639,13 +637,13 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
-    fun `should return partial distribution when a USD price is invalid`() {
+    fun `should return partial distribution when a USD price is not positive`() {
         every {
             cryptoHoldingRepository.findAll()
         } returns listOf(holding("bitcoin", 1, "1", platform))
         every {
             cryptoService.retrieveAllByIds(setOf("bitcoin"))
-        } returns listOf(crypto("bitcoin", "BTC", "0"))
+        } returns listOf(crypto("bitcoin", "BTC", BigDecimal("0")))
 
         val result = cryptoInsightsService.retrieveCryptoDistribution()
 
@@ -668,7 +666,7 @@ class CryptoInsightsServiceTest {
         }
         every {
             cryptoService.retrieveAllByIds(setOf("ethereum"))
-        } returns listOf(crypto("ethereum", "ETH", "1"))
+        } returns listOf(crypto("ethereum", "ETH", BigDecimal("1")))
 
         val result = cryptoInsightsService.retrievePlatformsDistribution()
 
@@ -745,7 +743,7 @@ class CryptoInsightsServiceTest {
         } returns listOf(holding("tether", 825, "100", platform))
         every {
             cryptoService.retrieveAllByIds(setOf("tether"))
-        } returns listOf(crypto("tether", "USDT", "1"))
+        } returns listOf(crypto("tether", "USDT", BigDecimal("1")))
 
         val result = cryptoInsightsService.retrievePlatformsBalanceInsights()
 
@@ -781,7 +779,7 @@ class CryptoInsightsServiceTest {
         )
         every {
             cryptoService.retrieveAllByIds(setOf("tether"))
-        } returns listOf(crypto("tether", "USDT", "1"))
+        } returns listOf(crypto("tether", "USDT", BigDecimal("1")))
 
         val result = cryptoInsightsService.retrievePlatformsBalanceInsights()
 
@@ -862,8 +860,8 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
         } returns listOf(
-            crypto("bitcoin", "BTC", "40000.125", change24h = -1.75),
-            crypto("ethereum", "ETH", "3000.50", change24h = 3.25),
+            crypto("bitcoin", "BTC", BigDecimal("40000.125"), change24h = -1.75),
+            crypto("ethereum", "ETH", BigDecimal("3000.50"), change24h = 3.25),
         )
 
         val result = cryptoInsightsService.retrieveCryptoChanges()
@@ -890,8 +888,8 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(setOf("zeta", "alpha"))
         } returns listOf(
-            crypto("zeta", "ZED", "10.00", change24h = 1.5),
-            crypto("alpha", "ADA", "0.50", change24h = 1.5),
+            crypto("zeta", "ZED", BigDecimal("10.00"), change24h = 1.5),
+            crypto("alpha", "ADA", BigDecimal("0.50"), change24h = 1.5),
         )
 
         assertThat(cryptoInsightsService.retrieveCryptoChanges().cryptos).containsExactly(
@@ -912,8 +910,8 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum", "missing"))
         } returns listOf(
-            crypto("bitcoin", "BTC", "not-a-price", change24h = 1.0),
-            crypto("ethereum", "ETH", "0", change24h = 2.0),
+            crypto("bitcoin", "BTC", BigDecimal("0"), change24h = 1.0),
+            crypto("ethereum", "ETH", BigDecimal("0"), change24h = 2.0),
         )
 
         val result = cryptoInsightsService.retrieveCryptoChanges()
@@ -966,10 +964,8 @@ class CryptoInsightsServiceTest {
             "COLD WALLET",
             "COLD_WALLET",
         )
-        val crypto = crypto("ethereum", "ETH", "3500.125").copy(
-            name = "Ethereum",
-            image = "https://example.com/ethereum.png",
-        )
+        val crypto = crypto("ethereum", "ETH", BigDecimal("3500.125"), btc = BigDecimal("0.08750313"))
+            .copy(name = "Ethereum", image = "https://example.com/ethereum.png")
 
         every {
             cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
@@ -988,7 +984,7 @@ class CryptoInsightsServiceTest {
                     name = "Ethereum",
                     symbol = "ETH",
                     image = "https://example.com/ethereum.png",
-                    price = CryptoInsightsPriceResponse(BigDecimal("3500.125")),
+                    price = CryptoInsightsPriceResponse(BigDecimal("3500.125"), BigDecimal("0.08750313")),
                 ),
                 quantity = BigDecimal("2.50"),
                 balances = CryptoInsightsBalanceResponse(BigDecimal("8750.31250")),
@@ -1017,13 +1013,29 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
+    fun `should pass through BTC unit price without calculating BTC balances`() {
+        every {
+            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+        } returns listOf(holding("ethereum", 1027, "1", platform))
+        every {
+            cryptoService.retrieveAllByIds(setOf("ethereum"))
+        } returns listOf(crypto("ethereum", "ETH", BigDecimal("1500"), btc = BigDecimal("0.0375")))
+
+        val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
+
+        assertThat(result.cryptoInfo.price.usd).isEqualByComparingTo("1500")
+        assertThat(result.cryptoInfo.price.btc).isEqualByComparingTo("0.0375")
+        assertThat(result.balances.usd).isEqualByComparingTo("1500")
+    }
+
+    @Test
     fun `should preserve crypto quantities and full precision for calculated USD values`() {
         every {
             cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
         } returns listOf(holding("ethereum", 1027, "1.230000000000000000", platform))
         every {
             cryptoService.retrieveAllByIds(setOf("ethereum"))
-        } returns listOf(crypto("ethereum", "ETH", "1.000000000000000000"))
+        } returns listOf(crypto("ethereum", "ETH", BigDecimal("1.000000000000000000")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -1074,7 +1086,7 @@ class CryptoInsightsServiceTest {
             holding("ethereum", 1027, "1", zuluPlatform),
             holding("ethereum", 1027, "1", alphaPlatform),
         )
-        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", "100"))
+        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("100")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -1093,7 +1105,7 @@ class CryptoInsightsServiceTest {
             holding("ethereum", 1027, "100", alphaPlatform),
             holding("ethereum", 1027, "100.01", zuluPlatform),
         )
-        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", "1"))
+        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("1")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -1112,7 +1124,7 @@ class CryptoInsightsServiceTest {
         } returns platforms.mapIndexed { index, platform ->
             holding("ethereum", 1027, (index + 1).toString(), platform)
         }
-        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", "1"))
+        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("1")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -1149,11 +1161,11 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
-    fun `should return partial crypto detail when USD price is invalid`() {
+    fun `should return partial crypto detail when USD price is not positive`() {
         every {
             cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
         } returns listOf(holding("ethereum", 1027, "1", platform))
-        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", "invalid"))
+        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("0")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -1199,9 +1211,9 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(setOf("ethereum", "bitcoin", "cardano"))
         } returns listOf(
-            crypto("ethereum", "ETH", "2000").copy(name = "Ethereum"),
-            crypto("bitcoin", "BTC", "40000").copy(name = "Bitcoin", image = "https://example.com/bitcoin.png"),
-            crypto("cardano", "ADA", "10").copy(name = "Cardano"),
+            crypto("ethereum", "ETH", BigDecimal("2000")).copy(name = "Ethereum"),
+            crypto("bitcoin", "BTC", BigDecimal("40000")).copy(name = "Bitcoin", image = "https://example.com/bitcoin.png"),
+            crypto("cardano", "ADA", BigDecimal("10")).copy(name = "Cardano"),
         )
 
         val result = cryptoInsightsService.retrievePlatformInsights(platformId)
@@ -1267,8 +1279,8 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(setOf("bitcoin", "missing", "invalid"))
         } returns listOf(
-            crypto("bitcoin", "BTC", "1000").copy(name = "Bitcoin"),
-            crypto("invalid", "BAD", "invalid").copy(name = "Invalid Coin"),
+            crypto("bitcoin", "BTC", BigDecimal("1000")).copy(name = "Bitcoin"),
+            crypto("invalid", "BAD", BigDecimal("0")).copy(name = "Invalid Coin"),
         )
 
         val result = cryptoInsightsService.retrievePlatformInsights(platformId)
@@ -1301,8 +1313,8 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(setOf("alpha-crypto", "zulu-crypto"))
         } returns listOf(
-            crypto("alpha-crypto", "ALP", "100").copy(name = "Alpha"),
-            crypto("zulu-crypto", "ZUL", "100.01").copy(name = "Zulu"),
+            crypto("alpha-crypto", "ALP", BigDecimal("100")).copy(name = "Alpha"),
+            crypto("zulu-crypto", "ZUL", BigDecimal("100.01")).copy(name = "Zulu"),
         )
 
         val result = cryptoInsightsService.retrievePlatformInsights(platformId)
@@ -1328,7 +1340,7 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds((1..11).map { "crypto-$it" }.toSet())
         } returns (1..11).map { number ->
-            crypto("crypto-$number", "T$number", "1").copy(name = "Crypto $number")
+            crypto("crypto-$number", "T$number", BigDecimal("1")).copy(name = "Crypto $number")
         }
 
         val result = cryptoInsightsService.retrievePlatformInsights(platformId)
@@ -1404,14 +1416,15 @@ class CryptoInsightsServiceTest {
     private fun crypto(
         coinGeckoId: String,
         symbol: String,
-        price: String,
+        price: BigDecimal,
         change24h: Double = 0.0,
+        btc: BigDecimal? = null,
     ) = CryptoResponse(
         name = symbol,
         coingeckoId = coinGeckoId,
         symbol = symbol,
         image = null,
-        price = price,
+        price = Price(usd = price, btc = btc),
         priceChange = PriceChange(0.0, change24h, 0.0, 0.0),
         stablecoin = false,
     )

@@ -64,7 +64,7 @@ data class SummaryTopPerformers24hResponse(
     val worst: SummaryTopPerformerResponse?,
 )
 
-@Schema(description = "An owned crypto and its current USD price and 24-hour percentage change")
+@Schema(description = "An owned crypto and its current USD and BTC prices and 24-hour percentage change")
 data class SummaryTopPerformerResponse(
     @field:Schema(description = "CoinGecko crypto ID", example = "solana")
     val id: String,

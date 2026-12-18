@@ -52,8 +52,8 @@ data class AllCryptoInsightResponse(
     @field:Schema(type = "string", description = "Total quantity held across all platforms as a normalized decimal string", example = "0.5")
     val quantity: BigDecimal,
 
-    @field:Schema(description = "Current USD unit price; null when unavailable")
-    val price: CryptoInsightUsdValueResponse,
+    @field:Schema(description = "Current unit price in supported currencies; null values indicate unavailable prices")
+    val price: CryptoInsightPriceResponse,
 
     @field:Schema(description = "Total USD balance; null when unavailable")
     val balances: CryptoInsightUsdValueResponse,
@@ -83,6 +83,17 @@ data class CryptoInsightUsdValueResponse(
     @field:NormalizedBigDecimal
     @field:Schema(type = "string", description = "USD value as a normalized decimal string", example = "10000", nullable = true)
     val usd: BigDecimal?,
+)
+
+@Schema(description = "Current crypto unit price in supported currencies")
+data class CryptoInsightPriceResponse(
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Current USD unit price as a normalized decimal string; null when unavailable", example = "10000", nullable = true)
+    val usd: BigDecimal?,
+
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Current BTC unit price passed through from ld-crypto-service; null when unavailable", example = "0.00005", nullable = true)
+    val btc: BigDecimal? = null,
 )
 
 @Schema(description = "Crypto price change percentages")

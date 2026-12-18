@@ -6,6 +6,7 @@ import com.distasilucas.cryptobalancetracker.model.command.CryptoReference
 import com.distasilucas.cryptobalancetracker.model.command.FeeCommand
 import com.distasilucas.cryptobalancetracker.model.command.RecordCryptoTransactionCommand
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.external.kafka.CryptoFee
 import com.distasilucas.cryptobalancetracker.model.external.kafka.CryptoInfo
@@ -37,7 +38,7 @@ class CryptoMapperTest {
         coingeckoId = "bitcoin",
         symbol = "BTC",
         image = "https://example.com/bitcoin.png",
-        price = "50000",
+        price = Price(usd = BigDecimal("50000"), btc = null),
         priceChange = PriceChange(
             changePercentageIn1h = 0.5,
             changePercentageIn24h = 1.2,

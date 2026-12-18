@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.service.external
 
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRequest
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import io.mockk.Called
@@ -26,6 +27,7 @@ import org.springframework.web.util.UriBuilder
 import org.springframework.web.util.UriComponentsBuilder
 import tools.jackson.databind.ObjectMapper
 import tools.jackson.databind.JsonNode
+import java.math.BigDecimal
 import java.net.URI
 import java.util.function.Function
 
@@ -82,7 +84,7 @@ class CryptoServiceClientTest {
     fun `should return cryptos from ld-crypto-service for ids`() {
         val expectedResponse = listOf(
             cryptoResponseFixture(id = "bitcoin", name = "Bitcoin", symbol = "btc"),
-            cryptoResponseFixture(id = "ethereum", name = "Ethereum", symbol = "eth", price = "3000.00")
+            cryptoResponseFixture(id = "ethereum", name = "Ethereum", symbol = "eth", price = BigDecimal("3000.00"))
         )
         val uriFunctionSlot = slot<Function<UriBuilder, URI>>()
 
@@ -400,7 +402,7 @@ class CryptoServiceClientTest {
 
     @Test
     fun `retrieveCryptoByIds should return crypto when ld-crypto-service returns 200`() {
-        val expectedResponse = cryptoResponseFixture(id = "tether", name = "Tether", symbol = "usdt", price = "1.00", stablecoin = true)
+        val expectedResponse = cryptoResponseFixture(id = "tether", name = "Tether", symbol = "usdt", price = BigDecimal("1.00"), stablecoin = true)
         val uriFunctionSlot = slot<Function<UriBuilder, URI>>()
 
         every { restClientMock.get() } returns requestHeadersSpecMock
@@ -503,7 +505,7 @@ class CryptoServiceClientTest {
 
     @Test
     fun `should return top 24h gainer from ld-crypto-service`() {
-        val expectedResponse = cryptoResponseFixture(id = "ethereum", name = "Ethereum", symbol = "eth", price = "3000.00")
+        val expectedResponse = cryptoResponseFixture(id = "ethereum", name = "Ethereum", symbol = "eth", price = BigDecimal("3000.00"))
         val uriFunctionSlot = slot<Function<UriBuilder, URI>>()
 
         every { restClientMock.get() } returns requestHeadersSpecMock
@@ -544,8 +546,8 @@ class CryptoServiceClientTest {
 
     @Test
     fun `should return top performers from ld-crypto-service`() {
-        val best = cryptoResponseFixture(id = "solana", name = "Solana", symbol = "sol", price = "142.50")
-        val worst = cryptoResponseFixture(id = "ethereum", name = "Ethereum", symbol = "eth", price = "3120.40")
+        val best = cryptoResponseFixture(id = "solana", name = "Solana", symbol = "sol", price = BigDecimal("142.50"))
+        val worst = cryptoResponseFixture(id = "ethereum", name = "Ethereum", symbol = "eth", price = BigDecimal("3120.40"))
         val expected = TopPerformers24hResponse(best, worst)
         val uriFunctionSlot = slot<Function<UriBuilder, URI>>()
 
@@ -588,14 +590,14 @@ class CryptoServiceClientTest {
         id: String = "bitcoin",
         name: String = "Bitcoin",
         symbol: String = "btc",
-        price: String = "50000.00",
+        price: BigDecimal = BigDecimal("50000.00"),
         stablecoin: Boolean = false
     ) = CryptoResponse(
         name = name,
         coingeckoId = id,
         symbol = symbol,
         image = "https://example.com/$id.png",
-        price = price,
+        price = Price(usd = price, btc = null),
         priceChange = PriceChange(
             changePercentageIn1h = 0.1,
             changePercentageIn24h = 1.5,

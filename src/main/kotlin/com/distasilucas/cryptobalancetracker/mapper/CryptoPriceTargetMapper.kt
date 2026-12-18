@@ -28,7 +28,7 @@ fun CryptoPriceTarget.toResponse() = CryptoPriceTargetResponse(
         name = crypto.name,
         symbol = crypto.symbol,
         image = crypto.image,
-        price = CryptoPriceTargetCurrentPriceResponse(currentPriceUsd),
+        price = CryptoPriceTargetCurrentPriceResponse(currentPriceUsd, currentPriceBtc),
         valuationStatus = if (usdPriceAvailable) null else CryptoValuationStatus.UNAVAILABLE,
     ),
     targetPrice = CryptoPriceTargetValueResponse(targetPrice),
