@@ -57,8 +57,8 @@ class DateBalanceServiceTest {
 
         assertThat(result).isEqualTo(
             BalanceSummaryResponse(
-                balance = "200.00",
-                netChange24h = "50.00",
+                balance = BigDecimal("200"),
+                netChange24h = BigDecimal("50"),
                 percentChange24h = 33.33,
             ),
         )
@@ -81,15 +81,11 @@ class DateBalanceServiceTest {
             dateBalanceRepository.findByDate(yesterday)
         } returns DateBalanceEntity(date = yesterday, balance = BigDecimal("15000"))
 
-        val result = dateBalanceService.retrieveBalanceSummary()
+        val result = requireNotNull(dateBalanceService.retrieveBalanceSummary())
 
-        assertThat(result).isEqualTo(
-            BalanceSummaryResponse(
-                balance = "20000.00",
-                netChange24h = "5000.00",
-                percentChange24h = 33.33,
-            ),
-        )
+        assertThat(result.balance).isEqualByComparingTo(BigDecimal("20000"))
+        assertThat(result.netChange24h).isEqualByComparingTo(BigDecimal("5000"))
+        assertThat(result.percentChange24h).isEqualTo(33.33)
         verifySequence {
             dateBalanceRepository.findByDate(today)
             cryptoHoldingRepository.findAll()
@@ -112,8 +108,8 @@ class DateBalanceServiceTest {
 
         assertThat(result).isEqualTo(
             BalanceSummaryResponse(
-                balance = "123.45",
-                netChange24h = "123.45",
+                balance = BigDecimal("123.45"),
+                netChange24h = BigDecimal("123.45"),
                 percentChange24h = 100.0,
             ),
         )
@@ -309,7 +305,7 @@ class DateBalanceServiceTest {
         assertThat(sampleDatesSlot.captured).isSorted
         assertThat(result.balances.map { it.date }).containsExactly(from, today)
         assertThat(result.percentageChange).isEqualTo(100.0)
-        assertThat(result.absoluteChange).isEqualTo("100.00")
+        assertThat(result.absoluteChange).isEqualTo("100")
     }
 
     @Test

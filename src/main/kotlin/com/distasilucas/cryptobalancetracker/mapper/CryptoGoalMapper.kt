@@ -9,8 +9,6 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalCryptoResp
 import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoGoalValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
-import java.math.BigDecimal
-import java.math.RoundingMode
 
 fun CreateCryptoGoalRequest.toCommand() = CreateCryptoGoalCommand.create(
     coinGeckoId = coinGeckoId,
@@ -30,14 +28,9 @@ fun CryptoGoal.toResponse() = CryptoGoalResponse(
         image = crypto.image,
         valuationStatus = if (usdPriceAvailable) null else CryptoValuationStatus.UNAVAILABLE,
     ),
-    targetQuantity = targetQuantity.toDecimalString(),
-    currentQuantity = currentQuantity.toDecimalString(),
+    targetQuantity = targetQuantity,
+    currentQuantity = currentQuantity,
     completionPercentage = completionPercentage,
-    remainingQuantity = remainingQuantity.toDecimalString(),
-    remainingValue = CryptoGoalValueResponse(
-        remainingValueUsd?.setScale(2, RoundingMode.HALF_UP)?.toPlainString(),
-    ),
+    remainingQuantity = remainingQuantity,
+    remainingValue = CryptoGoalValueResponse(remainingValueUsd)
 )
-
-private fun BigDecimal.toDecimalString(): String =
-    stripTrailingZeros().toPlainString()

@@ -1,22 +1,26 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.distasilucas.cryptobalancetracker.serialization.NormalizedBigDecimal
+import io.swagger.v3.oas.annotations.media.Schema
 import java.io.Serializable
 import java.math.BigDecimal
-import java.math.RoundingMode
 
 data class BalanceSummaryResponse(
-    val balance: String,
-    val netChange24h: String,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Current total balance as a normalized decimal string", example = "320.1")
+    val balance: BigDecimal,
+
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Net change in balance over the last 24 hours as a normalized decimal string", example = "25")
+    val netChange24h: BigDecimal,
+
+    @field:Schema(description = "Percentage change over the last 24 hours", example = "8.47")
     val percentChange24h: Double,
 ) : Serializable {
 
-    constructor(
-        balance: BigDecimal,
-        netChange24h: BigDecimal,
-        percentChange24h: BigDecimal,
-    ) : this(
-        balance = balance.setScale(2, RoundingMode.HALF_UP).toPlainString(),
-        netChange24h = netChange24h.setScale(2, RoundingMode.HALF_UP).toPlainString(),
-        percentChange24h = percentChange24h.toDouble(),
+    constructor(balance: BigDecimal, netChange24h: BigDecimal, percentChange24h: BigDecimal) : this(
+        balance,
+        netChange24h,
+        percentChange24h.toDouble(),
     )
 }

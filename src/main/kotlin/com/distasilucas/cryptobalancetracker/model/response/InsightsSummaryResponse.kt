@@ -1,7 +1,9 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.distasilucas.cryptobalancetracker.serialization.NormalizedBigDecimal
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
+import java.math.BigDecimal
 
 @Schema(description = "Summary of total balance, stablecoin liquidity, and top 24-hour performers")
 data class InsightsSummaryResponse(
@@ -18,17 +20,20 @@ data class InsightsSummaryResponse(
 data class SummaryBalancesResponse(
     val total: SummaryTotalBalanceResponse,
 
-    @field:Schema(description = "USD value of known stablecoin holdings; null when it cannot be calculated", nullable = true)
-    val liquidity: String?,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "USD value of known stablecoin holdings as a normalized decimal string; null when it cannot be calculated", example = "84", nullable = true)
+    val liquidity: BigDecimal?,
 )
 
 @Schema(description = "Portfolio total balance in supported currencies")
 data class SummaryTotalBalanceResponse(
-    @field:Schema(description = "Total USD balance; null when no owned crypto can be valued", nullable = true)
-    val usd: String?,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Total USD balance as a normalized decimal string; null when no owned crypto can be valued", example = "320.1", nullable = true)
+    val usd: BigDecimal?,
 
-    @field:Schema(description = "BTC-denominated balance; not available yet", nullable = true)
-    val btc: String? = null,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "BTC-denominated balance as a normalized decimal string; not available yet", nullable = true)
+    val btc: BigDecimal? = null,
 )
 
 @Schema(description = "Portfolio balance changes over the last 24 hours")
@@ -42,8 +47,9 @@ data class SummaryChange24hResponse(
 
 @Schema(description = "Balance change and percentage change in one currency")
 data class SummaryCurrencyChangeResponse(
-    @field:Schema(description = "Absolute change as a decimal string", example = "25.00")
-    val amount: String,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Absolute monetary change as a normalized decimal string", example = "25")
+    val amount: BigDecimal,
 
     @field:Schema(description = "Percentage change", example = "8.47")
     val percentage: Double,

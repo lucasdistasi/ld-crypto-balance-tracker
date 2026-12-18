@@ -11,7 +11,6 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetCur
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPriceTargetValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
-import java.math.BigDecimal
 
 fun CreateCryptoPriceTargetRequest.toCommand() = CreateCryptoPriceTargetCommand.create(
     coinGeckoId = coinGeckoId,
@@ -29,15 +28,12 @@ fun CryptoPriceTarget.toResponse() = CryptoPriceTargetResponse(
         name = crypto.name,
         symbol = crypto.symbol,
         image = crypto.image,
-        price = CryptoPriceTargetCurrentPriceResponse(currentPriceUsd?.toDecimalString()),
+        price = CryptoPriceTargetCurrentPriceResponse(currentPriceUsd),
         valuationStatus = if (usdPriceAvailable) null else CryptoValuationStatus.UNAVAILABLE,
     ),
-    targetPrice = CryptoPriceTargetValueResponse(targetPrice.toDecimalString()),
+    targetPrice = CryptoPriceTargetValueResponse(targetPrice),
     changeToTarget = CryptoPriceTargetChangeResponse(
-        usd = changeToTargetUsd?.toDecimalString(),
+        usd = changeToTargetUsd,
         percentage = changeToTargetPercentage,
     ),
 )
-
-private fun BigDecimal.toDecimalString(): String =
-    stripTrailingZeros().toPlainString()

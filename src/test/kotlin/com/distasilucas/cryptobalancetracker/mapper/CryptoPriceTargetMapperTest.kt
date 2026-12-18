@@ -67,10 +67,10 @@ class CryptoPriceTargetMapperTest {
                     name = "Bitcoin",
                     symbol = "BTC",
                     image = "https://example.com/bitcoin.png",
-                    price = CryptoPriceTargetCurrentPriceResponse("5"),
+                    price = CryptoPriceTargetCurrentPriceResponse(BigDecimal("5.000000000000000000")),
                 ),
-                targetPrice = CryptoPriceTargetValueResponse("10"),
-                changeToTarget = CryptoPriceTargetChangeResponse("5", 100.0),
+                targetPrice = CryptoPriceTargetValueResponse(BigDecimal("10.000000000000000000")),
+                changeToTarget = CryptoPriceTargetChangeResponse(BigDecimal("5.000000000000000000"), 100.0),
             )
         )
     }
@@ -99,7 +99,7 @@ class CryptoPriceTargetMapperTest {
                     price = CryptoPriceTargetCurrentPriceResponse(null),
                     valuationStatus = CryptoValuationStatus.UNAVAILABLE,
                 ),
-                targetPrice = CryptoPriceTargetValueResponse("5"),
+                targetPrice = CryptoPriceTargetValueResponse(BigDecimal("5")),
                 changeToTarget = CryptoPriceTargetChangeResponse(null, null),
             )
         )

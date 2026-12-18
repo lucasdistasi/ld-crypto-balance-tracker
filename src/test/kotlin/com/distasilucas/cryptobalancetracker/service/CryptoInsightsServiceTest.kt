@@ -58,7 +58,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
-import java.util.UUID
+import java.util.*
 
 class CryptoInsightsServiceTest {
 
@@ -110,27 +110,23 @@ class CryptoInsightsServiceTest {
             ethereum,
         )
         every { cryptoService.retrieveTopPerformers24h(ids) } returns TopPerformers24hResponse(solana, ethereum)
-        every { dateBalanceRepository.findByDate(today) } returns
-            com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity(
-                date = today,
-                balance = BigDecimal("320.10"),
-            )
-        every { dateBalanceRepository.findByDate(yesterday) } returns
-            com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity(
-                date = yesterday,
-                balance = BigDecimal("295.10"),
-            )
+        every {
+            dateBalanceRepository.findByDate(today)
+        } returns DateBalanceEntity(date = today, balance = BigDecimal("320.10"))
+        every {
+            dateBalanceRepository.findByDate(yesterday)
+        } returns DateBalanceEntity(date = yesterday, balance = BigDecimal("295.10"))
 
         val result = cryptoInsightsService.retrieveInsightsSummary()
 
         assertThat(result).isEqualTo(
             InsightsSummaryResponse(
                 balances = SummaryBalancesResponse(
-                    total = SummaryTotalBalanceResponse(usd = "320.10", btc = null),
-                    liquidity = "100.00",
+                    total = SummaryTotalBalanceResponse(usd = BigDecimal("320.10"), btc = null),
+                    liquidity = BigDecimal("100.00"),
                 ),
                 change24h = SummaryChange24hResponse(
-                    usd = SummaryCurrencyChangeResponse(amount = "25.00", percentage = 8.47),
+                    usd = SummaryCurrencyChangeResponse(amount = BigDecimal("25.00"), percentage = 8.47),
                     btc = null,
                 ),
                 topPerformers24h = SummaryTopPerformers24hResponse(
@@ -139,7 +135,7 @@ class CryptoInsightsServiceTest {
                         name = "Solana",
                         symbol = "SOL",
                         image = "https://example.com/sol.png",
-                        price = CryptoInsightsPriceResponse("142.50"),
+                        price = CryptoInsightsPriceResponse(BigDecimal("142.50")),
                         change24h = SummaryPercentageChangeResponse(5.65),
                     ),
                     worst = SummaryTopPerformerResponse(
@@ -147,7 +143,7 @@ class CryptoInsightsServiceTest {
                         name = "Ethereum",
                         symbol = "ETH",
                         image = "https://example.com/eth.png",
-                        price = CryptoInsightsPriceResponse("3120.40"),
+                        price = CryptoInsightsPriceResponse(BigDecimal("3120.40")),
                         change24h = SummaryPercentageChangeResponse(-1.42),
                     ),
                 ),
@@ -161,6 +157,7 @@ class CryptoInsightsServiceTest {
     fun `should return zero balances and null changes and performers for an empty portfolio`() {
         val today = LocalDate.now(clock)
         val yesterday = today.minusDays(1)
+
         every { cryptoHoldingRepository.findAll() } returns emptyList()
         every { dateBalanceRepository.findByDate(today) } returns null
         every { dateBalanceRepository.findByDate(yesterday) } returns null
@@ -170,8 +167,8 @@ class CryptoInsightsServiceTest {
         assertThat(result).isEqualTo(
             InsightsSummaryResponse(
                 balances = SummaryBalancesResponse(
-                    total = SummaryTotalBalanceResponse(usd = "0.00", btc = null),
-                    liquidity = "0.00",
+                    total = SummaryTotalBalanceResponse(usd = BigDecimal.ZERO, btc = null),
+                    liquidity = BigDecimal.ZERO,
                 ),
                 change24h = SummaryChange24hResponse(usd = null, btc = null),
                 topPerformers24h = SummaryTopPerformers24hResponse(best = null, worst = null),
@@ -198,7 +195,7 @@ class CryptoInsightsServiceTest {
 
         val result = cryptoInsightsService.retrieveInsightsSummary()
 
-        assertThat(result.balances.total.usd).isEqualTo("50000.00")
+        assertThat(result.balances.total.usd).isEqualByComparingTo(BigDecimal("50000"))
         assertThat(result.change24h.usd).isNull()
     }
 
@@ -228,7 +225,7 @@ class CryptoInsightsServiceTest {
 
         val result = cryptoInsightsService.retrieveInsightsSummary()
 
-        assertThat(result.balances.total.usd).isEqualTo("5000.00")
+        assertThat(result.balances.total.usd).isEqualByComparingTo(BigDecimal("5000"))
         assertThat(result.balances.liquidity).isNull()
         assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
     }
@@ -261,8 +258,8 @@ class CryptoInsightsServiceTest {
 
         assertThat(result.cryptos).containsExactly(
             TopCryptoBalanceResponse("BTC", BigDecimal("30000.00")),
-            TopCryptoBalanceResponse("ETH", BigDecimal("6000.00")),
-            TopCryptoBalanceResponse("USDT", BigDecimal("1500.00")),
+            TopCryptoBalanceResponse("ETH", BigDecimal("6000")),
+            TopCryptoBalanceResponse("USDT", BigDecimal("1500")),
         )
         assertThat(result.valuation).isNull()
         verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum", "tether")) }
@@ -286,8 +283,8 @@ class CryptoInsightsServiceTest {
         val result = cryptoInsightsService.retrieveTopCryptos()
 
         assertThat(result.cryptos).hasSize(10)
-        assertThat(result.cryptos.first()).isEqualTo(TopCryptoBalanceResponse("T11", BigDecimal("11.00")))
-        assertThat(result.cryptos.last()).isEqualTo(TopCryptoBalanceResponse("T2", BigDecimal("2.00")))
+        assertThat(result.cryptos.first()).isEqualTo(TopCryptoBalanceResponse("T11", BigDecimal("11")))
+        assertThat(result.cryptos.last()).isEqualTo(TopCryptoBalanceResponse("T2", BigDecimal("2")))
     }
 
     @Test
@@ -307,6 +304,7 @@ class CryptoInsightsServiceTest {
         )
 
         val result = cryptoInsightsService.retrieveTopCryptos()
+
         assertThat(result.cryptos).isEmpty()
         assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 3))
     }
@@ -363,7 +361,7 @@ class CryptoInsightsServiceTest {
 
         assertThat(result).isEqualTo(
             AllCryptoInsightsResponse(
-                balances = CryptoInsightsBalanceResponse("37500.00"),
+                balances = CryptoInsightsBalanceResponse(BigDecimal("37500.0")),
                 valuation = CryptoInsightsValuationResponse(complete = false, unpricedCryptoCount = 3),
                 cryptos = listOf(
                     AllCryptoInsightResponse(
@@ -371,9 +369,9 @@ class CryptoInsightsServiceTest {
                         name = "Bitcoin",
                         symbol = "BTC",
                         image = "https://example.com/bitcoin.png",
-                        quantity = "0.3",
-                        price = CryptoInsightUsdValueResponse("100000"),
-                        balances = CryptoInsightUsdValueResponse("30000.00"),
+                        quantity = BigDecimal("0.3"),
+                        price = CryptoInsightUsdValueResponse(BigDecimal("100000")),
+                        balances = CryptoInsightUsdValueResponse(BigDecimal("30000.0")),
                         allocationPercentage = 80.0,
                         priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
                         valuationStatus = null,
@@ -383,9 +381,9 @@ class CryptoInsightsServiceTest {
                         name = "Ethereum",
                         symbol = "ETH",
                         image = null,
-                        quantity = "2",
-                        price = CryptoInsightUsdValueResponse("3000"),
-                        balances = CryptoInsightUsdValueResponse("6000.00"),
+                        quantity = BigDecimal("2"),
+                        price = CryptoInsightUsdValueResponse(BigDecimal("3000")),
+                        balances = CryptoInsightUsdValueResponse(BigDecimal("6000")),
                         allocationPercentage = 16.0,
                         priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
                         valuationStatus = null,
@@ -395,9 +393,9 @@ class CryptoInsightsServiceTest {
                         name = "Tether",
                         symbol = "USDT",
                         image = null,
-                        quantity = "1500",
-                        price = CryptoInsightUsdValueResponse("1"),
-                        balances = CryptoInsightUsdValueResponse("1500.00"),
+                        quantity = BigDecimal("1500"),
+                        price = CryptoInsightUsdValueResponse(BigDecimal("1")),
+                        balances = CryptoInsightUsdValueResponse(BigDecimal("1500")),
                         allocationPercentage = 4.0,
                         priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
                         valuationStatus = null,
@@ -407,7 +405,7 @@ class CryptoInsightsServiceTest {
                         name = null,
                         symbol = null,
                         image = null,
-                        quantity = "5",
+                        quantity = BigDecimal("5"),
                         price = CryptoInsightUsdValueResponse(null),
                         balances = CryptoInsightUsdValueResponse(null),
                         allocationPercentage = null,
@@ -419,7 +417,7 @@ class CryptoInsightsServiceTest {
                         name = "Invalid Coin",
                         symbol = "BAD",
                         image = null,
-                        quantity = "4",
+                        quantity = BigDecimal("4"),
                         price = CryptoInsightUsdValueResponse(null),
                         balances = CryptoInsightUsdValueResponse(null),
                         allocationPercentage = null,
@@ -431,7 +429,7 @@ class CryptoInsightsServiceTest {
                         name = "Zero Price",
                         symbol = "ZERO",
                         image = null,
-                        quantity = "1",
+                        quantity = BigDecimal("1"),
                         price = CryptoInsightUsdValueResponse(null),
                         balances = CryptoInsightUsdValueResponse(null),
                         allocationPercentage = null,
@@ -455,7 +453,7 @@ class CryptoInsightsServiceTest {
 
         assertThat(cryptoInsightsService.retrieveAllCryptoInsights()).isEqualTo(
             AllCryptoInsightsResponse(
-                balances = CryptoInsightsBalanceResponse("0.00"),
+                balances = CryptoInsightsBalanceResponse(BigDecimal.ZERO),
                 cryptos = emptyList(),
             ),
         )
@@ -482,7 +480,7 @@ class CryptoInsightsServiceTest {
 
         assertThat(result).isEqualTo(
             CryptoDistributionResponse(
-                balances = CryptoDistributionBalanceResponse("66.00"),
+                balances = CryptoDistributionBalanceResponse(BigDecimal("66")),
                 topCryptosLimit = 10,
                 cryptos = (11 downTo 2).map { number ->
                     CryptoDistributionCryptoResponse(
@@ -490,7 +488,7 @@ class CryptoInsightsServiceTest {
                         name = "Crypto $number",
                         symbol = "T$number",
                         image = null,
-                        balances = CryptoDistributionBalanceResponse("$number.00"),
+                        balances = CryptoDistributionBalanceResponse(BigDecimal(number)),
                         allocationPercentage = BigDecimal(number)
                             .multiply(BigDecimal("100"))
                             .divide(BigDecimal("66"), 2, java.math.RoundingMode.HALF_UP)
@@ -499,7 +497,7 @@ class CryptoInsightsServiceTest {
                 },
                 others = CryptoDistributionOthersResponse(
                     name = "Others",
-                    balances = CryptoDistributionBalanceResponse("1.00"),
+                    balances = CryptoDistributionBalanceResponse(BigDecimal("1")),
                     allocationPercentage = 1.52,
                     cryptoCount = 1,
                 ),
@@ -528,7 +526,7 @@ class CryptoInsightsServiceTest {
 
         assertThat(result).isEqualTo(
             CryptoDistributionResponse(
-                balances = CryptoDistributionBalanceResponse("3.00"),
+                balances = CryptoDistributionBalanceResponse(BigDecimal("3")),
                 topCryptosLimit = 10,
                 cryptos = listOf(
                     CryptoDistributionCryptoResponse(
@@ -536,7 +534,7 @@ class CryptoInsightsServiceTest {
                         name = "Bitcoin",
                         symbol = "BTC",
                         image = null,
-                        balances = CryptoDistributionBalanceResponse("2.00"),
+                        balances = CryptoDistributionBalanceResponse(BigDecimal("2")),
                         allocationPercentage = 66.67,
                     ),
                     CryptoDistributionCryptoResponse(
@@ -544,7 +542,7 @@ class CryptoInsightsServiceTest {
                         name = "Ethereum",
                         symbol = "ETH",
                         image = null,
-                        balances = CryptoDistributionBalanceResponse("1.00"),
+                        balances = CryptoDistributionBalanceResponse(BigDecimal("1")),
                         allocationPercentage = 33.33,
                     ),
                 ),
@@ -572,7 +570,7 @@ class CryptoInsightsServiceTest {
         val result = cryptoInsightsService.retrieveCryptoDistribution()
 
         assertThat(result.topCryptosLimit).isEqualTo(10)
-        assertThat(result.balances.usd).isEqualTo("55.00")
+        assertThat(result.balances.usd).isEqualByComparingTo(BigDecimal("55"))
         assertThat(result.cryptos).hasSize(10)
         assertThat(result.cryptos.first().coingeckoId).isEqualTo("crypto-10")
         assertThat(result.cryptos.last().coingeckoId).isEqualTo("crypto-1")
@@ -616,7 +614,7 @@ class CryptoInsightsServiceTest {
 
         assertThat(cryptoInsightsService.retrieveCryptoDistribution()).isEqualTo(
             CryptoDistributionResponse(
-                balances = CryptoDistributionBalanceResponse("0.00"),
+                balances = CryptoDistributionBalanceResponse(BigDecimal.ZERO),
                 topCryptosLimit = 10,
                 cryptos = emptyList(),
                 others = null,
@@ -676,7 +674,7 @@ class CryptoInsightsServiceTest {
 
         assertThat(result).isEqualTo(
             PlatformDistributionResponse(
-                balances = PlatformDistributionBalanceResponse("66.00"),
+                balances = PlatformDistributionBalanceResponse(BigDecimal("66")),
                 topPlatformsLimit = 10,
                 platforms = (11 downTo 2).map { number ->
                     val matchingPlatform = platforms[number - 1]
@@ -684,7 +682,7 @@ class CryptoInsightsServiceTest {
                         id = checkNotNull(matchingPlatform.id),
                         name = matchingPlatform.name,
                         type = matchingPlatform.type,
-                        balances = PlatformDistributionBalanceResponse("$number.00"),
+                        balances = PlatformDistributionBalanceResponse(BigDecimal(number)),
                         allocationPercentage = BigDecimal(number)
                             .multiply(BigDecimal("100"))
                             .divide(BigDecimal("66"), 2, java.math.RoundingMode.HALF_UP)
@@ -693,7 +691,7 @@ class CryptoInsightsServiceTest {
                 },
                 others = PlatformDistributionOthersResponse(
                     name = "Others",
-                    balances = PlatformDistributionBalanceResponse("1.00"),
+                    balances = PlatformDistributionBalanceResponse(BigDecimal("1")),
                     allocationPercentage = 1.52,
                     platformCount = 1,
                 ),
@@ -713,7 +711,7 @@ class CryptoInsightsServiceTest {
 
         assertThat(cryptoInsightsService.retrievePlatformsDistribution()).isEqualTo(
             PlatformDistributionResponse(
-                balances = PlatformDistributionBalanceResponse("0.00"),
+                balances = PlatformDistributionBalanceResponse(BigDecimal.ZERO),
                 topPlatformsLimit = 10,
                 platforms = emptyList(),
                 others = null,
@@ -756,14 +754,14 @@ class CryptoInsightsServiceTest {
                 id = checkNotNull(platform.id),
                 name = "BINANCE",
                 type = "CEX",
-                balances = PlatformInsightsBalanceResponse("100.00"),
+                balances = PlatformInsightsBalanceResponse(BigDecimal("100")),
                 allocationPercentage = 100.0,
             ),
             PlatformBalanceInsightResponse(
                 id = checkNotNull(emptyPlatform.id),
                 name = "KRAKEN",
                 type = "CEX",
-                balances = PlatformInsightsBalanceResponse("0.00"),
+                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
                 allocationPercentage = 0.0,
             ),
         )
@@ -807,14 +805,14 @@ class CryptoInsightsServiceTest {
                 id = checkNotNull(platform.id),
                 name = "BINANCE",
                 type = "CEX",
-                balances = PlatformInsightsBalanceResponse("0.00"),
+                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
                 allocationPercentage = 0.0,
             ),
             PlatformBalanceInsightResponse(
                 id = checkNotNull(secondPlatform.id),
                 name = "KRAKEN",
                 type = "CEX",
-                balances = PlatformInsightsBalanceResponse("0.00"),
+                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
                 allocationPercentage = 0.0,
             ),
         )
@@ -990,25 +988,64 @@ class CryptoInsightsServiceTest {
                     name = "Ethereum",
                     symbol = "ETH",
                     image = "https://example.com/ethereum.png",
-                    price = CryptoInsightsPriceResponse("3500.125"),
+                    price = CryptoInsightsPriceResponse(BigDecimal("3500.125")),
                 ),
-                quantity = "2.50",
-                balances = CryptoInsightsBalanceResponse("8750.31"),
+                quantity = BigDecimal("2.50"),
+                balances = CryptoInsightsBalanceResponse(BigDecimal("8750.31250")),
                 topPlatformsLimit = 10,
                 platforms = listOf(
                     CryptoPlatformInsightResponse(
                         platformId = checkNotNull(platform.id),
                         platformName = "BINANCE",
-                        quantity = "1.75",
-                        balances = CryptoInsightsBalanceResponse("6125.22"),
+                        quantity = BigDecimal("1.75"),
+                        balances = CryptoInsightsBalanceResponse(BigDecimal("6125.21875")),
                         allocationPercentage = 70.0,
                     ),
                     CryptoPlatformInsightResponse(
                         platformId = checkNotNull(secondPlatform.id),
                         platformName = "COLD WALLET",
-                        quantity = "0.75",
-                        balances = CryptoInsightsBalanceResponse("2625.09"),
+                        quantity = BigDecimal("0.75"),
+                        balances = CryptoInsightsBalanceResponse(BigDecimal("2625.09375")),
                         allocationPercentage = 30.0,
+                    ),
+                ),
+                others = null,
+            ),
+        )
+        verify(exactly = 1) { cryptoHoldingRepository.findAllByCoinGeckoId("ethereum") }
+        verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("ethereum")) }
+    }
+
+    @Test
+    fun `should preserve crypto quantities and full precision for calculated USD values`() {
+        every {
+            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+        } returns listOf(holding("ethereum", 1027, "1.230000000000000000", platform))
+        every {
+            cryptoService.retrieveAllByIds(setOf("ethereum"))
+        } returns listOf(crypto("ethereum", "ETH", "1.000000000000000000"))
+
+        val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
+
+        assertThat(result).isEqualTo(
+            CryptoInsightsResponse(
+                cryptoInfo = CryptoInsightsInfoResponse(
+                    coingeckoId = "ethereum",
+                    name = "ETH",
+                    symbol = "ETH",
+                    image = null,
+                    price = CryptoInsightsPriceResponse(BigDecimal("1.000000000000000000")),
+                ),
+                quantity = BigDecimal("1.230000000000000000"),
+                balances = CryptoInsightsBalanceResponse(BigDecimal("1.230000000000000000000000000000000000")),
+                topPlatformsLimit = 10,
+                platforms = listOf(
+                    CryptoPlatformInsightResponse(
+                        platformId = checkNotNull(platform.id),
+                        platformName = "BINANCE",
+                        quantity = BigDecimal("1.230000000000000000"),
+                        balances = CryptoInsightsBalanceResponse(BigDecimal("1.230000000000000000000000000000000000")),
+                        allocationPercentage = 100.0,
                     ),
                 ),
                 others = null,
@@ -1086,8 +1123,8 @@ class CryptoInsightsServiceTest {
         assertThat(result.others).isEqualTo(
             CryptoPlatformsOthersInsightResponse(
                 name = "Others",
-                quantity = "1",
-                balances = CryptoInsightsBalanceResponse("1.00"),
+                quantity = BigDecimal("1"),
+                balances = CryptoInsightsBalanceResponse(BigDecimal("1")),
                 allocationPercentage = 1.52,
                 platformCount = 1,
             ),
@@ -1172,7 +1209,7 @@ class CryptoInsightsServiceTest {
         assertThat(result).isEqualTo(
             PlatformInsightsResponse(
                 platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
-                balances = PlatformInsightsBalanceResponse("4000.00"),
+                balances = PlatformInsightsBalanceResponse(BigDecimal("4000.00")),
                 topCryptosLimit = 10,
                 cryptos = listOf(
                     PlatformCryptoInsightResponse(
@@ -1181,8 +1218,8 @@ class CryptoInsightsServiceTest {
                         name = "Bitcoin",
                         symbol = "BTC",
                         image = "https://example.com/bitcoin.png",
-                        quantity = "0.05",
-                        balances = PlatformInsightsBalanceResponse("2000.00"),
+                        quantity = BigDecimal("0.05"),
+                        balances = PlatformInsightsBalanceResponse(BigDecimal("2000.00")),
                         allocationPercentage = 50.0,
                     ),
                     PlatformCryptoInsightResponse(
@@ -1191,8 +1228,8 @@ class CryptoInsightsServiceTest {
                         name = "Cardano",
                         symbol = "ADA",
                         image = null,
-                        quantity = "100",
-                        balances = PlatformInsightsBalanceResponse("1000.00"),
+                        quantity = BigDecimal("100"),
+                        balances = PlatformInsightsBalanceResponse(BigDecimal("1000")),
                         allocationPercentage = 25.0,
                     ),
                     PlatformCryptoInsightResponse(
@@ -1201,8 +1238,8 @@ class CryptoInsightsServiceTest {
                         name = "Ethereum",
                         symbol = "ETH",
                         image = null,
-                        quantity = "0.5",
-                        balances = PlatformInsightsBalanceResponse("1000.00"),
+                        quantity = BigDecimal("0.5"),
+                        balances = PlatformInsightsBalanceResponse(BigDecimal("1000.0")),
                         allocationPercentage = 25.0,
                     ),
                 ),
@@ -1236,11 +1273,11 @@ class CryptoInsightsServiceTest {
 
         val result = cryptoInsightsService.retrievePlatformInsights(platformId)
 
-        assertThat(result.balances.usd).isEqualTo("100.00")
+        assertThat(result.balances.usd).isEqualByComparingTo(BigDecimal("100"))
         assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 2))
         assertThat(result.cryptos.map { it.coingeckoId }).containsExactly("bitcoin", "missing", "invalid")
         assertThat(result.cryptos.first().allocationPercentage).isEqualTo(100.0)
-        assertThat(result.cryptos[1].quantity).isEqualTo("5")
+        assertThat(result.cryptos[1].quantity).isEqualByComparingTo(BigDecimal("5"))
         assertThat(result.cryptos[1].name).isNull()
         assertThat(result.cryptos[1].balances.usd).isNull()
         assertThat(result.cryptos[1].valuationStatus).isEqualTo(CryptoValuationStatus.UNAVAILABLE)
@@ -1303,7 +1340,7 @@ class CryptoInsightsServiceTest {
         assertThat(result.others).isEqualTo(
             PlatformCryptosOthersInsightResponse(
                 name = "Others",
-                balances = PlatformInsightsBalanceResponse("1.00"),
+                balances = PlatformInsightsBalanceResponse(BigDecimal("1")),
                 allocationPercentage = 1.52,
                 cryptoCount = 1,
             ),
@@ -1325,7 +1362,7 @@ class CryptoInsightsServiceTest {
         assertThat(result).isEqualTo(
             PlatformInsightsResponse(
                 platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
-                balances = PlatformInsightsBalanceResponse("0.00"),
+                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
                 topCryptosLimit = 10,
                 cryptos = emptyList(),
                 others = null,

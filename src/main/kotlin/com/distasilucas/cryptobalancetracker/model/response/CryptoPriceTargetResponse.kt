@@ -1,7 +1,9 @@
 package com.distasilucas.cryptobalancetracker.model.response
 
+import com.distasilucas.cryptobalancetracker.serialization.NormalizedBigDecimal
 import com.fasterxml.jackson.annotation.JsonInclude
 import io.swagger.v3.oas.annotations.media.Schema
+import java.math.BigDecimal
 import java.util.UUID
 
 @Schema(description = "A saved crypto price target")
@@ -45,28 +47,32 @@ data class CryptoPriceTargetCryptoResponse(
 
 @Schema(description = "Price value in USD")
 data class CryptoPriceTargetValueResponse(
-    @field:Schema(description = "Target price in USD as a decimal string", example = "100000")
-    val usd: String,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Target price in USD as a normalized decimal string", example = "100000")
+    val usd: BigDecimal,
 )
 
 @Schema(description = "Current crypto price in USD")
 data class CryptoPriceTargetCurrentPriceResponse(
-    @field:Schema(description = "Current USD price as a decimal string; null when unavailable", example = "5", nullable = true)
-    val usd: String?,
+    @field:NormalizedBigDecimal
+    @field:Schema(type = "string", description = "Current USD price as a normalized decimal string; null when unavailable", example = "5", nullable = true)
+    val usd: BigDecimal?,
 )
 
 @Schema(description = "Signed price change required for the current price to reach the target")
 data class CryptoPriceTargetChangeResponse(
+    @field:NormalizedBigDecimal
     @field:Schema(
-        description = "Signed USD price difference to the target; null when unavailable",
+        type = "string",
+        description = "Signed USD price difference to the target as a normalized decimal string; null when unavailable",
         example = "5",
         nullable = true,
     )
-    val usd: String?,
+    val usd: BigDecimal?,
 
     @field:Schema(
         description = "Signed percentage change required from the current price to reach the target, rounded to two decimals",
-        example = "100.0",
+        example = "100",
         nullable = true,
     )
     val percentage: Double?,

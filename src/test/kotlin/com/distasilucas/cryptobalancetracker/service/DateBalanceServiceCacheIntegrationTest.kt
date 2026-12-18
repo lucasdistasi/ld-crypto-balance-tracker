@@ -71,7 +71,7 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         val cachedResult = requireNotNull(dateBalanceService.retrieveBalanceSummary())
 
         assertThat(cachedResult).isEqualTo(initialResult)
-        assertThat(initialResult.balance).isEqualTo("100.00")
+        assertThat(initialResult.balance).isEqualTo("100")
         verify(exactly = 1) { dateBalanceRepository.findByDate(today) }
         verify(exactly = 1) { dateBalanceRepository.findByDate(yesterday) }
 
@@ -81,8 +81,8 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         dateBalanceService.upsertTodayBalance()
         val refreshedResult = requireNotNull(dateBalanceService.retrieveBalanceSummary())
 
-        assertThat(refreshedResult.balance).isEqualTo("200.00")
-        assertThat(refreshedResult.netChange24h).isEqualTo("150.00")
+        assertThat(refreshedResult.balance).isEqualTo("200")
+        assertThat(refreshedResult.netChange24h).isEqualTo("150")
         verify(exactly = 2) { dateBalanceRepository.findByDate(today) }
         verify(exactly = 2) { dateBalanceRepository.findByDate(yesterday) }
     }
@@ -105,7 +105,7 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         val cachedResult = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
 
         assertThat(cachedResult).isEqualTo(initialResult)
-        assertThat(initialResult.balances.last().balance).isEqualTo("150.00")
+        assertThat(initialResult.balances.last().balance).isEqualTo("150")
         verify(exactly = 1) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
 
         every { cryptoHoldingRepository.findAll() } returns emptyList()
@@ -114,7 +114,7 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         dateBalanceService.upsertTodayBalance()
         val refreshedResult = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
 
-        assertThat(refreshedResult.balances.last().balance).isEqualTo("200.00")
+        assertThat(refreshedResult.balances.last().balance).isEqualTo("200")
         verify(exactly = 2) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
         verify(exactly = 1) { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO) }
     }

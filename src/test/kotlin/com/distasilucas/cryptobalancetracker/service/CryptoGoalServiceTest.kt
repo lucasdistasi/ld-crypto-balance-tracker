@@ -389,7 +389,7 @@ class CryptoGoalServiceTest {
         assertThat(goalResponse.currentQuantity).isEqualTo("0.5")
         assertThat(goalResponse.completionPercentage).isEqualTo(100.0)
         assertThat(goalResponse.remainingQuantity).isEqualTo("0")
-        assertThat(goalResponse.remainingValue.usd).isEqualTo("0.00")
+        assertThat(goalResponse.remainingValue.usd).isEqualTo("0")
 
         verifyOrder {
             cryptoGoalRepository.findAll(pageable)

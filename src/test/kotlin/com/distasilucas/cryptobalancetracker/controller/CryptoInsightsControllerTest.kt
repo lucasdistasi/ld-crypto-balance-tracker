@@ -22,6 +22,7 @@ import io.mockk.verify
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
+import java.math.BigDecimal
 import java.util.UUID
 
 class CryptoInsightsControllerTest {
@@ -47,7 +48,7 @@ class CryptoInsightsControllerTest {
     @Test
     fun `should retrieve all crypto insights with status 200`() {
         val responseBody = AllCryptoInsightsResponse(
-            balances = CryptoInsightsBalanceResponse(usd = "0.00"),
+            balances = CryptoInsightsBalanceResponse(usd = BigDecimal.ZERO),
             cryptos = emptyList(),
         )
 
@@ -63,7 +64,7 @@ class CryptoInsightsControllerTest {
     @Test
     fun `should retrieve crypto distribution with status 200`() {
         val responseBody = CryptoDistributionResponse(
-            balances = CryptoDistributionBalanceResponse(usd = "0.00"),
+            balances = CryptoDistributionBalanceResponse(usd = BigDecimal.ZERO),
             topCryptosLimit = 10,
             cryptos = emptyList(),
             others = null,
@@ -81,7 +82,7 @@ class CryptoInsightsControllerTest {
     @Test
     fun `should retrieve platforms distribution with status 200`() {
         val responseBody = PlatformDistributionResponse(
-            balances = PlatformDistributionBalanceResponse(usd = "0.00"),
+            balances = PlatformDistributionBalanceResponse(usd = BigDecimal.ZERO),
             topPlatformsLimit = 10,
             platforms = emptyList(),
             others = null,
@@ -131,10 +132,10 @@ class CryptoInsightsControllerTest {
                 name = "Bitcoin",
                 symbol = "BTC",
                 image = null,
-                price = CryptoInsightsPriceResponse(usd = "50000.00"),
+                price = CryptoInsightsPriceResponse(usd = BigDecimal("50000")),
             ),
-            quantity = "0.5",
-            balances = CryptoInsightsBalanceResponse(usd = "25000.00"),
+            quantity = BigDecimal("0.5"),
+            balances = CryptoInsightsBalanceResponse(usd = BigDecimal("25000")),
             platforms = emptyList(),
         )
 
@@ -155,7 +156,7 @@ class CryptoInsightsControllerTest {
                 name = "BINANCE",
                 type = "CEX",
             ),
-            balances = PlatformInsightsBalanceResponse(usd = "25000.00"),
+            balances = PlatformInsightsBalanceResponse(usd = BigDecimal("25000")),
             cryptos = emptyList(),
         )
 

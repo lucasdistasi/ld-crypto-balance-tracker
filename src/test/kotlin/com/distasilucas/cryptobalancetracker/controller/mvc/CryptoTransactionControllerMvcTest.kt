@@ -840,12 +840,12 @@ class CryptoTransactionControllerMvcTest(
     }
 
     private fun payloadWith(vararg replacements: Pair<String, String>): String =
-        replacements.fold(compactJson(VALID_TRANSACTION_PAYLOAD)) { payload, (from, to) ->
+        replacements.fold(compactJson(VALID_TRANSACTION_PAYLOAD)) { payload, [from, to] ->
             payload.replace(compactJson(from), compactJson(to))
         }
 
     private fun payloadWithFee(vararg replacements: Pair<String, String>): String =
-        replacements.fold(compactJson(VALID_TRANSACTION_PAYLOAD_WITH_FEE)) { payload, (from, to) ->
+        replacements.fold(compactJson(VALID_TRANSACTION_PAYLOAD_WITH_FEE)) { payload, [from, to] ->
             payload.replace(compactJson(from), compactJson(to))
         }
 

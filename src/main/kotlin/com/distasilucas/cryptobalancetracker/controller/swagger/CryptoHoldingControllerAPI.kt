@@ -36,7 +36,7 @@ interface CryptoHoldingControllerAPI {
                           "name": "Bitcoin",
                           "ticker": "BTC",
                           "image": "https://example.com/bitcoin.png",
-                          "holding": 0.5
+                          "holding": "0.5"
                         }
                       ],
                       "stablecoinHoldings": [
@@ -46,7 +46,7 @@ interface CryptoHoldingControllerAPI {
                           "name": "Tether",
                           "ticker": "USDT",
                           "image": "https://example.com/tether.png",
-                          "holding": 200.0
+                          "holding": "200"
                         }
                       ]
                     }
@@ -152,7 +152,7 @@ interface CryptoHoldingControllerAPI {
                       "id": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
                       "coinGeckoId": "tether",
                       "coinMarketCapId": 825,
-                      "holding": 200.0,
+                      "holding": "200",
                       "platformId": "8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d"
                     }
                 """

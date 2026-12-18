@@ -45,14 +45,14 @@ interface CryptoInsightsControllerAPI {
                     {
                       "balances": {
                         "total": {
-                          "usd": "320.10",
+                          "usd": "320.1",
                           "btc": null
                         },
-                        "liquidity": "84.00"
+                        "liquidity": "84"
                       },
                       "change24h": {
                         "usd": {
-                          "amount": "25.00",
+                          "amount": "25",
                           "percentage": 8.47
                         },
                         "btc": null
@@ -64,7 +64,7 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "SOL",
                           "image": "https://example.com/sol.png",
                           "price": {
-                            "usd": "142.50"
+                            "usd": "142.5"
                           },
                           "change24h": {
                             "percentage": 5.65
@@ -76,7 +76,7 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "ETH",
                           "image": "https://example.com/eth.png",
                           "price": {
-                            "usd": "3120.40"
+                            "usd": "3120.4"
                           },
                           "change24h": {
                             "percentage": -1.42
@@ -92,10 +92,10 @@ interface CryptoInsightsControllerAPI {
                     {
                       "balances": {
                         "total": {
-                          "usd": "0.00",
+                          "usd": "0",
                           "btc": null
                         },
-                        "liquidity": "0.00"
+                        "liquidity": "0"
                       },
                       "change24h": {
                         "usd": null,
@@ -114,10 +114,10 @@ interface CryptoInsightsControllerAPI {
                     {
                       "balances": {
                         "total": {
-                          "usd": "84.00",
+                          "usd": "84",
                           "btc": null
                         },
-                        "liquidity": "84.00"
+                        "liquidity": "84"
                       },
                       "change24h": {
                         "usd": null,
@@ -206,11 +206,11 @@ interface CryptoInsightsControllerAPI {
                       "cryptos": [
                         {
                           "ticker": "BTC",
-                          "balance": 1000.00
+                          "balance": "1000"
                         },
                         {
                           "ticker": "ETH",
-                          "balance": 750.00
+                          "balance": "750"
                         }
                       ]
                     }
@@ -227,7 +227,7 @@ interface CryptoInsightsControllerAPI {
                       "cryptos": [
                         {
                           "ticker": "BTC",
-                          "balance": 1000.00
+                          "balance": "1000"
                         }
                       ]
                     }
@@ -305,7 +305,7 @@ interface CryptoInsightsControllerAPI {
                     value = """
                     {
                       "balances": {
-                        "usd": "10000.00"
+                        "usd": "10000"
                       },
                       "cryptos": [
                         {
@@ -315,12 +315,12 @@ interface CryptoInsightsControllerAPI {
                           "image": "https://example.com/bitcoin.png",
                           "quantity": "0.2",
                           "price": {
-                            "usd": "50000.00"
+                            "usd": "50000"
                           },
                           "balances": {
-                            "usd": "10000.00"
+                            "usd": "10000"
                           },
-                          "allocationPercentage": 100.0,
+                          "allocationPercentage": 100,
                           "priceChange": {
                             "changePercentageIn24h": 2.41,
                             "changePercentageIn7d": -1.2,
@@ -336,7 +336,7 @@ interface CryptoInsightsControllerAPI {
                     value = """
                     {
                       "balances": {
-                        "usd": "10000.00"
+                        "usd": "10000"
                       },
                       "valuation": {
                         "complete": false,
@@ -350,12 +350,12 @@ interface CryptoInsightsControllerAPI {
                           "image": null,
                           "quantity": "0.1",
                           "price": {
-                            "usd": "100000.00"
+                            "usd": "100000"
                           },
                           "balances": {
-                            "usd": "10000.00"
+                            "usd": "10000"
                           },
-                          "allocationPercentage": 100.0,
+                          "allocationPercentage": 100,
                           "priceChange": {
                             "changePercentageIn24h": 2.41,
                             "changePercentageIn7d": -1.2,
@@ -387,7 +387,7 @@ interface CryptoInsightsControllerAPI {
                     value = """
                     {
                       "balances": {
-                        "usd": "0.00"
+                        "usd": "0"
                       },
                       "cryptos": []
                     }
@@ -466,7 +466,7 @@ interface CryptoInsightsControllerAPI {
                     value = """
                     {
                       "balances": {
-                        "usd": "100000.00"
+                        "usd": "100000"
                       },
                       "topCryptosLimit": 10,
                       "cryptos": [
@@ -476,9 +476,9 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "BTC",
                           "image": "https://example.com/bitcoin.png",
                           "balances": {
-                            "usd": "40000.00"
+                            "usd": "40000"
                           },
-                          "allocationPercentage": 40.0
+                          "allocationPercentage": 40
                         },
                         {
                           "coingeckoId": "ethereum",
@@ -486,9 +486,9 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "ETH",
                           "image": "https://example.com/ethereum.png",
                           "balances": {
-                            "usd": "25000.00"
+                            "usd": "25000"
                           },
-                          "allocationPercentage": 25.0
+                          "allocationPercentage": 25
                         },
                         {
                           "coingeckoId": "solana",
@@ -496,9 +496,9 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "SOL",
                           "image": null,
                           "balances": {
-                            "usd": "12000.00"
+                            "usd": "12000"
                           },
-                          "allocationPercentage": 12.0
+                          "allocationPercentage": 12
                         },
                         {
                           "coingeckoId": "binancecoin",
@@ -506,9 +506,9 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "BNB",
                           "image": null,
                           "balances": {
-                            "usd": "7000.00"
+                            "usd": "7000"
                           },
-                          "allocationPercentage": 7.0
+                          "allocationPercentage": 7
                         },
                         {
                           "coingeckoId": "ripple",
@@ -516,9 +516,9 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "XRP",
                           "image": null,
                           "balances": {
-                            "usd": "5000.00"
+                            "usd": "5000"
                           },
-                          "allocationPercentage": 5.0
+                          "allocationPercentage": 5
                         },
                         {
                           "coingeckoId": "matic-network",
@@ -526,7 +526,7 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "MATIC",
                           "image": null,
                           "balances": {
-                            "usd": "3800.00"
+                            "usd": "3800"
                           },
                           "allocationPercentage": 3.8
                         },
@@ -536,9 +536,9 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "ADA",
                           "image": null,
                           "balances": {
-                            "usd": "3000.00"
+                            "usd": "3000"
                           },
-                          "allocationPercentage": 3.0
+                          "allocationPercentage": 3
                         },
                         {
                           "coingeckoId": "dogecoin",
@@ -546,9 +546,9 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "DOGE",
                           "image": null,
                           "balances": {
-                            "usd": "2000.00"
+                            "usd": "2000"
                           },
-                          "allocationPercentage": 2.0
+                          "allocationPercentage": 2
                         },
                         {
                           "coingeckoId": "avalanche-2",
@@ -556,9 +556,9 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "AVAX",
                           "image": null,
                           "balances": {
-                            "usd": "1000.00"
+                            "usd": "1000"
                           },
-                          "allocationPercentage": 1.0
+                          "allocationPercentage": 1
                         },
                         {
                           "coingeckoId": "chainlink",
@@ -566,7 +566,7 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "LINK",
                           "image": null,
                           "balances": {
-                            "usd": "700.00"
+                            "usd": "700"
                           },
                           "allocationPercentage": 0.7
                         }
@@ -574,7 +574,7 @@ interface CryptoInsightsControllerAPI {
                       "others": {
                         "name": "Others",
                         "balances": {
-                          "usd": "500.00"
+                          "usd": "500"
                         },
                         "allocationPercentage": 0.5,
                         "cryptoCount": 1
@@ -587,7 +587,7 @@ interface CryptoInsightsControllerAPI {
                     value = """
                     {
                       "balances": {
-                        "usd": "0.00"
+                        "usd": "0"
                       },
                       "topCryptosLimit": 10,
                       "cryptos": [],
@@ -600,7 +600,7 @@ interface CryptoInsightsControllerAPI {
                     value = """
                     {
                       "balances": {
-                        "usd": "10000.00"
+                        "usd": "10000"
                       },
                       "valuation": {
                         "complete": false,
@@ -614,9 +614,9 @@ interface CryptoInsightsControllerAPI {
                           "symbol": "BTC",
                           "image": "https://example.com/bitcoin.png",
                           "balances": {
-                            "usd": "10000.00"
+                            "usd": "10000"
                           },
-                          "allocationPercentage": 100.0
+                          "allocationPercentage": 100
                         }
                       ],
                       "others": null
@@ -719,7 +719,7 @@ interface CryptoInsightsControllerAPI {
                     value = """
                     {
                       "balances": {
-                        "usd": "100000.00"
+                        "usd": "100000"
                       },
                       "topPlatformsLimit": 10,
                       "platforms": [
@@ -728,79 +728,79 @@ interface CryptoInsightsControllerAPI {
                           "name": "BINANCE",
                           "type": "CEX",
                           "balances": {
-                            "usd": "40000.00"
+                            "usd": "40000"
                           },
-                          "allocationPercentage": 40.0
+                          "allocationPercentage": 40
                         },
                         {
                           "id": "00000000-0000-0000-0000-000000000002",
                           "name": "COINBASE",
                           "type": "CEX",
                           "balances": {
-                            "usd": "25000.00"
+                            "usd": "25000"
                           },
-                          "allocationPercentage": 25.0
+                          "allocationPercentage": 25
                         },
                         {
                           "id": "00000000-0000-0000-0000-000000000003",
                           "name": "KRAKEN",
                           "type": "CEX",
                           "balances": {
-                            "usd": "12000.00"
+                            "usd": "12000"
                           },
-                          "allocationPercentage": 12.0
+                          "allocationPercentage": 12
                         },
                         {
                           "id": "00000000-0000-0000-0000-000000000004",
                           "name": "GEMINI",
                           "type": "CEX",
                           "balances": {
-                            "usd": "7000.00"
+                            "usd": "7000"
                           },
-                          "allocationPercentage": 7.0
+                          "allocationPercentage": 7
                         },
                         {
                           "id": "00000000-0000-0000-0000-000000000005",
                           "name": "KUCOIN",
                           "type": "CEX",
                           "balances": {
-                            "usd": "5000.00"
+                            "usd": "5000"
                           },
-                          "allocationPercentage": 5.0
+                          "allocationPercentage": 5
                         },
                         {
                           "id": "00000000-0000-0000-0000-000000000006",
                           "name": "LEDGER",
                           "type": "COLD_WALLET",
                           "balances": {
-                            "usd": "3000.00"
+                            "usd": "3000"
                           },
-                          "allocationPercentage": 3.0
+                          "allocationPercentage": 3
                         },
                         {
                           "id": "00000000-0000-0000-0000-000000000007",
                           "name": "EXODUS",
                           "type": "HOT_WALLET",
                           "balances": {
-                            "usd": "2000.00"
+                            "usd": "2000"
                           },
-                          "allocationPercentage": 2.0
+                          "allocationPercentage": 2
                         },
                         {
                           "id": "00000000-0000-0000-0000-000000000008",
                           "name": "METAMASK",
                           "type": "HOT_WALLET",
                           "balances": {
-                            "usd": "1000.00"
+                            "usd": "1000"
                           },
-                          "allocationPercentage": 1.0
+                          "allocationPercentage": 1
                         },
                         {
                           "id": "00000000-0000-0000-0000-000000000009",
                           "name": "TRUST WALLET",
                           "type": "HOT_WALLET",
                           "balances": {
-                            "usd": "700.00"
+                            "usd": "700"
                           },
                           "allocationPercentage": 0.7
                         },
@@ -809,7 +809,7 @@ interface CryptoInsightsControllerAPI {
                           "name": "COLD WALLET",
                           "type": "COLD_WALLET",
                           "balances": {
-                            "usd": "500.00"
+                            "usd": "500"
                           },
                           "allocationPercentage": 0.5
                         }
@@ -817,7 +817,7 @@ interface CryptoInsightsControllerAPI {
                       "others": {
                         "name": "Others",
                         "balances": {
-                          "usd": "3800.00"
+                          "usd": "3800"
                         },
                         "allocationPercentage": 3.8,
                         "platformCount": 2
@@ -830,7 +830,7 @@ interface CryptoInsightsControllerAPI {
                     value = """
                     {
                       "balances": {
-                        "usd": "0.00"
+                        "usd": "0"
                       },
                       "topPlatformsLimit": 10,
                       "platforms": [],
@@ -843,7 +843,7 @@ interface CryptoInsightsControllerAPI {
                     value = """
                     {
                       "balances": {
-                        "usd": "10000.00"
+                        "usd": "10000"
                       },
                       "valuation": {
                         "complete": false,
@@ -856,9 +856,9 @@ interface CryptoInsightsControllerAPI {
                           "name": "BINANCE",
                           "type": "CEX",
                           "balances": {
-                            "usd": "10000.00"
+                            "usd": "10000"
                           },
-                          "allocationPercentage": 100.0
+                          "allocationPercentage": 100
                         }
                       ],
                       "others": null
@@ -966,18 +966,18 @@ interface CryptoInsightsControllerAPI {
                           "name": "BINANCE",
                           "type": "CEX",
                           "balances": {
-                            "usd": "7000.00"
+                            "usd": "7000"
                           },
-                          "allocationPercentage": 100.0
+                          "allocationPercentage": 100
                         },
                         {
                           "id": "7c6f5d4e-3b2a-1c0d-9e8f-7a6b5c4d3e2f",
                           "name": "COLD WALLET",
                           "type": "COLD_WALLET",
                           "balances": {
-                            "usd": "0.00"
+                            "usd": "0"
                           },
-                          "allocationPercentage": 0.0
+                          "allocationPercentage": 0
                         }
                       ]
                     }
@@ -985,7 +985,11 @@ interface CryptoInsightsControllerAPI {
                 ),
                 ExampleObject(
                     name = "No platforms",
-                    value = """{"platforms": []}""",
+                    value = """
+                        {
+                          "platforms": []
+                        }
+                    """,
                 ),
                 ExampleObject(
                     name = "Partial valuation",
@@ -1001,18 +1005,18 @@ interface CryptoInsightsControllerAPI {
                           "name": "BINANCE",
                           "type": "CEX",
                           "balances": {
-                            "usd": "7000.00"
+                            "usd": "7000"
                           },
-                          "allocationPercentage": 100.0
+                          "allocationPercentage": 100
                         },
                         {
                           "id": "7c6f5d4e-3b2a-1c0d-9e8f-7a6b5c4d3e2f",
                           "name": "COLD WALLET",
                           "type": "COLD_WALLET",
                           "balances": {
-                            "usd": "0.00"
+                            "usd": "0"
                           },
-                          "allocationPercentage": 0.0
+                          "allocationPercentage": 0
                         },
                         {
                           "id": "00000000-0000-0000-0000-000000000003",
@@ -1099,14 +1103,14 @@ interface CryptoInsightsControllerAPI {
                         {
                           "coingeckoId": "bitcoin",
                           "symbol": "BTC",
-                          "price": 67250.25,
+                          "price": "67250.25",
                           "percentageChange": 2.45
                         },
                         {
                           "coingeckoId": "ethereum",
                           "symbol": "ETH",
-                          "price": 3520.10,
-                          "percentageChange": -1.20
+                          "price": "3520.1",
+                          "percentageChange": -1.2
                         }
                       ]
                     }
@@ -1124,7 +1128,7 @@ interface CryptoInsightsControllerAPI {
                         {
                           "coingeckoId": "bitcoin",
                           "symbol": "BTC",
-                          "price": 67250.25,
+                          "price": "67250.25",
                           "percentageChange": 2.45
                         },
                         {
@@ -1216,12 +1220,12 @@ interface CryptoInsightsControllerAPI {
                         "symbol": "ETH",
                         "image": "https://example.com/ethereum.png",
                         "price": {
-                          "usd": "3500.00"
+                          "usd": "3500"
                         }
                       },
                       "quantity": "2.5",
                       "balances": {
-                        "usd": "8750.00"
+                        "usd": "8750"
                       },
                       "topPlatformsLimit": 10,
                       "platforms": [
@@ -1230,18 +1234,18 @@ interface CryptoInsightsControllerAPI {
                           "platformName": "BINANCE",
                           "quantity": "1.75",
                           "balances": {
-                            "usd": "6125.00"
+                            "usd": "6125"
                           },
-                          "allocationPercentage": 70.0
+                          "allocationPercentage": 70
                         },
                         {
                           "platformId": "7c6f5d4e-3b2a-1c0d-9e8f-7a6b5c4d3e2f",
                           "platformName": "COLD WALLET",
                           "quantity": "0.75",
                           "balances": {
-                            "usd": "2625.00"
+                            "usd": "2625"
                           },
-                          "allocationPercentage": 30.0
+                          "allocationPercentage": 30
                         }
                       ],
                       "others": null
@@ -1380,7 +1384,7 @@ interface CryptoInsightsControllerAPI {
                         "type": "CEX"
                       },
                       "balances": {
-                        "usd": "10000.00"
+                        "usd": "10000"
                       },
                       "topCryptosLimit": 10,
                       "cryptos": [
@@ -1392,9 +1396,9 @@ interface CryptoInsightsControllerAPI {
                           "image": "https://example.com/bitcoin.png",
                           "quantity": "0.1",
                           "balances": {
-                            "usd": "7000.00"
+                            "usd": "7000"
                           },
-                          "allocationPercentage": 70.0
+                          "allocationPercentage": 70
                         },
                         {
                           "holdingId": "be8ec91e-8c0a-4cf0-8d16-017c7db60c5c",
@@ -1404,9 +1408,9 @@ interface CryptoInsightsControllerAPI {
                           "image": null,
                           "quantity": "1.5",
                           "balances": {
-                            "usd": "3000.00"
+                            "usd": "3000"
                           },
-                          "allocationPercentage": 30.0
+                          "allocationPercentage": 30
                         }
                       ],
                       "others": null
@@ -1423,7 +1427,7 @@ interface CryptoInsightsControllerAPI {
                             "type": "CEX"
                           },
                           "balances": {
-                            "usd": "0.00"
+                            "usd": "0"
                           },
                           "topCryptosLimit": 10,
                           "cryptos": [],
@@ -1441,7 +1445,7 @@ interface CryptoInsightsControllerAPI {
                         "type": "CEX"
                       },
                       "balances": {
-                        "usd": "7000.00"
+                        "usd": "7000"
                       },
                       "valuation": {
                         "complete": false,
@@ -1457,9 +1461,9 @@ interface CryptoInsightsControllerAPI {
                           "image": "https://example.com/bitcoin.png",
                           "quantity": "0.1",
                           "balances": {
-                            "usd": "7000.00"
+                            "usd": "7000"
                           },
-                          "allocationPercentage": 100.0
+                          "allocationPercentage": 100
                         },
                         {
                           "holdingId": "be8ec91e-8c0a-4cf0-8d16-017c7db60c5c",

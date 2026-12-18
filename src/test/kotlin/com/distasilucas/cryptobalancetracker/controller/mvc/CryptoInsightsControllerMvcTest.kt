@@ -85,11 +85,11 @@ class CryptoInsightsControllerMvcTest {
     fun `should return the portfolio insights summary`() {
         val response = InsightsSummaryResponse(
             balances = SummaryBalancesResponse(
-                total = SummaryTotalBalanceResponse(usd = "320.10", btc = null),
-                liquidity = "84.00",
+                total = SummaryTotalBalanceResponse(usd = BigDecimal("320.1"), btc = null),
+                liquidity = BigDecimal("84"),
             ),
             change24h = SummaryChange24hResponse(
-                usd = SummaryCurrencyChangeResponse("25.00", 8.47),
+                usd = SummaryCurrencyChangeResponse(BigDecimal("25"), 8.47),
                 btc = null,
             ),
             topPerformers24h = SummaryTopPerformers24hResponse(
@@ -98,7 +98,7 @@ class CryptoInsightsControllerMvcTest {
                     name = "Solana",
                     symbol = "SOL",
                     image = "https://example.com/sol.png",
-                    price = CryptoInsightsPriceResponse("142.50"),
+                    price = CryptoInsightsPriceResponse(BigDecimal("142.5")),
                     change24h = SummaryPercentageChangeResponse(5.65),
                 ),
                 worst = SummaryTopPerformerResponse(
@@ -106,7 +106,7 @@ class CryptoInsightsControllerMvcTest {
                     name = "Ethereum",
                     symbol = "ETH",
                     image = "https://example.com/eth.png",
-                    price = CryptoInsightsPriceResponse("3120.40"),
+                    price = CryptoInsightsPriceResponse(BigDecimal("3120.4")),
                     change24h = SummaryPercentageChangeResponse(-1.42),
                 ),
             ),
@@ -115,14 +115,14 @@ class CryptoInsightsControllerMvcTest {
             {
               "balances": {
                 "total": {
-                  "usd": "320.10",
+                  "usd": "320.1",
                   "btc": null
                 },
-                "liquidity": "84.00"
+                "liquidity": "84"
               },
               "change24h": {
                 "usd": {
-                  "amount": "25.00",
+                  "amount": "25",
                   "percentage": 8.47
                 },
                 "btc": null
@@ -134,7 +134,7 @@ class CryptoInsightsControllerMvcTest {
                   "symbol": "SOL",
                   "image": "https://example.com/sol.png",
                   "price": {
-                    "usd": "142.50"
+                    "usd": "142.5"
                   },
                   "change24h": {
                     "percentage": 5.65
@@ -146,7 +146,7 @@ class CryptoInsightsControllerMvcTest {
                   "symbol": "ETH",
                   "image": "https://example.com/eth.png",
                   "price": {
-                    "usd": "3120.40"
+                    "usd": "3120.4"
                   },
                   "change24h": {
                     "percentage": -1.42
@@ -173,11 +173,11 @@ class CryptoInsightsControllerMvcTest {
               "cryptos": [
                 {
                   "ticker": "BTC",
-                  "balance":1000.00
+                  "balance": "1000"
                 },
                 {
-                  "ticker":"ETH",
-                  "balance":750.00
+                  "ticker": "ETH",
+                  "balance": "750"
                 }
               ]
             }
@@ -187,8 +187,8 @@ class CryptoInsightsControllerMvcTest {
             cryptoInsightsService.retrieveTopCryptos()
         } returns TopCryptosResponse(
             cryptos = listOf(
-                TopCryptoBalanceResponse("BTC", BigDecimal("1000.00")),
-                TopCryptoBalanceResponse("ETH", BigDecimal("750.00")),
+                TopCryptoBalanceResponse("BTC", BigDecimal("1000.000000000000000000")),
+                TopCryptoBalanceResponse("ETH", BigDecimal("750.000000000000000000")),
             ),
         )
 
@@ -204,13 +204,19 @@ class CryptoInsightsControllerMvcTest {
 
     @Test
     fun `should return empty top crypto envelope with 200`() {
+        val expectedJson = """
+            {
+              "cryptos": []
+            }
+        """
+
         every {
             cryptoInsightsService.retrieveTopCryptos()
         } returns TopCryptosResponse(cryptos = emptyList())
 
         mockMvc.get(TOP_CRYPTOS_ENDPOINT).andExpect {
             status { isOk() }
-            content { json("""{"cryptos": []}""", JsonCompareMode.STRICT) }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
         verify(exactly = 1) { cryptoInsightsService.retrieveTopCryptos() }
@@ -219,7 +225,7 @@ class CryptoInsightsControllerMvcTest {
     @Test
     fun `should return all crypto insights including unavailable valuations`() {
         val response = AllCryptoInsightsResponse(
-            balances = CryptoInsightsBalanceResponse("10000.00"),
+            balances = CryptoInsightsBalanceResponse(BigDecimal("10000")),
             valuation = CryptoInsightsValuationResponse(complete = false, unpricedCryptoCount = 1),
             cryptos = listOf(
                 AllCryptoInsightResponse(
@@ -227,9 +233,9 @@ class CryptoInsightsControllerMvcTest {
                     name = "Bitcoin",
                     symbol = "BTC",
                     image = null,
-                    quantity = "0.1",
-                    price = CryptoInsightUsdValueResponse("100000"),
-                    balances = CryptoInsightUsdValueResponse("10000.00"),
+                    quantity = BigDecimal("0.1"),
+                    price = CryptoInsightUsdValueResponse(BigDecimal("100000")),
+                    balances = CryptoInsightUsdValueResponse(BigDecimal("10000")),
                     allocationPercentage = 100.0,
                     priceChange = AllCryptoPriceChangeResponse(2.41, -1.2, 8.73),
                     valuationStatus = null,
@@ -239,7 +245,7 @@ class CryptoInsightsControllerMvcTest {
                     name = null,
                     symbol = null,
                     image = null,
-                    quantity = "5",
+                    quantity = BigDecimal("5"),
                     price = CryptoInsightUsdValueResponse(null),
                     balances = CryptoInsightUsdValueResponse(null),
                     allocationPercentage = null,
@@ -251,7 +257,7 @@ class CryptoInsightsControllerMvcTest {
         val expectedJson = """
             {
               "balances": {
-                "usd": "10000.00"
+                "usd": "10000"
               },
               "valuation": {
                 "complete": false,
@@ -268,7 +274,7 @@ class CryptoInsightsControllerMvcTest {
                     "usd": "100000"
                   },
                   "balances": {
-                    "usd": "10000.00"
+                    "usd": "10000"
                   },
                   "allocationPercentage": 100.0,
                   "priceChange": {
@@ -310,16 +316,16 @@ class CryptoInsightsControllerMvcTest {
     @Test
     fun `should omit valuation markers when all crypto valuations are available`() {
         val response = AllCryptoInsightsResponse(
-            balances = CryptoInsightsBalanceResponse("10.00"),
+            balances = CryptoInsightsBalanceResponse(BigDecimal("10")),
             cryptos = listOf(
                 AllCryptoInsightResponse(
                     coingeckoId = "bitcoin",
                     name = "Bitcoin",
                     symbol = "BTC",
                     image = null,
-                    quantity = "1",
-                    price = CryptoInsightUsdValueResponse("10"),
-                    balances = CryptoInsightUsdValueResponse("10.00"),
+                    quantity = BigDecimal("1"),
+                    price = CryptoInsightUsdValueResponse(BigDecimal("10")),
+                    balances = CryptoInsightUsdValueResponse(BigDecimal("10")),
                     allocationPercentage = 100.0,
                     priceChange = AllCryptoPriceChangeResponse(1.0, 2.0, 3.0),
                     valuationStatus = null,
@@ -329,7 +335,7 @@ class CryptoInsightsControllerMvcTest {
         val expectedJson = """
             {
               "balances": {
-                "usd": "10.00"
+                "usd": "10"
               },
               "cryptos": [
                 {
@@ -342,7 +348,7 @@ class CryptoInsightsControllerMvcTest {
                     "usd": "10"
                   },
                   "balances": {
-                    "usd": "10.00"
+                    "usd": "10"
                   },
                   "allocationPercentage": 100.0,
                   "priceChange": {
@@ -368,7 +374,7 @@ class CryptoInsightsControllerMvcTest {
     @Test
     fun `should return crypto distribution with 200`() {
         val response = CryptoDistributionResponse(
-            balances = CryptoDistributionBalanceResponse("8750.00"),
+            balances = CryptoDistributionBalanceResponse(BigDecimal("8750")),
             topCryptosLimit = 10,
             cryptos = listOf(
                 CryptoDistributionCryptoResponse(
@@ -376,7 +382,7 @@ class CryptoInsightsControllerMvcTest {
                     name = "Ethereum",
                     symbol = "ETH",
                     image = "https://example.com/ethereum.png",
-                    balances = CryptoDistributionBalanceResponse("8750.00"),
+                    balances = CryptoDistributionBalanceResponse(BigDecimal("8750")),
                     allocationPercentage = 100.0,
                 ),
             ),
@@ -385,7 +391,7 @@ class CryptoInsightsControllerMvcTest {
         val expectedJson = """
             {
               "balances": {
-                "usd": "8750.00"
+                "usd": "8750"
               },
               "topCryptosLimit": 10,
               "cryptos": [
@@ -395,7 +401,7 @@ class CryptoInsightsControllerMvcTest {
                   "symbol": "ETH",
                   "image": "https://example.com/ethereum.png",
                   "balances": {
-                    "usd": "8750.00"
+                    "usd": "8750"
                   },
                   "allocationPercentage": 100.0
                 }
@@ -419,7 +425,7 @@ class CryptoInsightsControllerMvcTest {
     @Test
     fun `should return empty crypto distribution with 200`() {
         val response = CryptoDistributionResponse(
-            balances = CryptoDistributionBalanceResponse("0.00"),
+            balances = CryptoDistributionBalanceResponse(BigDecimal.ZERO),
             topCryptosLimit = 10,
             cryptos = emptyList(),
             others = null,
@@ -427,7 +433,7 @@ class CryptoInsightsControllerMvcTest {
         val expectedJson = """
             {
               "balances": {
-                "usd": "0.00"
+                "usd": "0"
               },
               "topCryptosLimit": 10,
               "cryptos": [],
@@ -451,14 +457,14 @@ class CryptoInsightsControllerMvcTest {
     fun `should return platform distribution with 200`() {
         val platformId = UUID.fromString(PLATFORM_ID)
         val response = PlatformDistributionResponse(
-            balances = PlatformDistributionBalanceResponse("7000.00"),
+            balances = PlatformDistributionBalanceResponse(BigDecimal("7000")),
             topPlatformsLimit = 10,
             platforms = listOf(
                 PlatformDistributionPlatformResponse(
                     id = platformId,
                     name = "BINANCE",
                     type = "CEX",
-                    balances = PlatformDistributionBalanceResponse("7000.00"),
+                    balances = PlatformDistributionBalanceResponse(BigDecimal("7000")),
                     allocationPercentage = 100.0,
                 ),
             ),
@@ -467,7 +473,7 @@ class CryptoInsightsControllerMvcTest {
         val expectedJson = """
             {
               "balances": {
-                "usd": "7000.00"
+                "usd": "7000"
               },
               "topPlatformsLimit": 10,
               "platforms": [
@@ -476,7 +482,7 @@ class CryptoInsightsControllerMvcTest {
                   "name": "BINANCE",
                   "type": "CEX",
                   "balances": {
-                    "usd": "7000.00"
+                    "usd": "7000"
                   },
                   "allocationPercentage": 100.0
                 }
@@ -500,7 +506,7 @@ class CryptoInsightsControllerMvcTest {
     @Test
     fun `should return empty platform distribution with 200`() {
         val response = PlatformDistributionResponse(
-            balances = PlatformDistributionBalanceResponse("0.00"),
+            balances = PlatformDistributionBalanceResponse(BigDecimal.ZERO),
             topPlatformsLimit = 10,
             platforms = emptyList(),
             others = null,
@@ -508,7 +514,7 @@ class CryptoInsightsControllerMvcTest {
         val expectedJson = """
             {
               "balances": {
-                "usd": "0.00"
+                "usd": "0"
               },
               "topPlatformsLimit": 10,
               "platforms": [],
@@ -537,7 +543,7 @@ class CryptoInsightsControllerMvcTest {
                     id = platformId,
                     name = "BINANCE",
                     type = "CEX",
-                    balances = PlatformInsightsBalanceResponse("7000.00"),
+                    balances = PlatformInsightsBalanceResponse(BigDecimal("7000")),
                     allocationPercentage = 100.0,
                 ),
             ),
@@ -550,7 +556,7 @@ class CryptoInsightsControllerMvcTest {
                   "name": "BINANCE",
                   "type": "CEX",
                   "balances": {
-                    "usd": "7000.00"
+                    "usd": "7000"
                   },
                   "allocationPercentage": 100.0
                 }
@@ -572,15 +578,19 @@ class CryptoInsightsControllerMvcTest {
 
     @Test
     fun `should return an empty platform balance envelope with 200`() {
+        val expectedJson = """
+            {
+              "platforms": []
+            }
+        """
+
         every {
             cryptoInsightsService.retrievePlatformsBalanceInsights()
         } returns PlatformsBalanceInsightsResponse(platforms = emptyList())
 
         mockMvc.get(PLATFORMS_BALANCE_INSIGHTS_ENDPOINT).andExpect {
             status { isOk() }
-            content {
-                json("""{"platforms": []}""", JsonCompareMode.STRICT)
-            }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
         verify(exactly = 1) { cryptoInsightsService.retrievePlatformsBalanceInsights() }
@@ -592,17 +602,17 @@ class CryptoInsightsControllerMvcTest {
             {
               "cryptos": [
                 {
-                          "coingeckoId": "bitcoin",
-                          "symbol": "BTC",
-                          "price": 67250.25,
-                "percentageChange": 2.45
-              },
-              {
-                          "coingeckoId": "ethereum",
-                          "symbol": "ETH",
-                          "price": 3520.10,
-                "percentageChange": -1.20
-              }
+                  "coingeckoId": "bitcoin",
+                  "symbol": "BTC",
+                  "price": "67250.25",
+                  "percentageChange": 2.45
+                },
+                {
+                  "coingeckoId": "ethereum",
+                  "symbol": "ETH",
+                  "price": "3520.1",
+                  "percentageChange": -1.2
+                }
               ]
             }
         """
@@ -628,13 +638,64 @@ class CryptoInsightsControllerMvcTest {
 
     @Test
     fun `should return empty crypto changes envelope with 200`() {
+        val expectedJson = """
+            {
+              "cryptos": []
+            }
+        """
+
         every {
             cryptoInsightsService.retrieveCryptoChanges()
         } returns CryptoChangesResponse(cryptos = emptyList())
 
         mockMvc.get(CRYPTO_CHANGES_ENDPOINT).andExpect {
             status { isOk() }
-            content { json("""{"cryptos": []}""", JsonCompareMode.STRICT) }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoInsightsService.retrieveCryptoChanges() }
+    }
+
+    @Test
+    fun `should serialize monetary prices as normalized JSON strings`() {
+        val expectedJson = """
+            {
+              "cryptos": [
+                {
+                  "coingeckoId": "first",
+                  "symbol": "ONE",
+                  "price": "1.23",
+                  "percentageChange": 3.0
+                },
+                {
+                  "coingeckoId": "second",
+                  "symbol": "TWO",
+                  "price": "1",
+                  "percentageChange": 2.0
+                },
+                {
+                  "coingeckoId": "third",
+                  "symbol": "THR",
+                  "price": "1000",
+                  "percentageChange": 1.0
+                }
+              ]
+            }
+        """
+
+        every {
+            cryptoInsightsService.retrieveCryptoChanges()
+        } returns CryptoChangesResponse(
+            cryptos = listOf(
+                CryptoChangeResponse("first", "ONE", BigDecimal("1.230000000000000000"), 3.0, null),
+                CryptoChangeResponse("second", "TWO", BigDecimal("1.000000000000000000"), 2.0, null),
+                CryptoChangeResponse("third", "THR", BigDecimal("1000.000000000000000000"), 1.0, null),
+            ),
+        )
+
+        mockMvc.get(CRYPTO_CHANGES_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
         verify(exactly = 1) { cryptoInsightsService.retrieveCryptoChanges() }
@@ -648,17 +709,17 @@ class CryptoInsightsControllerMvcTest {
                 name = "Ethereum",
                 symbol = "ETH",
                 image = "https://example.com/ethereum.png",
-                price = CryptoInsightsPriceResponse("3500.00"),
+                price = CryptoInsightsPriceResponse(BigDecimal("3500")),
             ),
-            quantity = "2.5",
-            balances = CryptoInsightsBalanceResponse("8750.00"),
+            quantity = BigDecimal("2.5"),
+            balances = CryptoInsightsBalanceResponse(BigDecimal("8750")),
             topPlatformsLimit = 10,
             platforms = listOf(
                 CryptoPlatformInsightResponse(
                     platformId = UUID.fromString("3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60"),
                     platformName = "BINANCE",
-                    quantity = "2.5",
-                    balances = CryptoInsightsBalanceResponse("8750.00"),
+                    quantity = BigDecimal("2.5"),
+                    balances = CryptoInsightsBalanceResponse(BigDecimal("8750")),
                     allocationPercentage = 100.0,
                 ),
             ),
@@ -672,12 +733,12 @@ class CryptoInsightsControllerMvcTest {
                 "symbol": "ETH",
                 "image": "https://example.com/ethereum.png",
                 "price": {
-                  "usd": "3500.00"
+                  "usd": "3500"
                 }
               },
               "quantity": "2.5",
               "balances": {
-                "usd": "8750.00"
+                "usd": "8750"
               },
               "topPlatformsLimit": 10,
               "platforms": [
@@ -686,7 +747,7 @@ class CryptoInsightsControllerMvcTest {
                   "platformName": "BINANCE",
                   "quantity": "2.5",
                   "balances": {
-                    "usd": "8750.00"
+                    "usd": "8750"
                   },
                   "allocationPercentage": 100.0
                 }
@@ -714,7 +775,7 @@ class CryptoInsightsControllerMvcTest {
         val platformId = UUID.fromString(PLATFORM_ID)
         val response = PlatformInsightsResponse(
             platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
-            balances = PlatformInsightsBalanceResponse("7000.00"),
+            balances = PlatformInsightsBalanceResponse(BigDecimal("7000")),
             topCryptosLimit = 10,
             cryptos = listOf(
                 PlatformCryptoInsightResponse(
@@ -723,8 +784,8 @@ class CryptoInsightsControllerMvcTest {
                     name = "Bitcoin",
                     symbol = "BTC",
                     image = "https://example.com/bitcoin.png",
-                    quantity = "0.1",
-                    balances = PlatformInsightsBalanceResponse("7000.00"),
+                    quantity = BigDecimal("0.1"),
+                    balances = PlatformInsightsBalanceResponse(BigDecimal("7000")),
                     allocationPercentage = 100.0,
                 ),
             ),
@@ -738,7 +799,7 @@ class CryptoInsightsControllerMvcTest {
                 "type": "CEX"
               },
               "balances": {
-                "usd": "7000.00"
+                "usd": "7000"
               },
               "topCryptosLimit": 10,
               "cryptos": [
@@ -750,7 +811,7 @@ class CryptoInsightsControllerMvcTest {
                   "image": "https://example.com/bitcoin.png",
                   "quantity": "0.1",
                   "balances": {
-                    "usd": "7000.00"
+                    "usd": "7000"
                   },
                   "allocationPercentage": 100.0
                 }
@@ -776,7 +837,7 @@ class CryptoInsightsControllerMvcTest {
         val platformId = UUID.fromString(PLATFORM_ID)
         val response = PlatformInsightsResponse(
             platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
-            balances = PlatformInsightsBalanceResponse("0.00"),
+            balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
             topCryptosLimit = 10,
             cryptos = emptyList(),
             others = null,
@@ -789,7 +850,7 @@ class CryptoInsightsControllerMvcTest {
                 "type": "CEX"
               },
               "balances": {
-                "usd": "0.00"
+                "usd": "0"
               },
               "topCryptosLimit": 10,
               "cryptos": [],
