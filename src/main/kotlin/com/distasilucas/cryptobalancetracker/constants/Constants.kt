@@ -1,5 +1,7 @@
 package com.distasilucas.cryptobalancetracker.constants
 
+const val BTC_BALANCE_SCALE = 8
+
 // Cache names used by Spring's cache annotations and Redis configuration.
 const val PLATFORM_BY_ID_CACHE = "PLATFORM_BY_ID_CACHE"
 const val CEX_PLATFORM_BY_ID_CACHE = "CEX_PLATFORM_BY_ID_CACHE"

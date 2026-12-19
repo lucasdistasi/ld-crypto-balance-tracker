@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.constants.ALL_CRYPTO_INSIGHTS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.BTC_BALANCE_SCALE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
@@ -121,6 +122,11 @@ private data class CryptoPricingResult(
     val unpricedCryptoIds: Set<String>,
 )
 
+private data class CurrentPortfolioBalances(
+    val usd: BigDecimal?,
+    val btc: BigDecimal?,
+)
+
 private data class RankedPlatformDistribution(
     val platform: PricedPlatformDistribution,
     val allocationPercentage: Double?,
@@ -156,9 +162,15 @@ class CryptoInsightsService(
         }
 
         val today = LocalDate.now(clock)
-        val todayBalance = dateBalanceRepository.findByDate(today)?.balance
-        val yesterdayBalance = dateBalanceRepository.findByDate(today.minusDays(1))?.balance
-        val totalUsdBalance = todayBalance ?: calculateCurrentBalance(holdingsByCryptoId, pricing)
+        val todayBalance = dateBalanceRepository.findByDate(today)
+        val yesterdayBalance = dateBalanceRepository.findByDate(today.minusDays(1))
+        val currentBalances = if (todayBalance == null) {
+            calculateCurrentBalances(holdingsByCryptoId, pricing)
+        } else {
+            null
+        }
+        val totalUsdBalance = currentBalances?.usd ?: todayBalance?.balance
+        val totalBtcBalance = currentBalances?.btc ?: todayBalance?.btcBalance
         val liquidity = calculateLiquidity(holdingsByCryptoId, pricing)
         val topPerformers = if (cryptoIds.isEmpty()) {
             TopPerformers24hResponse(null, null)
@@ -168,11 +180,12 @@ class CryptoInsightsService(
 
         return InsightsSummaryResponse(
             balances = SummaryBalancesResponse(
-                total = SummaryTotalBalanceResponse(usd = totalUsdBalance),
+                total = SummaryTotalBalanceResponse(totalUsdBalance, totalBtcBalance),
                 liquidity = liquidity,
             ),
             change24h = SummaryChange24hResponse(
-                usd = calculateBalanceChange(totalUsdBalance, yesterdayBalance),
+                usd = calculateBalanceChange(totalUsdBalance, yesterdayBalance?.balance),
+                btc = calculateBalanceChange(totalBtcBalance, yesterdayBalance?.btcBalance),
             ),
             topPerformers24h = SummaryTopPerformers24hResponse(
                 best = toSummaryTopPerformer(topPerformers.best),
@@ -838,20 +851,55 @@ class CryptoInsightsService(
         )
     }
 
-    private fun calculateCurrentBalance(
+    private fun calculateCurrentBalances(
         holdingsByCryptoId: Map<String, List<CryptoHoldingEntity>>,
         pricing: CryptoPricingResult,
-    ): BigDecimal? {
+    ): CurrentPortfolioBalances {
         if (holdingsByCryptoId.isEmpty()) {
-            return BigDecimal.ZERO
+            return CurrentPortfolioBalances(usd = BigDecimal.ZERO, btc = BigDecimal.ZERO)
         }
 
-        val valuedBalances = holdingsByCryptoId.mapNotNull { [cryptoId, holdings] ->
-            val price = pricing.usdPricesByCryptoId[cryptoId] ?: return@mapNotNull null
-            holdings.sumOf(CryptoHoldingEntity::holding).multiply(price)
+        var usdBalance = BigDecimal.ZERO
+        var btcBalance = BigDecimal.ZERO
+        var hasValidUsdPrice = false
+        var hasValidBtcPrice = false
+        val missingBtcPriceIds = mutableSetOf<String>()
+
+        holdingsByCryptoId.forEach { [cryptoId, holdings] ->
+            val quantity = holdings.sumOf(CryptoHoldingEntity::holding)
+
+            val usdPrice = pricing.usdPricesByCryptoId[cryptoId]
+            if (usdPrice != null) {
+                usdBalance += quantity.multiply(usdPrice)
+                hasValidUsdPrice = true
+            }
+
+            val btcPrice = pricing.cryptosById[cryptoId]?.price?.btc?.takeIf { it > BigDecimal.ZERO }
+
+            if (btcPrice == null) {
+                missingBtcPriceIds += cryptoId
+            } else {
+                btcBalance += quantity.multiply(btcPrice)
+                hasValidBtcPrice = true
+            }
         }
 
-        return valuedBalances.takeIf { it.isNotEmpty() }?.sumOf { it }
+        if (missingBtcPriceIds.isNotEmpty()) {
+            log.warn {
+                val valuation = if (hasValidBtcPrice) {
+                    "Including only cryptos with valid BTC prices"
+                } else {
+                    "No valid BTC prices are available"
+                }
+                "BTC balance for portfolio summary is incomplete: positive BTC prices are missing for " +
+                    "$missingBtcPriceIds. $valuation"
+            }
+        }
+
+        return CurrentPortfolioBalances(
+            usdBalance.takeIf { hasValidUsdPrice },
+            btcBalance.takeIf { hasValidBtcPrice }?.setScale(BTC_BALANCE_SCALE, RoundingMode.HALF_UP),
+        )
     }
 
     private fun calculateLiquidity(

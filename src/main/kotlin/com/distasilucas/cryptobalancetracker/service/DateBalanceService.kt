@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.constants.BALANCE_SUMMARY_CACHE
+import com.distasilucas.cryptobalancetracker.constants.BTC_BALANCE_SCALE
 import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.constants.INSIGHTS_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
@@ -25,7 +26,6 @@ import java.util.UUID
 import kotlin.math.roundToLong
 
 private const val MIN_REQUIRED_RECORDS = 2
-private const val BTC_BALANCE_SCALE = 8
 
 private data class DailyBalances(
     val usd: BigDecimal,

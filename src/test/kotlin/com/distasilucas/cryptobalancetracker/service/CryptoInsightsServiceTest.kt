@@ -110,22 +110,33 @@ class CryptoInsightsServiceTest {
         every { cryptoService.retrieveTopPerformers24h(ids) } returns TopPerformers24hResponse(solana, ethereum)
         every {
             dateBalanceRepository.findByDate(today)
-        } returns DateBalanceEntity(date = today, balance = BigDecimal("320.10"))
+        } returns DateBalanceEntity(
+            date = today,
+            balance = BigDecimal("320.10"),
+            btcBalance = BigDecimal("0.12345678"),
+        )
         every {
             dateBalanceRepository.findByDate(yesterday)
-        } returns DateBalanceEntity(date = yesterday, balance = BigDecimal("295.10"))
+        } returns DateBalanceEntity(
+            date = yesterday,
+            balance = BigDecimal("295.10"),
+            btcBalance = BigDecimal("0.1"),
+        )
 
         val result = cryptoInsightsService.retrieveInsightsSummary()
 
         assertThat(result).isEqualTo(
             InsightsSummaryResponse(
                 balances = SummaryBalancesResponse(
-                    total = SummaryTotalBalanceResponse(usd = BigDecimal("320.10"), btc = null),
+                    total = SummaryTotalBalanceResponse(
+                        usd = BigDecimal("320.10"),
+                        btc = BigDecimal("0.12345678"),
+                    ),
                     liquidity = BigDecimal("100.00"),
                 ),
                 change24h = SummaryChange24hResponse(
                     usd = SummaryCurrencyChangeResponse(amount = BigDecimal("25.00"), percentage = 8.47),
-                    btc = null,
+                    btc = SummaryCurrencyChangeResponse(amount = BigDecimal("0.02345678"), percentage = 23.46),
                 ),
                 topPerformers24h = SummaryTopPerformers24hResponse(
                     best = SummaryTopPerformerResponse(
@@ -165,7 +176,7 @@ class CryptoInsightsServiceTest {
         assertThat(result).isEqualTo(
             InsightsSummaryResponse(
                 balances = SummaryBalancesResponse(
-                    total = SummaryTotalBalanceResponse(usd = BigDecimal.ZERO, btc = null),
+                    total = SummaryTotalBalanceResponse(usd = BigDecimal.ZERO, btc = BigDecimal.ZERO),
                     liquidity = BigDecimal.ZERO,
                 ),
                 change24h = SummaryChange24hResponse(usd = null, btc = null),
@@ -188,13 +199,19 @@ class CryptoInsightsServiceTest {
         } returns TopPerformers24hResponse(best = null, worst = null)
         every {
             dateBalanceRepository.findByDate(today)
-        } returns DateBalanceEntity(date = today, balance = BigDecimal("50000"))
+        } returns DateBalanceEntity(
+            date = today,
+            balance = BigDecimal("50000"),
+            btcBalance = BigDecimal("1"),
+        )
         every { dateBalanceRepository.findByDate(today.minusDays(1)) } returns null
 
         val result = cryptoInsightsService.retrieveInsightsSummary()
 
         assertThat(result.balances.total.usd).isEqualByComparingTo(BigDecimal("50000"))
+        assertThat(result.balances.total.btc).isEqualByComparingTo(BigDecimal.ONE)
         assertThat(result.change24h.usd).isNull()
+        assertThat(result.change24h.btc).isNull()
     }
 
     @Test
@@ -212,7 +229,7 @@ class CryptoInsightsServiceTest {
         every {
             cryptoService.retrieveAllByIds(ids)
         } returns listOf(
-            crypto("bitcoin", "BTC", BigDecimal("50000")),
+            crypto("bitcoin", "BTC", BigDecimal("50000"), btc = BigDecimal("0.5")),
             crypto("tether", "USDT", BigDecimal("0")).copy(name = "Tether", stablecoin = true),
         )
         every {
@@ -224,6 +241,8 @@ class CryptoInsightsServiceTest {
         val result = cryptoInsightsService.retrieveInsightsSummary()
 
         assertThat(result.balances.total.usd).isEqualByComparingTo(BigDecimal("5000"))
+        assertThat(result.balances.total.btc).isEqualByComparingTo(BigDecimal("0.05"))
+        assertThat(result.change24h.btc).isNull()
         assertThat(result.balances.liquidity).isNull()
         assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
     }
