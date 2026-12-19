@@ -2,7 +2,9 @@ package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.model.DateRange
 import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
+import com.distasilucas.cryptobalancetracker.model.response.BtcDateBalance
 import com.distasilucas.cryptobalancetracker.model.response.DateBalance
+import com.distasilucas.cryptobalancetracker.model.response.HistoricalBtcBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.service.DateBalanceService
 import io.mockk.every
@@ -63,5 +65,26 @@ class DateBalanceControllerTest {
 
         assertThat(response).isEqualTo(ResponseEntity.ok(expected))
         verify(exactly = 1) { dateBalanceServiceMock.retrieveDatesBalance(dateRange) }
+    }
+
+    @Test
+    fun `should return the historical BTC balance response for the requested range`() {
+        val dateRange = DateRange.ONE_WEEK
+        val expected = HistoricalBtcBalanceResponse(
+            balances = listOf(
+                BtcDateBalance(LocalDate.of(2026, 11, 25), BigDecimal("0.0035")),
+                BtcDateBalance(LocalDate.of(2026, 11, 29), null),
+                BtcDateBalance(LocalDate.of(2026, 12, 2), BigDecimal("0.004")),
+            ),
+            percentageChange = 14.29,
+            absoluteChange = BigDecimal("0.0005"),
+        )
+
+        every { dateBalanceServiceMock.retrieveBtcDatesBalance(dateRange) } returns expected
+
+        val response = dateBalanceController.retrieveBtcDatesBalance(dateRange)
+
+        assertThat(response).isEqualTo(ResponseEntity.ok(expected))
+        verify(exactly = 1) { dateBalanceServiceMock.retrieveBtcDatesBalance(dateRange) }
     }
 }
