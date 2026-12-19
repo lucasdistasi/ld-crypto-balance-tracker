@@ -65,26 +65,28 @@ class DateBalanceServicePostgresIntegrationTest : AbstractIntegrationTest(), Pos
         val yesterday = today.minusDays(1)
         dateBalanceRepository.saveAll(
             listOf(
-                DateBalanceEntity(date = yesterday, balance = BigDecimal("100")),
-                DateBalanceEntity(date = today, balance = BigDecimal("150")),
+                DateBalanceEntity(date = yesterday, balance = BigDecimal("45000")),
+                DateBalanceEntity(date = today, balance = BigDecimal("49500")),
             ),
         )
 
         val result = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
 
-        assertThat(result.balances).containsExactly(
-            DateBalance(yesterday, BigDecimal("100")),
-            DateBalance(today, BigDecimal("150")),
-        )
-        assertThat(result.percentageChange).isEqualTo(50.0)
-        assertThat(result.absoluteChange).isEqualTo("50")
+        assertThat(result.balances)
+            .containsExactly(
+                DateBalance(yesterday, BigDecimal("45000")),
+                DateBalance(today, BigDecimal("49500")),
+            )
+        assertThat(result.percentageChange).isEqualTo(10.0)
+        assertThat(result.absoluteChange).isEqualTo("4500")
 
         val allHistoryResult = dateBalanceService.retrieveDatesBalance(DateRange.ALL)
 
-        assertThat(allHistoryResult.balances).containsExactly(
-            DateBalance(yesterday, BigDecimal("100")),
-            DateBalance(today, BigDecimal("150")),
-        )
+        assertThat(allHistoryResult.balances)
+            .containsExactly(
+                DateBalance(yesterday, BigDecimal("45000")),
+                DateBalance(today, BigDecimal("49500")),
+            )
     }
 
     @Test
@@ -94,34 +96,73 @@ class DateBalanceServicePostgresIntegrationTest : AbstractIntegrationTest(), Pos
             CryptoHoldingEntity(
                 coinGeckoId = "bitcoin",
                 coinMarketCapId = 1L,
-                holding = BigDecimal("2"),
+                holding = BigDecimal("1"),
                 platform = platform,
             ),
         )
 
-        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(BigDecimal("100")))
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin"))
+        } returns listOf(cryptoResponse(BigDecimal("45000"), BigDecimal("1")))
 
         dateBalanceService.upsertTodayBalance()
         val first = dateBalanceRepository.findByDate(today)!!
 
-        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(BigDecimal("125")))
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin"))
+        } returns listOf(cryptoResponse(BigDecimal("50000"), BigDecimal("1")))
 
         dateBalanceService.upsertTodayBalance()
         val updated = dateBalanceRepository.findByDate(today)!!
 
         assertThat(first.id).isNotNull
+        assertThat(first.balance).isEqualByComparingTo(BigDecimal("45000"))
+        assertThat(first.btcBalance).isEqualByComparingTo(BigDecimal("1"))
         assertThat(updated.id).isEqualTo(first.id)
         assertThat(updated.date).isEqualTo(today)
-        assertThat(updated.balance).isEqualByComparingTo(BigDecimal("250"))
+        assertThat(updated.balance).isEqualByComparingTo(BigDecimal("50000"))
+        assertThat(updated.btcBalance).isEqualByComparingTo(BigDecimal("1"))
         assertThat(dateBalanceRepository.count()).isEqualTo(1)
     }
 
-    private fun cryptoResponse(price: BigDecimal) = CryptoResponse(
+    @Test
+    fun `should clear the stored BTC balance when the BTC price is unavailable`() {
+        val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
+        cryptoHoldingRepository.save(
+            CryptoHoldingEntity(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                holding = BigDecimal("1"),
+                platform = platform,
+            ),
+        )
+        val existing = dateBalanceRepository.save(
+            DateBalanceEntity(
+                date = today,
+                balance = BigDecimal("45000"),
+                btcBalance = BigDecimal("1"),
+            ),
+        )
+
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin"))
+        } returns listOf(cryptoResponse(BigDecimal("45000"), null))
+
+        dateBalanceService.upsertTodayBalance()
+        val updated = dateBalanceRepository.findByDate(today)!!
+
+        assertThat(updated.id).isEqualTo(existing.id)
+        assertThat(updated.balance).isEqualByComparingTo(BigDecimal("45000"))
+        assertThat(updated.btcBalance).isNull()
+        assertThat(dateBalanceRepository.count()).isEqualTo(1)
+    }
+
+    private fun cryptoResponse(price: BigDecimal, btcPrice: BigDecimal?) = CryptoResponse(
         name = "Bitcoin",
         coingeckoId = "bitcoin",
         symbol = "BTC",
         image = null,
-        price = Price(usd = price, btc = null),
+        price = Price(usd = price, btc = btcPrice),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = false,
     )

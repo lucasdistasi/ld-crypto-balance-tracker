@@ -76,7 +76,7 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         verify(exactly = 1) { dateBalanceRepository.findByDate(yesterday) }
 
         every { cryptoHoldingRepository.findAll() } returns emptyList()
-        justRun { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO) }
+        justRun { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
 
         dateBalanceService.upsertTodayBalance()
         val refreshedResult = requireNotNull(dateBalanceService.retrieveBalanceSummary())
@@ -109,13 +109,13 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         verify(exactly = 1) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
 
         every { cryptoHoldingRepository.findAll() } returns emptyList()
-        justRun { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO) }
+        justRun { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
 
         dateBalanceService.upsertTodayBalance()
         val refreshedResult = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
 
         assertThat(refreshedResult.balances.last().balance).isEqualTo("200")
         verify(exactly = 2) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
-        verify(exactly = 1) { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO) }
+        verify(exactly = 1) { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
     }
 }
