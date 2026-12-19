@@ -29,7 +29,9 @@ interface CryptoInsightsControllerAPI {
             owned non-stablecoin performers. The total reuses today's persisted balance when available and calculates
             a fallback from current holdings when it is missing. Per-crypto pricing issues produce a partial summary
             with valuation metadata; an empty portfolio is represented with zero balances and null performers.
-            BTC-valued fields are currently null.
+            BTC totals and 24-hour changes use the persisted daily BTC balances. If today's snapshot is absent,
+            the current BTC total is calculated from available BTC prices; incomplete prices are logged and only
+            known BTC values are included.
         """,
     )
     @ApiResponse(
@@ -46,7 +48,7 @@ interface CryptoInsightsControllerAPI {
                       "balances": {
                         "total": {
                           "usd": "320.1",
-                          "btc": null
+                          "btc": "0.12345678"
                         },
                         "liquidity": "84"
                       },
@@ -55,7 +57,10 @@ interface CryptoInsightsControllerAPI {
                           "amount": "25",
                           "percentage": 8.47
                         },
-                        "btc": null
+                        "btc": {
+                          "amount": "0.02345678",
+                          "percentage": 23.46
+                        }
                       },
                       "topPerformers24h": {
                         "best": {
@@ -95,7 +100,7 @@ interface CryptoInsightsControllerAPI {
                       "balances": {
                         "total": {
                           "usd": "0",
-                          "btc": null
+                          "btc": "0"
                         },
                         "liquidity": "0"
                       },

@@ -32,7 +32,11 @@ data class SummaryTotalBalanceResponse(
     val usd: BigDecimal?,
 
     @field:NormalizedBigDecimal
-    @field:Schema(type = "string", description = "BTC-denominated balance as a normalized decimal string; not available yet", nullable = true)
+    @field:Schema(
+        type = "string",
+        description = "BTC-denominated balance as a normalized decimal string; null when holdings exist but none has a valid BTC price; zero for an empty portfolio",
+        nullable = true,
+    )
     val btc: BigDecimal? = null,
 )
 
@@ -41,7 +45,7 @@ data class SummaryChange24hResponse(
     @field:Schema(description = "USD change; null when there is no comparison balance", nullable = true)
     val usd: SummaryCurrencyChangeResponse?,
 
-    @field:Schema(description = "BTC change; not available yet", nullable = true)
+    @field:Schema(description = "BTC change; null when today's or yesterday's BTC balance is unavailable", nullable = true)
     val btc: SummaryCurrencyChangeResponse? = null,
 )
 
