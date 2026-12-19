@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.config
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.constants.BALANCE_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.constants.INSIGHTS_SUMMARY_CACHE
+import com.distasilucas.cryptobalancetracker.constants.BTC_DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.constants.ALL_CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
@@ -13,6 +14,8 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTO_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
+import com.distasilucas.cryptobalancetracker.model.response.BtcDateBalance
+import com.distasilucas.cryptobalancetracker.model.response.HistoricalBtcBalanceResponse
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_BALANCE_INSIGHTS_CACHE
@@ -31,6 +34,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
 import java.math.BigDecimal
+import java.time.LocalDate
 import kotlin.test.assertEquals
 
 class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
@@ -61,6 +65,7 @@ class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
             BALANCE_SUMMARY_CACHE,
             INSIGHTS_SUMMARY_CACHE,
             DATE_BALANCE_RANGE_CACHE,
+            BTC_DATE_BALANCE_RANGE_CACHE,
         )
 
         assertThat(cacheManager).isNotNull
@@ -86,5 +91,24 @@ class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
         assertThat(cache.get("empty-portfolio", InsightsSummaryResponse::class.java))
             .isEqualTo(response)
         cache.evict("empty-portfolio")
+    }
+
+    @Test
+    fun `BTC date range cache serializes nullable balance points`() {
+        val response = HistoricalBtcBalanceResponse(
+            balances = listOf(
+                BtcDateBalance(LocalDate.parse("2026-12-01"), BigDecimal("0.01234567")),
+                BtcDateBalance(LocalDate.parse("2026-12-02"), null),
+            ),
+            percentageChange = null,
+            absoluteChange = null,
+        )
+        val cache = requireNotNull(cacheManager.getCache(BTC_DATE_BALANCE_RANGE_CACHE))
+
+        cache.put("ONE_WEEK", response)
+
+        assertThat(cache.get("ONE_WEEK", HistoricalBtcBalanceResponse::class.java))
+            .isEqualTo(response)
+        cache.evict("ONE_WEEK")
     }
 }

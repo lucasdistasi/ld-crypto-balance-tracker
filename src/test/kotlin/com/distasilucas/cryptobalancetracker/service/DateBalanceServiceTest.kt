@@ -8,7 +8,9 @@ import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRespons
 import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
+import com.distasilucas.cryptobalancetracker.model.response.BtcDateBalance
 import com.distasilucas.cryptobalancetracker.model.response.DateBalance
+import com.distasilucas.cryptobalancetracker.model.response.HistoricalBtcBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.DateBalanceRepository
@@ -330,6 +332,75 @@ class DateBalanceServiceTest {
         verify(exactly = 1) {
             dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(yesterday, today))
         }
+    }
+
+    @Test
+    fun `should return sampled BTC balances including unavailable dates and compare valued endpoints`() {
+        val start = LocalDate.now(clock).minusDays(7)
+        val unavailableDate = LocalDate.now(clock).minusDays(3)
+        val end = LocalDate.now(clock)
+        val sampleDatesSlot = slot<List<LocalDate>>()
+
+        every {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(capture(sampleDatesSlot))
+        } returns listOf(
+            DateBalanceEntity(date = start, balance = BigDecimal("100"), btcBalance = BigDecimal("0.0035")),
+            DateBalanceEntity(date = unavailableDate, balance = BigDecimal("110"), btcBalance = null),
+            DateBalanceEntity(date = end, balance = BigDecimal("120"), btcBalance = BigDecimal("0.004")),
+        )
+
+        val result = dateBalanceService.retrieveBtcDatesBalance(DateRange.ONE_WEEK)
+
+        assertThat(result).isEqualTo(
+            HistoricalBtcBalanceResponse(
+                balances = listOf(
+                    BtcDateBalance(start, BigDecimal("0.0035")),
+                    BtcDateBalance(unavailableDate, null),
+                    BtcDateBalance(end, BigDecimal("0.004")),
+                ),
+                percentageChange = 14.29,
+                absoluteChange = BigDecimal("0.0005"),
+            ),
+        )
+        assertThat(sampleDatesSlot.captured).hasSize(DateRange.ONE_WEEK.targetPoints)
+        verify(exactly = 1) {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(sampleDatesSlot.captured)
+        }
+    }
+
+    @Test
+    fun `should return null BTC changes when fewer than two sampled balances are valued`() {
+        val yesterday = LocalDate.now(clock).minusDays(1)
+        val today = LocalDate.now(clock)
+
+        every {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(yesterday, today))
+        } returns listOf(
+            DateBalanceEntity(date = yesterday, balance = BigDecimal("100"), btcBalance = null),
+            DateBalanceEntity(date = today, balance = BigDecimal("150"), btcBalance = BigDecimal("0.01")),
+        )
+
+        val result = dateBalanceService.retrieveBtcDatesBalance(DateRange.LAST_DAY)
+
+        assertThat(result.balances).containsExactly(
+            BtcDateBalance(yesterday, null),
+            BtcDateBalance(today, BigDecimal("0.01")),
+        )
+        assertThat(result.percentageChange).isNull()
+        assertThat(result.absoluteChange).isNull()
+    }
+
+    @Test
+    fun `should return empty BTC history and null changes when no history exists`() {
+        val today = LocalDate.now(clock)
+
+        every {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
+        } returns emptyList()
+
+        val result = dateBalanceService.retrieveBtcDatesBalance(DateRange.LAST_DAY)
+
+        assertThat(result).isEqualTo(HistoricalBtcBalanceResponse(emptyList(), null, null))
     }
 
     @Test

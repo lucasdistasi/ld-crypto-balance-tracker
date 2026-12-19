@@ -3,7 +3,9 @@ package com.distasilucas.cryptobalancetracker.controller.mvc
 import com.distasilucas.cryptobalancetracker.controller.DateBalanceController
 import com.distasilucas.cryptobalancetracker.model.DateRange
 import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
+import com.distasilucas.cryptobalancetracker.model.response.BtcDateBalance
 import com.distasilucas.cryptobalancetracker.model.response.DateBalance
+import com.distasilucas.cryptobalancetracker.model.response.HistoricalBtcBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.service.DateBalanceService
 import com.ninjasquad.springmockk.MockkBean
@@ -24,6 +26,7 @@ import java.math.BigDecimal
 import java.time.LocalDate
 
 private const val DATE_BALANCES_ENDPOINT = "/v1/insights/dates-balances"
+private const val BTC_DATE_BALANCES_ENDPOINT = "/v1/insights/btc-dates-balances"
 private const val TOTAL_BALANCE_ENDPOINT = "/v1/total-balance"
 
 @ExtendWith(SpringExtension::class)
@@ -122,6 +125,55 @@ class DateBalanceControllerMvcTest {
     }
 
     @Test
+    fun `should default to ONE_WEEK and return historical BTC balances with unavailable dates`() {
+        val expectedJson = """
+            {
+              "balances": [
+                {
+                  "date": "2026-11-25",
+                  "balance": "0.0035"
+                },
+                {
+                  "date": "2026-11-29",
+                  "balance": null
+                },
+                {
+                  "date": "2026-12-02",
+                  "balance": "0.004"
+                }
+              ],
+              "percentageChange": 14.29,
+              "absoluteChange": "0.0005"
+            }
+        """
+        every {
+            dateBalanceServiceMock.retrieveBtcDatesBalance(DateRange.ONE_WEEK)
+        } returns historicalBtcBalanceResponse()
+
+        mockMvc.get(BTC_DATE_BALANCES_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { dateBalanceServiceMock.retrieveBtcDatesBalance(DateRange.ONE_WEEK) }
+    }
+
+    @Test
+    fun `should pass an explicit date range to the BTC history service`() {
+        every {
+            dateBalanceServiceMock.retrieveBtcDatesBalance(DateRange.ONE_YEAR)
+        } returns historicalBtcBalanceResponse()
+
+        mockMvc.get(BTC_DATE_BALANCES_ENDPOINT) {
+            param("dateRange", "ONE_YEAR")
+        }.andExpect {
+            status { isOk() }
+        }
+
+        verify(exactly = 1) { dateBalanceServiceMock.retrieveBtcDatesBalance(DateRange.ONE_YEAR) }
+    }
+
+    @Test
     fun `should return an empty historical response with status 200 when no history exists`() {
         val expectedJson = """
             {
@@ -171,5 +223,15 @@ class DateBalanceControllerMvcTest {
         ),
         percentageChange = BigDecimal("5.33"),
         absoluteChange = BigDecimal("62.50"),
+    )
+
+    private fun historicalBtcBalanceResponse() = HistoricalBtcBalanceResponse(
+        balances = listOf(
+            BtcDateBalance(LocalDate.of(2026, 11, 25), BigDecimal("0.0035")),
+            BtcDateBalance(LocalDate.of(2026, 11, 29), null),
+            BtcDateBalance(LocalDate.of(2026, 12, 2), BigDecimal("0.004")),
+        ),
+        percentageChange = 14.29,
+        absoluteChange = BigDecimal("0.0005"),
     )
 }

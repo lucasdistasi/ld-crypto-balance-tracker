@@ -2,9 +2,12 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.AbstractIntegrationTest
 import com.distasilucas.cryptobalancetracker.constants.BALANCE_SUMMARY_CACHE
+import com.distasilucas.cryptobalancetracker.constants.BTC_DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.model.DateRange
+import com.distasilucas.cryptobalancetracker.model.response.BtcDateBalance
+import com.distasilucas.cryptobalancetracker.model.response.HistoricalBtcBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.DateBalanceRepository
 import com.ninjasquad.springmockk.MockkBean
@@ -41,6 +44,7 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
     fun clearCache() {
         cacheManager.getCache(BALANCE_SUMMARY_CACHE)?.clear()
         cacheManager.getCache(DATE_BALANCE_RANGE_CACHE)?.clear()
+        cacheManager.getCache(BTC_DATE_BALANCE_RANGE_CACHE)?.clear()
     }
 
     @Test
@@ -117,5 +121,50 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         assertThat(refreshedResult.balances.last().balance).isEqualTo("200")
         verify(exactly = 2) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
         verify(exactly = 1) { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
+    }
+
+    @Test
+    fun `should cache BTC history separately and evict both currency histories on upsert`() {
+        val today = LocalDate.now(clock)
+        val yesterday = today.minusDays(1)
+        val initialBalances = listOf(
+            DateBalanceEntity(date = yesterday, balance = BigDecimal("100"), btcBalance = BigDecimal("0.01")),
+            DateBalanceEntity(date = today, balance = BigDecimal("150"), btcBalance = BigDecimal("0.015")),
+        )
+        val updatedBalances = listOf(
+            DateBalanceEntity(date = yesterday, balance = BigDecimal("200"), btcBalance = BigDecimal("0.02")),
+            DateBalanceEntity(date = today, balance = BigDecimal("300"), btcBalance = BigDecimal("0.03")),
+        )
+
+        every {
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(any())
+        } returnsMany listOf(initialBalances, initialBalances, updatedBalances, updatedBalances)
+
+        val initialUsdHistory = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
+        val initialBtcHistory = dateBalanceService.retrieveBtcDatesBalance(DateRange.LAST_DAY)
+
+        assertThat(dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)).isEqualTo(initialUsdHistory)
+        assertThat(dateBalanceService.retrieveBtcDatesBalance(DateRange.LAST_DAY)).isEqualTo(initialBtcHistory)
+        assertThat(initialBtcHistory).isEqualTo(
+            HistoricalBtcBalanceResponse(
+                balances = listOf(
+                    BtcDateBalance(yesterday, BigDecimal("0.01")),
+                    BtcDateBalance(today, BigDecimal("0.015")),
+                ),
+                percentageChange = 50.0,
+                absoluteChange = BigDecimal("0.005"),
+            ),
+        )
+        verify(exactly = 2) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
+
+        every { cryptoHoldingRepository.findAll() } returns emptyList()
+        justRun { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
+        dateBalanceService.upsertTodayBalance()
+
+        assertThat(dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY).absoluteChange)
+            .isEqualTo("100")
+        assertThat(dateBalanceService.retrieveBtcDatesBalance(DateRange.LAST_DAY).absoluteChange)
+            .isEqualTo("0.01")
+        verify(exactly = 4) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
     }
 }

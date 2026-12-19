@@ -3,6 +3,7 @@ package com.distasilucas.cryptobalancetracker.controller
 import com.distasilucas.cryptobalancetracker.controller.swagger.DateBalanceControllerAPI
 import com.distasilucas.cryptobalancetracker.model.DateRange
 import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
+import com.distasilucas.cryptobalancetracker.model.response.HistoricalBtcBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.service.DateBalanceService
 import org.springframework.http.ResponseEntity
@@ -29,4 +30,10 @@ class DateBalanceController(
     override fun retrieveDatesBalance(
         @RequestParam(name = "dateRange", defaultValue = "ONE_WEEK") dateRange: DateRange,
     ): ResponseEntity<HistoricalBalanceResponse> = ResponseEntity.ok(dateBalanceService.retrieveDatesBalance(dateRange))
+
+    @GetMapping("/insights/btc-dates-balances")
+    override fun retrieveBtcDatesBalance(
+        @RequestParam(name = "dateRange", defaultValue = "ONE_WEEK") dateRange: DateRange,
+    ): ResponseEntity<HistoricalBtcBalanceResponse> =
+        ResponseEntity.ok(dateBalanceService.retrieveBtcDatesBalance(dateRange))
 }

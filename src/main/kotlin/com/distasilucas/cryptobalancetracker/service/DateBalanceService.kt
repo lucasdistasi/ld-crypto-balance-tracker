@@ -2,13 +2,16 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.constants.BALANCE_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.constants.BTC_BALANCE_SCALE
+import com.distasilucas.cryptobalancetracker.constants.BTC_DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.constants.INSIGHTS_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.model.DateRange
 import com.distasilucas.cryptobalancetracker.model.response.BalanceSummaryResponse
+import com.distasilucas.cryptobalancetracker.model.response.BtcDateBalance
 import com.distasilucas.cryptobalancetracker.model.response.DateBalance
+import com.distasilucas.cryptobalancetracker.model.response.HistoricalBtcBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.DateBalanceRepository
@@ -87,10 +90,44 @@ class DateBalanceService(
         )
     }
 
+    @Cacheable(cacheNames = [BTC_DATE_BALANCE_RANGE_CACHE], key = "#dateRange", sync = true)
+    fun retrieveBtcDatesBalance(dateRange: DateRange): HistoricalBtcBalanceResponse {
+        log.debug { "Retrieving BTC dates balance for DateRange $dateRange" }
+
+        val datesBalance = retrieveDates(dateRange)
+        val balances = datesBalance.map { BtcDateBalance(it.date, it.btcBalance) }
+        val unavailableDates = balances.filter { it.balance == null }.map(BtcDateBalance::date)
+
+        if (unavailableDates.isNotEmpty()) {
+            log.info { "BTC balance is unavailable for sampled dates $unavailableDates in DateRange $dateRange" }
+        }
+
+        val valuedBalances = balances.mapNotNull { balance -> balance.balance?.let { balance.date to it } }
+        val absoluteChange: BigDecimal?
+        val percentageChange: Double?
+
+        if (valuedBalances.size < MIN_REQUIRED_RECORDS) {
+            absoluteChange = null
+            percentageChange = null
+        } else {
+            val oldestBalance = valuedBalances.first().second
+            val newestBalance = valuedBalances.last().second
+            absoluteChange = newestBalance.subtract(oldestBalance)
+            percentageChange = calculatePercentageChange(newestBalance, oldestBalance).toDouble()
+        }
+
+        return HistoricalBtcBalanceResponse(
+            balances = balances,
+            percentageChange = percentageChange,
+            absoluteChange = absoluteChange,
+        )
+    }
+
     @Caching(
         evict = [
             CacheEvict(cacheNames = [BALANCE_SUMMARY_CACHE], allEntries = true),
             CacheEvict(cacheNames = [DATE_BALANCE_RANGE_CACHE], allEntries = true),
+            CacheEvict(cacheNames = [BTC_DATE_BALANCE_RANGE_CACHE], allEntries = true),
             CacheEvict(cacheNames = [INSIGHTS_SUMMARY_CACHE], allEntries = true),
         ],
     )
