@@ -416,7 +416,7 @@ class CryptoServiceClientTest {
         assertThat(result)
             .usingRecursiveComparison()
             .isEqualTo(expectedResponse)
-        assertThat(builtUri.toString()).isEqualTo("/v1/cryptos?coingeckoId=tether&coinMarketCapId=825")
+        assertThat(builtUri.toString()).isEqualTo("/v1/cryptos/tether/825")
         verifySequence {
             restClientMock.get()
             requestHeadersSpecMock.uri(any<Function<UriBuilder, URI>>())
