@@ -25,6 +25,12 @@ import java.util.UUID
 import kotlin.math.roundToLong
 
 private const val MIN_REQUIRED_RECORDS = 2
+private const val BTC_BALANCE_SCALE = 8
+
+private data class DailyBalances(
+    val usd: BigDecimal,
+    val btc: BigDecimal?,
+)
 
 @Service
 class DateBalanceService(
@@ -49,7 +55,7 @@ class DateBalanceService(
             return null
         }
 
-        val todayBalance = todayEntity?.balance ?: calculateBalance(currentHoldings.orEmpty())
+        val todayBalance = todayEntity?.balance ?: calculateUsdBalance(currentHoldings.orEmpty())
         val yesterdayBalance = dateBalanceRepository.findByDate(today.minusDays(1))?.balance
 
         val [netChange, percentChange] = if (yesterdayBalance == null) {
@@ -68,7 +74,7 @@ class DateBalanceService(
 
         val datesBalance = retrieveDates(dateRange)
         if (datesBalance.isEmpty()) {
-            return emptyHistoricalBalanceResponse()
+            return HistoricalBalanceResponse(emptyList(), BigDecimal.ZERO, BigDecimal.ZERO)
         }
 
         val oldest = datesBalance.first()
@@ -91,10 +97,31 @@ class DateBalanceService(
     fun upsertTodayBalance() {
         val today = LocalDate.now(clock)
         val holdings = cryptoHoldingRepository.findAll().toList()
-        val balance = calculateBalance(holdings)
+        val balances = calculateBalances(holdings)
 
-        dateBalanceRepository.upsert(UUID.randomUUID(), today, balance)
-        log.debug { "Upserted daily balance for $today: $balance" }
+        dateBalanceRepository.upsert(UUID.randomUUID(), today, balances.usd, balances.btc)
+        log.debug { "Upserted daily balance for $today: usd=${balances.usd}, btc=${balances.btc}" }
+    }
+
+    private fun calculateChangeWithoutYesterday(todayBalance: BigDecimal): Pair<BigDecimal, BigDecimal> =
+        if (todayBalance.compareTo(BigDecimal.ZERO) == 0) {
+            BigDecimal.ZERO to BigDecimal.ZERO
+        } else {
+            todayBalance to BigDecimal("100.00")
+        }
+
+    private fun calculatePercentageChange(newBalance: BigDecimal, oldBalance: BigDecimal): BigDecimal {
+        if (oldBalance.compareTo(BigDecimal.ZERO) == 0) {
+            return if (newBalance.compareTo(BigDecimal.ZERO) == 0) {
+                BigDecimal.ZERO
+            } else {
+                BigDecimal("100.00")
+            }
+        }
+
+        return newBalance.subtract(oldBalance)
+            .multiply(BigDecimal.valueOf(100))
+            .divide(oldBalance, 2, RoundingMode.HALF_UP)
     }
 
     private fun retrieveDates(dateRange: DateRange): List<DateBalanceEntity> {
@@ -128,6 +155,81 @@ class DateBalanceService(
         return records
     }
 
+    private fun calculateBalances(holdings: List<CryptoHoldingEntity>): DailyBalances {
+        if (holdings.isEmpty()) {
+            return DailyBalances(BigDecimal.ZERO, BigDecimal.ZERO)
+        }
+
+        val coinGeckoIds = holdings.map { it.coinGeckoId }.toSet()
+        val cryptosById = retrieveCryptosById(coinGeckoIds)
+        var usdBalance = BigDecimal.ZERO
+        var btcBalance = BigDecimal.ZERO
+        var hasValidBtcPrice = false
+        val missingBtcPriceIds = mutableSetOf<String>()
+
+        for (holding in holdings) {
+            val crypto = cryptosById[holding.coinGeckoId]
+            if (crypto == null) {
+                missingBtcPriceIds += holding.coinGeckoId
+                continue
+            }
+
+            usdBalance += holding.holding.multiply(crypto.price.usd)
+
+            val btcPrice = crypto.price.btc?.takeIf { it > BigDecimal.ZERO }
+            if (btcPrice == null) {
+                missingBtcPriceIds += holding.coinGeckoId
+            } else {
+                btcBalance += holding.holding.multiply(btcPrice)
+                hasValidBtcPrice = true
+            }
+        }
+
+        if (missingBtcPriceIds.isNotEmpty()) {
+            log.warn {
+                val outcome = if (hasValidBtcPrice) {
+                    "Including only holdings with valid BTC prices"
+                } else {
+                    "No valid BTC prices are available. Saving a null BTC balance"
+                }
+                "Daily BTC balance is incomplete: positive BTC prices are missing for $missingBtcPriceIds. $outcome"
+            }
+        }
+
+        val availableBtcBalance = btcBalance
+            .takeIf { hasValidBtcPrice }
+            ?.setScale(BTC_BALANCE_SCALE, RoundingMode.HALF_UP)
+
+        return DailyBalances(usd = usdBalance, btc = availableBtcBalance)
+    }
+
+    private fun retrieveCryptosById(coinGeckoIds: Set<String>) =
+        cryptoService.retrieveAllByIds(coinGeckoIds)
+            .associateBy { it.coingeckoId }
+            .also { cryptosById ->
+                val missingCryptoIds = coinGeckoIds - cryptosById.keys
+                if (missingCryptoIds.isNotEmpty()) {
+                    log.warn {
+                        "Unable to calculate complete daily USD balance: crypto data missing for $missingCryptoIds " +
+                            "omitting those holdings from the balance"
+                    }
+                }
+            }
+
+    private fun calculateUsdBalance(holdings: List<CryptoHoldingEntity>): BigDecimal {
+        if (holdings.isEmpty()) {
+            return BigDecimal.ZERO
+        }
+
+        val coinGeckoIds = holdings.map { it.coinGeckoId }.toSet()
+        val cryptosById = retrieveCryptosById(coinGeckoIds)
+
+        return holdings.fold(BigDecimal.ZERO) { total, holding ->
+            val crypto = cryptosById[holding.coinGeckoId] ?: return@fold total
+            total + holding.holding.multiply(crypto.price.usd)
+        }
+    }
+
     private fun generateSampleDates(
         from: LocalDate,
         to: LocalDate,
@@ -146,56 +248,5 @@ class DateBalanceService(
         }
 
         return dates.toList()
-    }
-
-    private fun calculatePercentageChange(newBalance: BigDecimal, oldBalance: BigDecimal): BigDecimal {
-        if (oldBalance.compareTo(BigDecimal.ZERO) == 0) {
-            return if (newBalance.compareTo(BigDecimal.ZERO) == 0) {
-                BigDecimal.ZERO
-            } else {
-                BigDecimal("100.00")
-            }
-        }
-
-        return newBalance.subtract(oldBalance)
-            .multiply(BigDecimal.valueOf(100))
-            .divide(oldBalance, 2, RoundingMode.HALF_UP)
-    }
-
-    private fun calculateChangeWithoutYesterday(todayBalance: BigDecimal): Pair<BigDecimal, BigDecimal> =
-        if (todayBalance.compareTo(BigDecimal.ZERO) == 0) {
-            BigDecimal.ZERO to BigDecimal.ZERO
-        } else {
-            todayBalance to BigDecimal("100.00")
-        }
-
-    private fun emptyHistoricalBalanceResponse() = HistoricalBalanceResponse(
-        balances = emptyList(),
-        percentageChange = BigDecimal.ZERO,
-        absoluteChange = BigDecimal.ZERO,
-    )
-
-    private fun calculateBalance(holdings: List<CryptoHoldingEntity>): BigDecimal {
-        if (holdings.isEmpty()) {
-            return BigDecimal.ZERO
-        }
-
-        val coinGeckoIds = holdings.map { it.coinGeckoId }.toSet()
-        val cryptosById = cryptoService.retrieveAllByIds(coinGeckoIds).associateBy { it.coingeckoId }
-        val missingCryptoIds = coinGeckoIds - cryptosById.keys
-
-        if (missingCryptoIds.isNotEmpty()) {
-            log.warn {
-                "Unable to calculate complete daily balance: prices missing for $missingCryptoIds; " +
-                    "omitting those holdings from the saved balance"
-            }
-        }
-
-        return holdings.fold(BigDecimal.ZERO) { total, holding ->
-            val crypto = cryptosById[holding.coinGeckoId] ?: return@fold total
-            val price = crypto.price.usd
-
-            total + holding.holding.multiply(price)
-        }
     }
 }

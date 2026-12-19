@@ -29,6 +29,11 @@ import java.time.LocalDate
 import java.time.ZoneOffset
 import java.util.UUID
 
+private val BITCOIN_USD_PRICE = BigDecimal("40000")
+private val BITCOIN_BTC_PRICE = BigDecimal.ONE
+private val ETHEREUM_USD_PRICE = BigDecimal("2000")
+private val ETHEREUM_BTC_PRICE = BigDecimal("0.05")
+
 class DateBalanceServiceTest {
 
     private val clock = Clock.fixed(Instant.parse("2026-12-02T12:00:00Z"), ZoneOffset.UTC)
@@ -77,7 +82,7 @@ class DateBalanceServiceTest {
 
         every { dateBalanceRepository.findByDate(today) } returns null
         every { cryptoHoldingRepository.findAll() } returns listOf(holding("bitcoin", 1L, "0.5", "BINANCE"))
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse("bitcoin", BigDecimal("40000")))
+        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse("bitcoin", BITCOIN_USD_PRICE))
         every {
             dateBalanceRepository.findByDate(yesterday)
         } returns DateBalanceEntity(date = yesterday, balance = BigDecimal("15000"))
@@ -131,61 +136,68 @@ class DateBalanceServiceTest {
     }
 
     @Test
-    fun `should calculate and upsert total USD balance across holdings`() {
+    fun `should calculate and upsert total USD and BTC balances across holdings`() {
         val holdings = listOf(
             holding("bitcoin", 1L, "0.5", "BINANCE"),
             holding("bitcoin", 1L, "0.25", "LEDGER"),
             holding("ethereum", 1027L, "2", "BINANCE"),
         )
         val idSlot = slot<UUID>()
-        val dateSlot = slot<LocalDate>()
-        val balanceSlot = slot<BigDecimal>()
+        val today = LocalDate.now(clock)
 
         every { cryptoHoldingRepository.findAll() } returns holdings
         every {
             cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
         } returns listOf(
-            cryptoResponse("bitcoin", BigDecimal("40000")),
-            cryptoResponse("ethereum", BigDecimal("2000")),
+            cryptoResponse("bitcoin", BITCOIN_USD_PRICE, BITCOIN_BTC_PRICE),
+            cryptoResponse("ethereum", ETHEREUM_USD_PRICE, ETHEREUM_BTC_PRICE),
         )
         justRun {
-            dateBalanceRepository.upsert(capture(idSlot), capture(dateSlot), capture(balanceSlot))
+            dateBalanceRepository.upsert(
+                capture(idSlot),
+                today,
+                match { it.compareTo(BigDecimal("34000")) == 0 },
+                BigDecimal("0.85000000"),
+            )
         }
 
         dateBalanceService.upsertTodayBalance()
 
         assertThat(idSlot.captured).isNotNull
-        assertThat(dateSlot.captured).isEqualTo(LocalDate.now(clock))
-        assertThat(balanceSlot.captured).isEqualByComparingTo("34000")
         verify(exactly = 1) { cryptoHoldingRepository.findAll() }
         verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum")) }
-        verify(exactly = 1) { dateBalanceRepository.upsert(idSlot.captured, dateSlot.captured, balanceSlot.captured) }
+        verify(exactly = 1) {
+            dateBalanceRepository.upsert(
+                idSlot.captured,
+                today,
+                match { it.compareTo(BigDecimal("34000")) == 0 },
+                BigDecimal("0.85000000"),
+            )
+        }
     }
 
     @Test
     fun `should upsert zero balance when there are no holdings`() {
         val idSlot = slot<UUID>()
-        val dateSlot = slot<LocalDate>()
-        val balanceSlot = slot<BigDecimal>()
+        val today = LocalDate.now(clock)
 
         every { cryptoHoldingRepository.findAll() } returns emptyList()
         justRun {
-            dateBalanceRepository.upsert(capture(idSlot), capture(dateSlot), capture(balanceSlot))
+            dateBalanceRepository.upsert(capture(idSlot), today, BigDecimal.ZERO, BigDecimal.ZERO)
         }
 
         dateBalanceService.upsertTodayBalance()
 
-        assertThat(dateSlot.captured).isEqualTo(LocalDate.now(clock))
-        assertThat(balanceSlot.captured).isEqualByComparingTo(BigDecimal.ZERO)
         verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
-        verify(exactly = 1) { dateBalanceRepository.upsert(idSlot.captured, dateSlot.captured, balanceSlot.captured) }
+        verify(exactly = 1) {
+            dateBalanceRepository.upsert(idSlot.captured, today, BigDecimal.ZERO, BigDecimal.ZERO)
+        }
     }
 
     @Test
     fun `should persist the available balance when a holding has no price`() {
         val idSlot = slot<UUID>()
-        val dateSlot = slot<LocalDate>()
-        val balanceSlot = slot<BigDecimal>()
+        val today = LocalDate.now(clock)
 
         every {
             cryptoHoldingRepository.findAll()
@@ -195,17 +207,97 @@ class DateBalanceServiceTest {
         )
         every {
             cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
-        } returns listOf(cryptoResponse("bitcoin", BigDecimal("40000")))
+        } returns listOf(cryptoResponse("bitcoin", BITCOIN_USD_PRICE))
         justRun {
-            dateBalanceRepository.upsert(capture(idSlot), capture(dateSlot), capture(balanceSlot))
+            dateBalanceRepository.upsert(
+                capture(idSlot),
+                today,
+                match { it.compareTo(BigDecimal("40000")) == 0 },
+                null,
+            )
         }
 
         dateBalanceService.upsertTodayBalance()
 
         assertThat(idSlot.captured).isNotNull
-        assertThat(dateSlot.captured).isEqualTo(LocalDate.now(clock))
-        assertThat(balanceSlot.captured).isEqualByComparingTo("40000")
-        verify(exactly = 1) { dateBalanceRepository.upsert(idSlot.captured, dateSlot.captured, balanceSlot.captured) }
+        verify(exactly = 1) {
+            dateBalanceRepository.upsert(
+                idSlot.captured,
+                today,
+                match { it.compareTo(BigDecimal("40000")) == 0 },
+                null,
+            )
+        }
+    }
+
+    @Test
+    fun `should save the known BTC balance when any crypto has a non-positive BTC price`() {
+        val idSlot = slot<UUID>()
+        val today = LocalDate.now(clock)
+
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns listOf(
+            holding("bitcoin", 1L, "1", "BINANCE"),
+            holding("ethereum", 1027L, "2", "BINANCE"),
+        )
+        every {
+            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
+        } returns listOf(
+            cryptoResponse("bitcoin", BITCOIN_USD_PRICE, BITCOIN_BTC_PRICE),
+            cryptoResponse("ethereum", ETHEREUM_USD_PRICE, BigDecimal.ZERO),
+        )
+        justRun {
+            dateBalanceRepository.upsert(
+                capture(idSlot),
+                today,
+                match { it.compareTo(BigDecimal("44000")) == 0 },
+                match { it.compareTo(BigDecimal.ONE) == 0 },
+            )
+        }
+
+        dateBalanceService.upsertTodayBalance()
+
+        verify(exactly = 1) {
+            dateBalanceRepository.upsert(
+                idSlot.captured,
+                today,
+                match { it.compareTo(BigDecimal("44000")) == 0 },
+                match { it.compareTo(BigDecimal.ONE) == 0 },
+            )
+        }
+    }
+
+    @Test
+    fun `should round the saved BTC balance to satoshi precision`() {
+        val idSlot = slot<UUID>()
+        val today = LocalDate.now(clock)
+
+        every {
+            cryptoHoldingRepository.findAll()
+        } returns listOf(holding("ethereum", 1027L, "0.0000003", "BINANCE"))
+        every {
+            cryptoService.retrieveAllByIds(setOf("ethereum"))
+        } returns listOf(cryptoResponse("ethereum", ETHEREUM_USD_PRICE, ETHEREUM_BTC_PRICE))
+        justRun {
+            dateBalanceRepository.upsert(
+                capture(idSlot),
+                today,
+                match { it.compareTo(BigDecimal("0.0006")) == 0 },
+                BigDecimal("0.00000002"),
+            )
+        }
+
+        dateBalanceService.upsertTodayBalance()
+
+        verify(exactly = 1) {
+            dateBalanceRepository.upsert(
+                idSlot.captured,
+                today,
+                match { it.compareTo(BigDecimal("0.0006")) == 0 },
+                BigDecimal("0.00000002"),
+            )
+        }
     }
 
     @Test
@@ -245,7 +337,7 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(any())
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
         } returns emptyList()
 
         val result = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
@@ -267,7 +359,7 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(any())
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
         } returns listOf(DateBalanceEntity(date = today, balance = BigDecimal("100")))
 
         val result = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
@@ -336,7 +428,7 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(any())
+            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(yesterday, today))
         } returns listOf(
             DateBalanceEntity(date = yesterday, balance = BigDecimal.ZERO),
             DateBalanceEntity(date = today, balance = BigDecimal("12.34")),
@@ -360,12 +452,16 @@ class DateBalanceServiceTest {
         platform = PlatformEntity(platformName, "CEX"),
     )
 
-    private fun cryptoResponse(coinGeckoId: String, price: BigDecimal) = CryptoResponse(
+    private fun cryptoResponse(
+        coinGeckoId: String,
+        price: BigDecimal,
+        btcPrice: BigDecimal? = null,
+    ) = CryptoResponse(
         name = coinGeckoId,
         coingeckoId = coinGeckoId,
         symbol = coinGeckoId.uppercase(),
         image = null,
-        price = Price(usd = price, btc = null),
+        price = Price(usd = price, btc = btcPrice),
         priceChange = PriceChange(0.0, 0.0, 0.0, 0.0),
         stablecoin = false,
     )

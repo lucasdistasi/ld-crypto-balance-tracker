@@ -21,16 +21,18 @@ interface DateBalanceRepository : JpaRepository<DateBalanceEntity, UUID> {
     fun findAllByDateInOrderByDateAsc(dates: List<LocalDate>): List<DateBalanceEntity>
 
     /**
-     * Writes the balance for a date atomically, so concurrent writers update the same row.
+     * Writes both currency balances for a date atomically, so concurrent writers update the same row.
      */
     @Modifying
     @Transactional
     @Query(
         value = """
-            INSERT INTO dates_balance (id, date, balance)
-            VALUES (:id, :date, :balance)
+            INSERT INTO dates_balance (id, date, balance, btc_balance)
+            VALUES (:id, :date, :balance, :btcBalance)
             ON CONFLICT (date)
-            DO UPDATE SET balance = EXCLUDED.balance
+            DO UPDATE SET
+                balance = EXCLUDED.balance,
+                btc_balance = EXCLUDED.btc_balance
         """,
         nativeQuery = true,
     )
@@ -38,5 +40,6 @@ interface DateBalanceRepository : JpaRepository<DateBalanceEntity, UUID> {
         @Param("id") id: UUID,
         @Param("date") date: LocalDate,
         @Param("balance") balance: BigDecimal,
+        @Param("btcBalance") btcBalance: BigDecimal?,
     )
 }
