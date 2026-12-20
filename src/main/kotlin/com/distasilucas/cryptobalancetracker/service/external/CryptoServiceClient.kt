@@ -9,6 +9,7 @@ import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoRequest
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import io.github.oshai.kotlinlogging.KotlinLogging
+import org.springframework.beans.factory.annotation.Qualifier
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.core.ParameterizedTypeReference
 import org.springframework.http.HttpStatus
@@ -24,6 +25,7 @@ private const val CRYPTO_SERVICE_URI = "/v1/cryptos"
 /** HTTP client for `ld-crypto-service`; all data access goes through its HTTP API. */
 @Service
 class CryptoServiceClient(
+    @param:Qualifier("cryptoServiceRestClient")
     private val cryptoServiceRestClient: RestClient,
     private val objectMapper: ObjectMapper
 ) {

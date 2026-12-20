@@ -4,7 +4,8 @@ import org.springframework.boot.context.properties.ConfigurationProperties
 
 @ConfigurationProperties(prefix = "external")
 data class ExternalServicesProperties(
-    val cryptoService: ServiceUrl = ServiceUrl()
+    val ldCryptoService: ServiceUrl = ServiceUrl(),
+    val ldTransactionService: ServiceUrl = ServiceUrl(),
 ) {
 
     data class ServiceUrl(

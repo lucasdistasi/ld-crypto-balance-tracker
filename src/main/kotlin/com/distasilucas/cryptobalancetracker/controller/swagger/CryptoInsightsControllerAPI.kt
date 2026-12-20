@@ -129,6 +129,8 @@ interface CryptoInsightsControllerAPI {
             an individual crypto. valuation is present only for partial results; valuationStatus is present only on
             affected crypto rows. An absent marker means valuation is complete/available.
             Monetary values and quantities are decimal strings.
+            Each crypto includes a historicalSummary in USD when transaction metrics are available; it is null when no
+            transaction history or a valid current USD price is unavailable, or ld-transaction-service cannot be reached.
         """,
     )
     @ApiResponse(
@@ -164,6 +166,18 @@ interface CryptoInsightsControllerAPI {
                             "changePercentageIn24h": 2.41,
                             "changePercentageIn7d": -1.2,
                             "changePercentageIn30d": 8.73
+                          },
+                          "historicalSummary": {
+                            "averageBuySellPrice": {
+                              "averageBuyPrice": "45000",
+                              "averageSellPrice": "48000"
+                            },
+                            "historicalPnl": {
+                              "realizedNet": "500",
+                              "realizedPct": "10",
+                              "unrealizedNet": "1000",
+                              "unrealizedPct": "20"
+                            }
                           }
                         }
                       ]
@@ -200,6 +214,18 @@ interface CryptoInsightsControllerAPI {
                             "changePercentageIn24h": 2.41,
                             "changePercentageIn7d": -1.2,
                             "changePercentageIn30d": 8.73
+                          },
+                          "historicalSummary": {
+                            "averageBuySellPrice": {
+                              "averageBuyPrice": "90000",
+                              "averageSellPrice": "0"
+                            },
+                            "historicalPnl": {
+                              "realizedNet": "0",
+                              "realizedPct": "0",
+                              "unrealizedNet": "1000",
+                              "unrealizedPct": "10"
+                            }
                           }
                         },
                         {
@@ -217,6 +243,7 @@ interface CryptoInsightsControllerAPI {
                           },
                           "allocationPercentage": null,
                           "priceChange": null,
+                          "historicalSummary": null,
                           "valuationStatus": "UNAVAILABLE"
                         }
                       ]

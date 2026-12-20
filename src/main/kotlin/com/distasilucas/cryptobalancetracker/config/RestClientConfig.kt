@@ -12,7 +12,13 @@ class RestClientConfig(
 
     @Bean
     fun cryptoServiceRestClient(): RestClient = RestClient.builder()
-        .baseUrl(externalServicesProperties.cryptoService.url)
+        .baseUrl(externalServicesProperties.ldCryptoService.url)
+        .requestFactory(requestFactory())
+        .build()
+
+    @Bean
+    fun transactionServiceRestClient(): RestClient = RestClient.builder()
+        .baseUrl(externalServicesProperties.ldTransactionService.url)
         .requestFactory(requestFactory())
         .build()
 
