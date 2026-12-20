@@ -9,6 +9,9 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesRespons
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoHistoricalAverageBuySellPriceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoHistoricalPnlResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoHistoricalSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
@@ -132,6 +135,18 @@ class CryptoInsightsControllerMvcTest {
                     balances = CryptoInsightUsdValueResponse(BigDecimal("10000")),
                     allocationPercentage = 100.0,
                     priceChange = AllCryptoPriceChangeResponse(2.41, -1.2, 8.73),
+                    historicalSummary = CryptoHistoricalSummaryResponse(
+                        averageBuySellPrice = CryptoHistoricalAverageBuySellPriceResponse(
+                            BigDecimal("95000.000"),
+                            BigDecimal("100000"),
+                        ),
+                        historicalPnl = CryptoHistoricalPnlResponse(
+                            BigDecimal("500.00"),
+                            BigDecimal("5"),
+                            BigDecimal("1000"),
+                            BigDecimal("10.00"),
+                        ),
+                    ),
                     valuationStatus = null,
                 ),
                 AllCryptoInsightResponse(
@@ -144,6 +159,7 @@ class CryptoInsightsControllerMvcTest {
                     balances = CryptoInsightUsdValueResponse(null),
                     allocationPercentage = null,
                     priceChange = null,
+                    historicalSummary = null,
                     valuationStatus = CryptoValuationStatus.UNAVAILABLE,
                 ),
             ),
@@ -176,6 +192,18 @@ class CryptoInsightsControllerMvcTest {
                     "changePercentageIn24h": 2.41,
                     "changePercentageIn7d": -1.2,
                     "changePercentageIn30d": 8.73
+                  },
+                  "historicalSummary": {
+                    "averageBuySellPrice": {
+                      "averageBuyPrice": "95000",
+                      "averageSellPrice": "100000"
+                    },
+                    "historicalPnl": {
+                      "realizedNet": "500",
+                      "realizedPct": "5",
+                      "unrealizedNet": "1000",
+                      "unrealizedPct": "10"
+                    }
                   }
                 },
                 {
@@ -193,6 +221,7 @@ class CryptoInsightsControllerMvcTest {
                   },
                   "allocationPercentage": null,
                   "priceChange": null,
+                  "historicalSummary": null,
                   "valuationStatus": "UNAVAILABLE"
                 }
               ]
@@ -224,6 +253,7 @@ class CryptoInsightsControllerMvcTest {
                     balances = CryptoInsightUsdValueResponse(BigDecimal("10")),
                     allocationPercentage = 100.0,
                     priceChange = AllCryptoPriceChangeResponse(1.0, 2.0, 3.0),
+                    historicalSummary = null,
                     valuationStatus = null,
                 ),
             ),
@@ -252,7 +282,8 @@ class CryptoInsightsControllerMvcTest {
                     "changePercentageIn24h": 1.0,
                     "changePercentageIn7d": 2.0,
                     "changePercentageIn30d": 3.0
-                  }
+                  },
+                  "historicalSummary": null
                 }
               ]
             }

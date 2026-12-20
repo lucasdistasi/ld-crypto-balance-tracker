@@ -70,6 +70,12 @@ data class AllCryptoInsightResponse(
     @field:Schema(description = "Available 24-hour, 7-day, and 30-day price changes; null when metadata is unavailable", nullable = true)
     val priceChange: AllCryptoPriceChangeResponse?,
 
+    @field:Schema(
+        description = "Historical average prices and PnL in USD; null when no summary is available",
+        nullable = true,
+    )
+    val historicalSummary: CryptoHistoricalSummaryResponse? = null,
+
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @field:Schema(
         description = "Present as UNAVAILABLE when this crypto could not be valued; absent when available",

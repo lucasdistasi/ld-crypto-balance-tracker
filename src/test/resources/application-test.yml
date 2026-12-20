@@ -26,6 +26,8 @@ management:
 external:
   ld-crypto-service:
     url: http://localhost:8081
+  ld-transaction-service:
+    url: http://localhost:8042
 
 app:
   redis:

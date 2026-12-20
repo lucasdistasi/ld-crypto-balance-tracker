@@ -5,6 +5,10 @@ import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
+import com.distasilucas.cryptobalancetracker.model.external.transaction.CryptoSnapshotRequest
+import com.distasilucas.cryptobalancetracker.model.external.transaction.HistoricalAverageBuySellPriceResponse
+import com.distasilucas.cryptobalancetracker.model.external.transaction.HistoricalCryptoSummaryResponse
+import com.distasilucas.cryptobalancetracker.model.external.transaction.HistoricalPnlResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoPriceChangeResponse
@@ -14,6 +18,9 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBa
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionOthersResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoHistoricalAverageBuySellPriceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoHistoricalPnlResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoHistoricalSummaryResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
@@ -26,6 +33,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformsOther
 import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
+import com.distasilucas.cryptobalancetracker.service.external.TransactionServiceClient
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -41,6 +49,7 @@ class CryptoInsightsServiceTest {
 
     private val cryptoHoldingRepositoryMock = mockk<CryptoHoldingRepository>()
     private val cryptoServiceMock = mockk<CryptoService>()
+    private val transactionServiceClientMock = mockk<TransactionServiceClient>()
     private val cryptoInsightsSupport = CryptoInsightsSupport(cryptoServiceMock)
     private val platform = PlatformEntity(
         UUID.fromString("123e4567-e89b-12d3-a456-426614174000"),
@@ -51,6 +60,7 @@ class CryptoInsightsServiceTest {
         cryptoHoldingRepositoryMock,
         cryptoServiceMock,
         cryptoInsightsSupport,
+        transactionServiceClientMock,
     )
 
     @Test
@@ -179,6 +189,18 @@ class CryptoInsightsServiceTest {
                 ),
             crypto("zero-price", "ZERO", BigDecimal("0")).copy(name = "Zero Price"),
         )
+        every {
+            transactionServiceClientMock.retrieveHistoricalSummary(any())
+        } returns mapOf(
+            "bitcoin" to HistoricalCryptoSummaryResponse(
+                averageBuySellPrice = HistoricalAverageBuySellPriceResponse("95000", "100000"),
+                historicalPnl = HistoricalPnlResponse("125.50", "5", "1000.000", "3.25"),
+            ),
+            "ethereum" to HistoricalCryptoSummaryResponse(
+                averageBuySellPrice = HistoricalAverageBuySellPriceResponse("2500", "2800"),
+                historicalPnl = HistoricalPnlResponse("600", "12", "400", "8"),
+            ),
+        )
 
         val result = cryptoInsightsService.retrieveAllCryptoInsights()
 
@@ -197,6 +219,18 @@ class CryptoInsightsServiceTest {
                         balances = CryptoInsightUsdValueResponse(BigDecimal("30000.0")),
                         allocationPercentage = 80.0,
                         priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
+                        historicalSummary = CryptoHistoricalSummaryResponse(
+                            averageBuySellPrice = CryptoHistoricalAverageBuySellPriceResponse(
+                                BigDecimal("95000"),
+                                BigDecimal("100000"),
+                            ),
+                            historicalPnl = CryptoHistoricalPnlResponse(
+                                BigDecimal("125.50"),
+                                BigDecimal("5"),
+                                BigDecimal("1000.000"),
+                                BigDecimal("3.25"),
+                            ),
+                        ),
                         valuationStatus = null,
                     ),
                     AllCryptoInsightResponse(
@@ -209,6 +243,18 @@ class CryptoInsightsServiceTest {
                         balances = CryptoInsightUsdValueResponse(BigDecimal("6000")),
                         allocationPercentage = 16.0,
                         priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
+                        historicalSummary = CryptoHistoricalSummaryResponse(
+                            averageBuySellPrice = CryptoHistoricalAverageBuySellPriceResponse(
+                                BigDecimal("2500"),
+                                BigDecimal("2800"),
+                            ),
+                            historicalPnl = CryptoHistoricalPnlResponse(
+                                BigDecimal("600"),
+                                BigDecimal("12"),
+                                BigDecimal("400"),
+                                BigDecimal("8"),
+                            ),
+                        ),
                         valuationStatus = null,
                     ),
                     AllCryptoInsightResponse(
@@ -221,6 +267,7 @@ class CryptoInsightsServiceTest {
                         balances = CryptoInsightUsdValueResponse(BigDecimal("1500")),
                         allocationPercentage = 4.0,
                         priceChange = AllCryptoPriceChangeResponse(0.0, 0.0, 0.0),
+                        historicalSummary = null,
                         valuationStatus = null,
                     ),
                     AllCryptoInsightResponse(
@@ -262,6 +309,15 @@ class CryptoInsightsServiceTest {
                 ),
             ),
         )
+        verify(exactly = 1) {
+            transactionServiceClientMock.retrieveHistoricalSummary(
+                mapOf(
+                    "bitcoin" to CryptoSnapshotRequest(BigDecimal("100000"), BigDecimal("0.3")),
+                    "ethereum" to CryptoSnapshotRequest(BigDecimal("3000"), BigDecimal("2")),
+                    "tether" to CryptoSnapshotRequest(BigDecimal("1"), BigDecimal("1500")),
+                ),
+            )
+        }
         verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(cryptoIds) }
     }
 

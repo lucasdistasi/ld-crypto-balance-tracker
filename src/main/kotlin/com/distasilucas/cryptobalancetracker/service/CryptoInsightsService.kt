@@ -6,7 +6,9 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
+import com.distasilucas.cryptobalancetracker.mapper.toResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
+import com.distasilucas.cryptobalancetracker.model.external.transaction.CryptoSnapshotRequest
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoPriceChangeResponse
@@ -29,6 +31,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatu
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptosResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
+import com.distasilucas.cryptobalancetracker.service.external.TransactionServiceClient
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.http.HttpStatus
@@ -73,6 +76,7 @@ class CryptoInsightsService(
     private val cryptoHoldingRepository: CryptoHoldingRepository,
     private val cryptoService: CryptoService,
     private val insightsSupport: CryptoInsightsSupport,
+    private val transactionServiceClient: TransactionServiceClient,
 ) {
 
     private val log = KotlinLogging.logger("CryptoInsightsService")
@@ -123,12 +127,12 @@ class CryptoInsightsService(
             )
         }
 
-        val cryptosById = cryptoService.retrieveAllByIds(holdingsByCryptoId.keys)
+        val cryptosMap = cryptoService.retrieveAllByIds(holdingsByCryptoId.keys)
             .associateBy(CryptoResponse::coingeckoId)
 
         val aggregatedCryptos = holdingsByCryptoId.map { [coingeckoId, holdings] ->
             val quantity = holdings.sumOf(CryptoHoldingEntity::holding)
-            val crypto = cryptosById[coingeckoId]
+            val crypto = cryptosMap[coingeckoId]
 
             if (crypto == null) {
                 log.warn {
@@ -168,6 +172,12 @@ class CryptoInsightsService(
                 .thenBy { it.crypto?.name.orEmpty() }
                 .thenBy(AggregatedCryptoInsight::coingeckoId)
         )
+        val cryptosSnapshotMap = aggregatedCryptos.mapNotNull { crypto ->
+            val currentPrice = crypto.usdPrice ?: return@mapNotNull null
+            crypto.coingeckoId to CryptoSnapshotRequest(currentPrice, crypto.quantity)
+        }.toMap()
+        val historicalSummariesByCryptoId = transactionServiceClient.retrieveHistoricalSummary(cryptosSnapshotMap)
+            .mapValues { [_, summary] -> summary.toResponse() }
 
         return AllCryptoInsightsResponse(
             balances = CryptoInsightsBalanceResponse(
@@ -206,6 +216,7 @@ class CryptoInsightsService(
                             changePercentageIn30d = it.priceChange.changePercentageIn30d,
                         )
                     },
+                    historicalSummary = historicalSummariesByCryptoId[aggregatedCrypto.coingeckoId],
                     valuationStatus = if (usdBalance == null) CryptoValuationStatus.UNAVAILABLE else null,
                 )
             },

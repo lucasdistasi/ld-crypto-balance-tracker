@@ -19,6 +19,7 @@ import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
+import com.distasilucas.cryptobalancetracker.service.external.TransactionServiceClient
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.every
 import io.mockk.verify
@@ -52,6 +53,9 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
 
     @MockkBean
     private lateinit var cryptoHoldingRepositoryMock: CryptoHoldingRepository
+
+    @MockkBean
+    private lateinit var transactionServiceClientMock: TransactionServiceClient
 
     @AfterEach
     fun clearCache() {
@@ -230,6 +234,7 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
             listOf(updatedHolding),
         )
         every { cryptoServiceMock.retrieveAllByIds(setOf("tether")) } returns listOf(crypto)
+        every { transactionServiceClientMock.retrieveHistoricalSummary(any()) } returns emptyMap()
 
         val original = cryptoInsightsService.retrieveAllCryptoInsights()
         assertThat(cryptoInsightsService.retrieveAllCryptoInsights()).isEqualTo(original)
