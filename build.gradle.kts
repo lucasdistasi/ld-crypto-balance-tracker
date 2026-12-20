@@ -5,14 +5,14 @@ val ioMockkVersion = "1.14.13"
 val jacocoVersion = "0.8.16"
 val ninjaSquadVersion = "5.0.1"
 val shedlockVersion = "7.12.0"
-val springDocVersion = "3.2.1"
+val springDocVersion = "3.3.0"
 
 plugins {
 	id("com.adarshr.test-logger") version "4.0.0"
 	id("io.spring.dependency-management") version "1.1.7"
 	id("jacoco")
-	id("org.graalvm.buildtools.native") version "1.1.20"
-	id("org.hibernate.orm") version "7.4.17.Final"
+	id("org.graalvm.buildtools.native") version "1.1.21"
+	id("org.hibernate.orm") version "7.4.18.Final"
 	id("org.springframework.boot") version "4.2.0"
 	kotlin("jvm") version "2.5.0"
 	kotlin("plugin.jpa") version "2.5.0"
