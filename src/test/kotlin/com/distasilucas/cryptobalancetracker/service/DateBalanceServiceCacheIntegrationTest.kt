@@ -35,10 +35,10 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
     private lateinit var clock: Clock
 
     @MockkBean
-    private lateinit var cryptoHoldingRepository: CryptoHoldingRepository
+    private lateinit var cryptoHoldingRepositoryMock: CryptoHoldingRepository
 
     @MockkBean
-    private lateinit var dateBalanceRepository: DateBalanceRepository
+    private lateinit var dateBalanceRepositoryMock: DateBalanceRepository
 
     @AfterEach
     fun clearCache() {
@@ -51,13 +51,13 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
     fun `should not cache a missing balance summary`() {
         val today = LocalDate.now(clock)
 
-        every { dateBalanceRepository.findByDate(today) } returns null
-        every { cryptoHoldingRepository.findAll() } returns emptyList()
+        every { dateBalanceRepositoryMock.findByDate(today) } returns null
+        every { cryptoHoldingRepositoryMock.findAll() } returns emptyList()
 
         assertThat(dateBalanceService.retrieveBalanceSummary()).isNull()
         assertThat(dateBalanceService.retrieveBalanceSummary()).isNull()
-        verify(exactly = 2) { dateBalanceRepository.findByDate(today) }
-        verify(exactly = 2) { cryptoHoldingRepository.findAll() }
+        verify(exactly = 2) { dateBalanceRepositoryMock.findByDate(today) }
+        verify(exactly = 2) { cryptoHoldingRepositoryMock.findAll() }
     }
 
     @Test
@@ -68,27 +68,27 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         val updatedTodayBalance = DateBalanceEntity(date = today, balance = BigDecimal("200"))
         val yesterdayBalance = DateBalanceEntity(date = yesterday, balance = BigDecimal("50"))
 
-        every { dateBalanceRepository.findByDate(today) } returnsMany listOf(initialTodayBalance, updatedTodayBalance)
-        every { dateBalanceRepository.findByDate(yesterday) } returns yesterdayBalance
+        every { dateBalanceRepositoryMock.findByDate(today) } returnsMany listOf(initialTodayBalance, updatedTodayBalance)
+        every { dateBalanceRepositoryMock.findByDate(yesterday) } returns yesterdayBalance
 
         val initialResult = requireNotNull(dateBalanceService.retrieveBalanceSummary())
         val cachedResult = requireNotNull(dateBalanceService.retrieveBalanceSummary())
 
         assertThat(cachedResult).isEqualTo(initialResult)
         assertThat(initialResult.balance).isEqualTo("100")
-        verify(exactly = 1) { dateBalanceRepository.findByDate(today) }
-        verify(exactly = 1) { dateBalanceRepository.findByDate(yesterday) }
+        verify(exactly = 1) { dateBalanceRepositoryMock.findByDate(today) }
+        verify(exactly = 1) { dateBalanceRepositoryMock.findByDate(yesterday) }
 
-        every { cryptoHoldingRepository.findAll() } returns emptyList()
-        justRun { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
+        every { cryptoHoldingRepositoryMock.findAll() } returns emptyList()
+        justRun { dateBalanceRepositoryMock.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
 
         dateBalanceService.upsertTodayBalance()
         val refreshedResult = requireNotNull(dateBalanceService.retrieveBalanceSummary())
 
         assertThat(refreshedResult.balance).isEqualTo("200")
         assertThat(refreshedResult.netChange24h).isEqualTo("150")
-        verify(exactly = 2) { dateBalanceRepository.findByDate(today) }
-        verify(exactly = 2) { dateBalanceRepository.findByDate(yesterday) }
+        verify(exactly = 2) { dateBalanceRepositoryMock.findByDate(today) }
+        verify(exactly = 2) { dateBalanceRepositoryMock.findByDate(yesterday) }
     }
 
     @Test
@@ -99,7 +99,7 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         val updatedTodayBalance = DateBalanceEntity(date = today, balance = BigDecimal("200"))
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(any())
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(any())
         } returnsMany listOf(
             listOf(previousDayBalance, initialTodayBalance),
             listOf(previousDayBalance, updatedTodayBalance),
@@ -110,17 +110,17 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
 
         assertThat(cachedResult).isEqualTo(initialResult)
         assertThat(initialResult.balances.last().balance).isEqualTo("150")
-        verify(exactly = 1) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
+        verify(exactly = 1) { dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(any()) }
 
-        every { cryptoHoldingRepository.findAll() } returns emptyList()
-        justRun { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
+        every { cryptoHoldingRepositoryMock.findAll() } returns emptyList()
+        justRun { dateBalanceRepositoryMock.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
 
         dateBalanceService.upsertTodayBalance()
         val refreshedResult = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
 
         assertThat(refreshedResult.balances.last().balance).isEqualTo("200")
-        verify(exactly = 2) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
-        verify(exactly = 1) { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
+        verify(exactly = 2) { dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(any()) }
+        verify(exactly = 1) { dateBalanceRepositoryMock.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
     }
 
     @Test
@@ -137,7 +137,7 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
         )
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(any())
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(any())
         } returnsMany listOf(initialBalances, initialBalances, updatedBalances, updatedBalances)
 
         val initialUsdHistory = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
@@ -155,16 +155,16 @@ class DateBalanceServiceCacheIntegrationTest : AbstractIntegrationTest() {
                 absoluteChange = BigDecimal("0.005"),
             ),
         )
-        verify(exactly = 2) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
+        verify(exactly = 2) { dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(any()) }
 
-        every { cryptoHoldingRepository.findAll() } returns emptyList()
-        justRun { dateBalanceRepository.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
+        every { cryptoHoldingRepositoryMock.findAll() } returns emptyList()
+        justRun { dateBalanceRepositoryMock.upsert(any(), today, BigDecimal.ZERO, BigDecimal.ZERO) }
         dateBalanceService.upsertTodayBalance()
 
         assertThat(dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY).absoluteChange)
             .isEqualTo("100")
         assertThat(dateBalanceService.retrieveBtcDatesBalance(DateRange.LAST_DAY).absoluteChange)
             .isEqualTo("0.01")
-        verify(exactly = 4) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
+        verify(exactly = 4) { dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(any()) }
     }
 }

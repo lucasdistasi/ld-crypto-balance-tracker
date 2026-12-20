@@ -39,14 +39,14 @@ private val ETHEREUM_BTC_PRICE = BigDecimal("0.05")
 class DateBalanceServiceTest {
 
     private val clock = Clock.fixed(Instant.parse("2026-12-02T12:00:00Z"), ZoneOffset.UTC)
-    private val cryptoHoldingRepository = mockk<CryptoHoldingRepository>()
-    private val cryptoService = mockk<CryptoService>()
-    private val dateBalanceRepository = mockk<DateBalanceRepository>()
+    private val cryptoHoldingRepositoryMock = mockk<CryptoHoldingRepository>()
+    private val cryptoServiceMock = mockk<CryptoService>()
+    private val dateBalanceRepositoryMock = mockk<DateBalanceRepository>()
     private val dateBalanceService = DateBalanceService(
         clock,
-        cryptoHoldingRepository,
-        cryptoService,
-        dateBalanceRepository,
+        cryptoHoldingRepositoryMock,
+        cryptoServiceMock,
+        dateBalanceRepositoryMock,
     )
 
     @Test
@@ -55,10 +55,10 @@ class DateBalanceServiceTest {
         val yesterday = today.minusDays(1)
 
         every {
-            dateBalanceRepository.findByDate(today)
+            dateBalanceRepositoryMock.findByDate(today)
         } returns DateBalanceEntity(date = today, balance = BigDecimal("200"))
         every {
-            dateBalanceRepository.findByDate(yesterday)
+            dateBalanceRepositoryMock.findByDate(yesterday)
         } returns DateBalanceEntity(date = yesterday, balance = BigDecimal("150"))
 
         val result = dateBalanceService.retrieveBalanceSummary()
@@ -71,10 +71,10 @@ class DateBalanceServiceTest {
             ),
         )
         verifySequence {
-            dateBalanceRepository.findByDate(today)
-            dateBalanceRepository.findByDate(yesterday)
+            dateBalanceRepositoryMock.findByDate(today)
+            dateBalanceRepositoryMock.findByDate(yesterday)
         }
-        verify(exactly = 0) { cryptoHoldingRepository.findAll() }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.findAll() }
     }
 
     @Test
@@ -82,11 +82,11 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
         val yesterday = today.minusDays(1)
 
-        every { dateBalanceRepository.findByDate(today) } returns null
-        every { cryptoHoldingRepository.findAll() } returns listOf(holding("bitcoin", 1L, "0.5", "BINANCE"))
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse("bitcoin", BITCOIN_USD_PRICE))
+        every { dateBalanceRepositoryMock.findByDate(today) } returns null
+        every { cryptoHoldingRepositoryMock.findAll() } returns listOf(holding("bitcoin", 1L, "0.5", "BINANCE"))
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse("bitcoin", BITCOIN_USD_PRICE))
         every {
-            dateBalanceRepository.findByDate(yesterday)
+            dateBalanceRepositoryMock.findByDate(yesterday)
         } returns DateBalanceEntity(date = yesterday, balance = BigDecimal("15000"))
 
         val result = requireNotNull(dateBalanceService.retrieveBalanceSummary())
@@ -95,10 +95,10 @@ class DateBalanceServiceTest {
         assertThat(result.netChange24h).isEqualByComparingTo(BigDecimal("5000"))
         assertThat(result.percentChange24h).isEqualTo(33.33)
         verifySequence {
-            dateBalanceRepository.findByDate(today)
-            cryptoHoldingRepository.findAll()
-            cryptoService.retrieveAllByIds(setOf("bitcoin"))
-            dateBalanceRepository.findByDate(yesterday)
+            dateBalanceRepositoryMock.findByDate(today)
+            cryptoHoldingRepositoryMock.findAll()
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin"))
+            dateBalanceRepositoryMock.findByDate(yesterday)
         }
     }
 
@@ -108,9 +108,9 @@ class DateBalanceServiceTest {
         val yesterday = today.minusDays(1)
 
         every {
-            dateBalanceRepository.findByDate(today)
+            dateBalanceRepositoryMock.findByDate(today)
         } returns DateBalanceEntity(date = today, balance = BigDecimal("123.45"))
-        every { dateBalanceRepository.findByDate(yesterday) } returns null
+        every { dateBalanceRepositoryMock.findByDate(yesterday) } returns null
 
         val result = dateBalanceService.retrieveBalanceSummary()
 
@@ -127,14 +127,14 @@ class DateBalanceServiceTest {
     fun `should return no balance summary when there is no current history or holdings`() {
         val today = LocalDate.now(clock)
 
-        every { dateBalanceRepository.findByDate(today) } returns null
-        every { cryptoHoldingRepository.findAll() } returns emptyList()
+        every { dateBalanceRepositoryMock.findByDate(today) } returns null
+        every { cryptoHoldingRepositoryMock.findAll() } returns emptyList()
 
         val result = dateBalanceService.retrieveBalanceSummary()
 
         assertThat(result).isNull()
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
-        verify(exactly = 0) { dateBalanceRepository.findByDate(today.minusDays(1)) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
+        verify(exactly = 0) { dateBalanceRepositoryMock.findByDate(today.minusDays(1)) }
     }
 
     @Test
@@ -147,15 +147,15 @@ class DateBalanceServiceTest {
         val idSlot = slot<UUID>()
         val today = LocalDate.now(clock)
 
-        every { cryptoHoldingRepository.findAll() } returns holdings
+        every { cryptoHoldingRepositoryMock.findAll() } returns holdings
         every {
-            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum"))
         } returns listOf(
             cryptoResponse("bitcoin", BITCOIN_USD_PRICE, BITCOIN_BTC_PRICE),
             cryptoResponse("ethereum", ETHEREUM_USD_PRICE, ETHEREUM_BTC_PRICE),
         )
         justRun {
-            dateBalanceRepository.upsert(
+            dateBalanceRepositoryMock.upsert(
                 capture(idSlot),
                 today,
                 match { it.compareTo(BigDecimal("34000")) == 0 },
@@ -166,10 +166,10 @@ class DateBalanceServiceTest {
         dateBalanceService.upsertTodayBalance()
 
         assertThat(idSlot.captured).isNotNull
-        verify(exactly = 1) { cryptoHoldingRepository.findAll() }
-        verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum")) }
+        verify(exactly = 1) { cryptoHoldingRepositoryMock.findAll() }
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum")) }
         verify(exactly = 1) {
-            dateBalanceRepository.upsert(
+            dateBalanceRepositoryMock.upsert(
                 idSlot.captured,
                 today,
                 match { it.compareTo(BigDecimal("34000")) == 0 },
@@ -183,16 +183,16 @@ class DateBalanceServiceTest {
         val idSlot = slot<UUID>()
         val today = LocalDate.now(clock)
 
-        every { cryptoHoldingRepository.findAll() } returns emptyList()
+        every { cryptoHoldingRepositoryMock.findAll() } returns emptyList()
         justRun {
-            dateBalanceRepository.upsert(capture(idSlot), today, BigDecimal.ZERO, BigDecimal.ZERO)
+            dateBalanceRepositoryMock.upsert(capture(idSlot), today, BigDecimal.ZERO, BigDecimal.ZERO)
         }
 
         dateBalanceService.upsertTodayBalance()
 
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
         verify(exactly = 1) {
-            dateBalanceRepository.upsert(idSlot.captured, today, BigDecimal.ZERO, BigDecimal.ZERO)
+            dateBalanceRepositoryMock.upsert(idSlot.captured, today, BigDecimal.ZERO, BigDecimal.ZERO)
         }
     }
 
@@ -202,16 +202,16 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
 
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("bitcoin", 1L, "1", "BINANCE"),
             holding("ethereum", 1027L, "2", "BINANCE"),
         )
         every {
-            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum"))
         } returns listOf(cryptoResponse("bitcoin", BITCOIN_USD_PRICE))
         justRun {
-            dateBalanceRepository.upsert(
+            dateBalanceRepositoryMock.upsert(
                 capture(idSlot),
                 today,
                 match { it.compareTo(BigDecimal("40000")) == 0 },
@@ -223,7 +223,7 @@ class DateBalanceServiceTest {
 
         assertThat(idSlot.captured).isNotNull
         verify(exactly = 1) {
-            dateBalanceRepository.upsert(
+            dateBalanceRepositoryMock.upsert(
                 idSlot.captured,
                 today,
                 match { it.compareTo(BigDecimal("40000")) == 0 },
@@ -238,19 +238,19 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
 
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("bitcoin", 1L, "1", "BINANCE"),
             holding("ethereum", 1027L, "2", "BINANCE"),
         )
         every {
-            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum"))
         } returns listOf(
             cryptoResponse("bitcoin", BITCOIN_USD_PRICE, BITCOIN_BTC_PRICE),
             cryptoResponse("ethereum", ETHEREUM_USD_PRICE, BigDecimal.ZERO),
         )
         justRun {
-            dateBalanceRepository.upsert(
+            dateBalanceRepositoryMock.upsert(
                 capture(idSlot),
                 today,
                 match { it.compareTo(BigDecimal("44000")) == 0 },
@@ -261,7 +261,7 @@ class DateBalanceServiceTest {
         dateBalanceService.upsertTodayBalance()
 
         verify(exactly = 1) {
-            dateBalanceRepository.upsert(
+            dateBalanceRepositoryMock.upsert(
                 idSlot.captured,
                 today,
                 match { it.compareTo(BigDecimal("44000")) == 0 },
@@ -276,13 +276,13 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
 
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(holding("ethereum", 1027L, "0.0000003", "BINANCE"))
         every {
-            cryptoService.retrieveAllByIds(setOf("ethereum"))
+            cryptoServiceMock.retrieveAllByIds(setOf("ethereum"))
         } returns listOf(cryptoResponse("ethereum", ETHEREUM_USD_PRICE, ETHEREUM_BTC_PRICE))
         justRun {
-            dateBalanceRepository.upsert(
+            dateBalanceRepositoryMock.upsert(
                 capture(idSlot),
                 today,
                 match { it.compareTo(BigDecimal("0.0006")) == 0 },
@@ -293,7 +293,7 @@ class DateBalanceServiceTest {
         dateBalanceService.upsertTodayBalance()
 
         verify(exactly = 1) {
-            dateBalanceRepository.upsert(
+            dateBalanceRepositoryMock.upsert(
                 idSlot.captured,
                 today,
                 match { it.compareTo(BigDecimal("0.0006")) == 0 },
@@ -313,7 +313,7 @@ class DateBalanceServiceTest {
         val sampleDatesSlot = slot<List<LocalDate>>()
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(capture(sampleDatesSlot))
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(capture(sampleDatesSlot))
         } returns balances
 
         val result = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
@@ -330,7 +330,7 @@ class DateBalanceServiceTest {
         )
         assertThat(sampleDatesSlot.captured).containsExactly(yesterday, today)
         verify(exactly = 1) {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(yesterday, today))
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(listOf(yesterday, today))
         }
     }
 
@@ -342,7 +342,7 @@ class DateBalanceServiceTest {
         val sampleDatesSlot = slot<List<LocalDate>>()
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(capture(sampleDatesSlot))
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(capture(sampleDatesSlot))
         } returns listOf(
             DateBalanceEntity(date = start, balance = BigDecimal("100"), btcBalance = BigDecimal("0.0035")),
             DateBalanceEntity(date = unavailableDate, balance = BigDecimal("110"), btcBalance = null),
@@ -364,7 +364,7 @@ class DateBalanceServiceTest {
         )
         assertThat(sampleDatesSlot.captured).hasSize(DateRange.ONE_WEEK.targetPoints)
         verify(exactly = 1) {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(sampleDatesSlot.captured)
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(sampleDatesSlot.captured)
         }
     }
 
@@ -374,7 +374,7 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(yesterday, today))
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(listOf(yesterday, today))
         } returns listOf(
             DateBalanceEntity(date = yesterday, balance = BigDecimal("100"), btcBalance = null),
             DateBalanceEntity(date = today, balance = BigDecimal("150"), btcBalance = BigDecimal("0.01")),
@@ -395,7 +395,7 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
         } returns emptyList()
 
         val result = dateBalanceService.retrieveBtcDatesBalance(DateRange.LAST_DAY)
@@ -408,7 +408,7 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
         } returns emptyList()
 
         val result = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
@@ -421,7 +421,7 @@ class DateBalanceServiceTest {
             ),
         )
         verify(exactly = 1) {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
         }
     }
 
@@ -430,7 +430,7 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(listOf(today.minusDays(1), today))
         } returns listOf(DateBalanceEntity(date = today, balance = BigDecimal("100")))
 
         val result = dateBalanceService.retrieveDatesBalance(DateRange.LAST_DAY)
@@ -455,7 +455,7 @@ class DateBalanceServiceTest {
         val sampleDatesSlot = slot<List<LocalDate>>()
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(capture(sampleDatesSlot))
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(capture(sampleDatesSlot))
         } answers {
             listOf(
                 DateBalanceEntity(date = sampleDatesSlot.captured.first(), balance = BigDecimal("100")),
@@ -478,8 +478,8 @@ class DateBalanceServiceTest {
     fun `should return empty historical response when ALL has fewer than two dates`() {
         val balance = DateBalanceEntity(date = LocalDate.now(clock), balance = BigDecimal("100"))
 
-        every { dateBalanceRepository.findFirstByOrderByDateAsc() } returns balance
-        every { dateBalanceRepository.findFirstByOrderByDateDesc() } returns balance
+        every { dateBalanceRepositoryMock.findFirstByOrderByDateAsc() } returns balance
+        every { dateBalanceRepositoryMock.findFirstByOrderByDateDesc() } returns balance
 
         val result = dateBalanceService.retrieveDatesBalance(DateRange.ALL)
 
@@ -490,7 +490,7 @@ class DateBalanceServiceTest {
                 absoluteChange = BigDecimal.ZERO,
             ),
         )
-        verify(exactly = 0) { dateBalanceRepository.findAllByDateInOrderByDateAsc(any()) }
+        verify(exactly = 0) { dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(any()) }
     }
 
     @Test
@@ -499,7 +499,7 @@ class DateBalanceServiceTest {
         val today = LocalDate.now(clock)
 
         every {
-            dateBalanceRepository.findAllByDateInOrderByDateAsc(listOf(yesterday, today))
+            dateBalanceRepositoryMock.findAllByDateInOrderByDateAsc(listOf(yesterday, today))
         } returns listOf(
             DateBalanceEntity(date = yesterday, balance = BigDecimal.ZERO),
             DateBalanceEntity(date = today, balance = BigDecimal("12.34")),

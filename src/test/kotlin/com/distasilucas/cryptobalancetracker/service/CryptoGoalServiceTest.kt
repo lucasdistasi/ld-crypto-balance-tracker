@@ -31,13 +31,13 @@ import java.util.UUID
 
 class CryptoGoalServiceTest {
 
-    private val cryptoGoalRepository = mockk<CryptoGoalRepository>()
-    private val cryptoHoldingRepository = mockk<CryptoHoldingRepository>()
-    private val cryptoService = mockk<CryptoService>()
+    private val cryptoGoalRepositoryMock = mockk<CryptoGoalRepository>()
+    private val cryptoHoldingRepositoryMock = mockk<CryptoHoldingRepository>()
+    private val cryptoServiceMock = mockk<CryptoService>()
     private val cryptoGoalService = CryptoGoalService(
-        cryptoGoalRepository,
-        cryptoHoldingRepository,
-        cryptoService,
+        cryptoGoalRepositoryMock,
+        cryptoHoldingRepositoryMock,
+        cryptoServiceMock,
     )
 
     private val command = CreateCryptoGoalCommand("bitcoin", 1L, BigDecimal("0.33"))
@@ -46,11 +46,11 @@ class CryptoGoalServiceTest {
     fun `should create goal and calculate current progress and remaining USD value`() {
         val savedGoal = slot<CryptoGoalEntity>()
 
-        every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("60000"))
-        every { cryptoService.saveCrypto("bitcoin", 1L) } returns Unit
-        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.11")
-        every { cryptoGoalRepository.save(capture(savedGoal)) } answers { firstArg() }
+        every { cryptoGoalRepositoryMock.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
+        every { cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("60000"))
+        every { cryptoServiceMock.saveCrypto("bitcoin", 1L) } returns Unit
+        every { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.11")
+        every { cryptoGoalRepositoryMock.save(capture(savedGoal)) } answers { firstArg() }
 
         val response = cryptoGoalService.saveGoal(command)
 
@@ -68,21 +68,21 @@ class CryptoGoalServiceTest {
         assertThat(savedGoal.captured.targetQuantity).isEqualByComparingTo("0.33")
 
         verifyOrder {
-            cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L)
-            cryptoService.retrieveCryptoByIds("bitcoin", 1L)
-            cryptoService.saveCrypto("bitcoin", 1L)
-            cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin")
-            cryptoGoalRepository.save(any())
+            cryptoGoalRepositoryMock.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L)
+            cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
+            cryptoServiceMock.saveCrypto("bitcoin", 1L)
+            cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId("bitcoin")
+            cryptoGoalRepositoryMock.save(any())
         }
     }
 
     @Test
     fun `should return capped completion and zero remaining values when holdings exceed target`() {
-        every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("50000"))
-        every { cryptoService.saveCrypto("bitcoin", 1L) } returns Unit
-        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("1.2")
-        every { cryptoGoalRepository.save(any()) } answers { firstArg() }
+        every { cryptoGoalRepositoryMock.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
+        every { cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("50000"))
+        every { cryptoServiceMock.saveCrypto("bitcoin", 1L) } returns Unit
+        every { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("1.2")
+        every { cryptoGoalRepositoryMock.save(any()) } answers { firstArg() }
 
         val response = cryptoGoalService.saveGoal(CreateCryptoGoalCommand("bitcoin", 1L, BigDecimal.ONE))
 
@@ -94,11 +94,11 @@ class CryptoGoalServiceTest {
 
     @Test
     fun `should not round incomplete progress up to one hundred percent`() {
-        every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("50000"))
-        every { cryptoService.saveCrypto("bitcoin", 1L) } returns Unit
-        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.999999999999999999")
-        every { cryptoGoalRepository.save(any()) } answers { firstArg() }
+        every { cryptoGoalRepositoryMock.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
+        every { cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("50000"))
+        every { cryptoServiceMock.saveCrypto("bitcoin", 1L) } returns Unit
+        every { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.999999999999999999")
+        every { cryptoGoalRepositoryMock.save(any()) } answers { firstArg() }
 
         val response = cryptoGoalService.saveGoal(CreateCryptoGoalCommand("bitcoin", 1L, BigDecimal.ONE))
 
@@ -108,11 +108,11 @@ class CryptoGoalServiceTest {
 
     @Test
     fun `should save goal with unavailable remaining value when price is not positive`() {
-        every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("0"))
-        every { cryptoService.saveCrypto("bitcoin", 1L) } returns Unit
-        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.5")
-        every { cryptoGoalRepository.save(any()) } answers { firstArg() }
+        every { cryptoGoalRepositoryMock.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
+        every { cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("0"))
+        every { cryptoServiceMock.saveCrypto("bitcoin", 1L) } returns Unit
+        every { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.5")
+        every { cryptoGoalRepositoryMock.save(any()) } answers { firstArg() }
 
         val response = cryptoGoalService.saveGoal(CreateCryptoGoalCommand("bitcoin", 1L, BigDecimal.ONE))
 
@@ -124,61 +124,61 @@ class CryptoGoalServiceTest {
 
     @Test
     fun `should reject duplicate CoinGecko ID before downstream calls`() {
-        every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns true
+        every { cryptoGoalRepositoryMock.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns true
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoGoalService.saveGoal(command)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
-        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
-        verify(exactly = 0) { cryptoService.saveCrypto(any(), any()) }
-        verify(exactly = 0) { cryptoGoalRepository.save(any()) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveCryptoByIds(any(), any()) }
+        verify(exactly = 0) { cryptoServiceMock.saveCrypto(any(), any()) }
+        verify(exactly = 0) { cryptoGoalRepositoryMock.save(any()) }
     }
 
     @Test
     fun `should reject duplicate CoinMarketCap ID before downstream calls`() {
-        every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns true
+        every { cryptoGoalRepositoryMock.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns true
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoGoalService.saveGoal(command)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.CONFLICT)
-        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
-        verify(exactly = 0) { cryptoService.saveCrypto(any(), any()) }
-        verify(exactly = 0) { cryptoGoalRepository.save(any()) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveCryptoByIds(any(), any()) }
+        verify(exactly = 0) { cryptoServiceMock.saveCrypto(any(), any()) }
+        verify(exactly = 0) { cryptoGoalRepositoryMock.save(any()) }
     }
 
     @Test
     fun `should not persist goal when crypto lookup fails`() {
-        every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
+        every { cryptoGoalRepositoryMock.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
         every {
-            cryptoService.retrieveCryptoByIds("bitcoin", 1L)
+            cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
         } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Crypto not found")
 
         assertThrows<ResponseStatusException> {
             cryptoGoalService.saveGoal(command)
         }
 
-        verify(exactly = 0) { cryptoService.saveCrypto(any(), any()) }
-        verify(exactly = 0) { cryptoGoalRepository.save(any()) }
+        verify(exactly = 0) { cryptoServiceMock.saveCrypto(any(), any()) }
+        verify(exactly = 0) { cryptoGoalRepositoryMock.save(any()) }
     }
 
     @Test
     fun `should not persist goal when saving crypto fails`() {
-        every { cryptoGoalRepository.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("60000"))
+        every { cryptoGoalRepositoryMock.existsByCoinGeckoIdOrCoinMarketCapId("bitcoin", 1L) } returns false
+        every { cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("60000"))
         every {
-            cryptoService.saveCrypto("bitcoin", 1L)
+            cryptoServiceMock.saveCrypto("bitcoin", 1L)
         } throws ResponseStatusException(HttpStatus.BAD_GATEWAY, "Crypto service unavailable")
 
         assertThrows<ResponseStatusException> {
             cryptoGoalService.saveGoal(command)
         }
 
-        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId(any()) }
-        verify(exactly = 0) { cryptoGoalRepository.save(any()) }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId(any()) }
+        verify(exactly = 0) { cryptoGoalRepositoryMock.save(any()) }
     }
 
     @Test
@@ -187,10 +187,10 @@ class CryptoGoalServiceTest {
         val existingGoal = goalEntity(goalId)
         val savedGoal = slot<CryptoGoalEntity>()
 
-        every { cryptoGoalRepository.findById(goalId) } returns Optional.of(existingGoal)
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("50000"))
-        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.5")
-        every { cryptoGoalRepository.save(capture(savedGoal)) } answers { firstArg() }
+        every { cryptoGoalRepositoryMock.findById(goalId) } returns Optional.of(existingGoal)
+        every { cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("50000"))
+        every { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.5")
+        every { cryptoGoalRepositoryMock.save(capture(savedGoal)) } answers { firstArg() }
 
         val response = cryptoGoalService.updateGoal(
             goalId,
@@ -207,10 +207,10 @@ class CryptoGoalServiceTest {
         assertThat(response.usdPriceAvailable).isTrue()
 
         verifyOrder {
-            cryptoGoalRepository.findById(goalId)
-            cryptoService.retrieveCryptoByIds("bitcoin", 1L)
-            cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin")
-            cryptoGoalRepository.save(any())
+            cryptoGoalRepositoryMock.findById(goalId)
+            cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
+            cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId("bitcoin")
+            cryptoGoalRepositoryMock.save(any())
         }
     }
 
@@ -220,10 +220,10 @@ class CryptoGoalServiceTest {
         val existingGoal = goalEntity(goalId)
         val savedGoal = slot<CryptoGoalEntity>()
 
-        every { cryptoGoalRepository.findById(goalId) } returns Optional.of(existingGoal)
-        every { cryptoService.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("0"))
-        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.5")
-        every { cryptoGoalRepository.save(capture(savedGoal)) } answers { firstArg() }
+        every { cryptoGoalRepositoryMock.findById(goalId) } returns Optional.of(existingGoal)
+        every { cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L) } returns cryptoResponse(price = BigDecimal("0"))
+        every { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.5")
+        every { cryptoGoalRepositoryMock.save(capture(savedGoal)) } answers { firstArg() }
 
         val response = cryptoGoalService.updateGoal(
             goalId,
@@ -241,9 +241,9 @@ class CryptoGoalServiceTest {
         val goalId = UUID.randomUUID()
         val existingGoal = goalEntity(goalId)
 
-        every { cryptoGoalRepository.findById(goalId) } returns Optional.of(existingGoal)
+        every { cryptoGoalRepositoryMock.findById(goalId) } returns Optional.of(existingGoal)
         every {
-            cryptoService.retrieveCryptoByIds("bitcoin", 1L)
+            cryptoServiceMock.retrieveCryptoByIds("bitcoin", 1L)
         } throws ResponseStatusException(HttpStatus.BAD_GATEWAY, "Crypto service unavailable")
 
         assertThrows<ResponseStatusException> {
@@ -254,45 +254,45 @@ class CryptoGoalServiceTest {
         }
 
         assertThat(existingGoal.targetQuantity).isEqualByComparingTo("0.33")
-        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId(any()) }
-        verify(exactly = 0) { cryptoGoalRepository.save(any()) }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId(any()) }
+        verify(exactly = 0) { cryptoGoalRepositoryMock.save(any()) }
     }
 
     @Test
     fun `should return not found when updating an unknown goal`() {
         val goalId = UUID.randomUUID()
 
-        every { cryptoGoalRepository.findById(goalId) } returns Optional.empty()
+        every { cryptoGoalRepositoryMock.findById(goalId) } returns Optional.empty()
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoGoalService.updateGoal(goalId, UpdateCryptoGoalCommand(BigDecimal("1.5")))
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
-        verify(exactly = 0) { cryptoGoalRepository.save(any()) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveCryptoByIds(any(), any()) }
+        verify(exactly = 0) { cryptoGoalRepositoryMock.save(any()) }
     }
 
     @Test
     fun `should delete a goal by ID without looking up crypto data`() {
         val goalId = UUID.randomUUID()
 
-        justRun { cryptoGoalRepository.deleteById(goalId) }
+        justRun { cryptoGoalRepositoryMock.deleteById(goalId) }
 
         cryptoGoalService.deleteGoal(goalId)
 
-        verify(exactly = 1) { cryptoGoalRepository.deleteById(goalId) }
-        verify(exactly = 0) { cryptoService.retrieveCryptoByIds(any(), any()) }
-        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId(any()) }
+        verify(exactly = 1) { cryptoGoalRepositoryMock.deleteById(goalId) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveCryptoByIds(any(), any()) }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId(any()) }
     }
 
     @Test
     fun `should retrieve goal by ID with current progress`() {
         val goalId = UUID.randomUUID()
 
-        every { cryptoGoalRepository.findById(goalId) } returns Optional.of(goalEntity(goalId))
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("60000")))
-        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.11")
+        every { cryptoGoalRepositoryMock.findById(goalId) } returns Optional.of(goalEntity(goalId))
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("60000")))
+        every { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.11")
 
         val response = cryptoGoalService.getGoalById(goalId)
 
@@ -306,9 +306,9 @@ class CryptoGoalServiceTest {
         assertThat(response.remainingValueUsd).isEqualByComparingTo("13200")
 
         verifyOrder {
-            cryptoGoalRepository.findById(goalId)
-            cryptoService.retrieveAllByIds(setOf("bitcoin"))
-            cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin")
+            cryptoGoalRepositoryMock.findById(goalId)
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin"))
+            cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId("bitcoin")
         }
     }
 
@@ -317,9 +317,9 @@ class CryptoGoalServiceTest {
     fun `should return unavailable remaining value for a non-positive price by ID`(price: String) {
         val goalId = UUID.randomUUID()
 
-        every { cryptoGoalRepository.findById(goalId) } returns Optional.of(goalEntity(goalId))
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(BigDecimal(price)))
-        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.11")
+        every { cryptoGoalRepositoryMock.findById(goalId) } returns Optional.of(goalEntity(goalId))
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(BigDecimal(price)))
+        every { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId("bitcoin") } returns BigDecimal("0.11")
 
         val response = cryptoGoalService.getGoalById(goalId)
 
@@ -333,30 +333,30 @@ class CryptoGoalServiceTest {
     fun `should return not found for an unknown goal ID without downstream calls`() {
         val goalId = UUID.randomUUID()
 
-        every { cryptoGoalRepository.findById(goalId) } returns Optional.empty()
+        every { cryptoGoalRepositoryMock.findById(goalId) } returns Optional.empty()
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoGoalService.getGoalById(goalId)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
-        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId(any()) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId(any()) }
     }
 
     @Test
     fun `should return bad gateway when goal crypto metadata is unavailable`() {
         val goalId = UUID.randomUUID()
 
-        every { cryptoGoalRepository.findById(goalId) } returns Optional.of(goalEntity(goalId))
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns emptyList()
+        every { cryptoGoalRepositoryMock.findById(goalId) } returns Optional.of(goalEntity(goalId))
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns emptyList()
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoGoalService.getGoalById(goalId)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
-        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoId(any()) }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoId(any()) }
     }
 
     @Test
@@ -365,10 +365,10 @@ class CryptoGoalServiceTest {
         val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
         val goal = goalEntity(goalId)
 
-        every { cryptoGoalRepository.findAll(pageable) } returns PageImpl(listOf(goal), pageable, 11)
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("50000")))
+        every { cryptoGoalRepositoryMock.findAll(pageable) } returns PageImpl(listOf(goal), pageable, 11)
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("50000")))
         every {
-            cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin"))
+            cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin"))
         } returns listOf(CoinGeckoIdQuantity("bitcoin", BigDecimal("0.5")))
 
         val response = cryptoGoalService.getGoals(pageable)
@@ -393,9 +393,9 @@ class CryptoGoalServiceTest {
         assertThat(goalResponse.remainingValue.usd).isEqualTo("0")
 
         verifyOrder {
-            cryptoGoalRepository.findAll(pageable)
-            cryptoService.retrieveAllByIds(setOf("bitcoin"))
-            cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin"))
+            cryptoGoalRepositoryMock.findAll(pageable)
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin"))
+            cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin"))
         }
     }
 
@@ -404,10 +404,10 @@ class CryptoGoalServiceTest {
         val goalId = UUID.randomUUID()
         val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
 
-        every { cryptoGoalRepository.findAll(pageable) } returns PageImpl(listOf(goalEntity(goalId)), pageable, 1)
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("0")))
+        every { cryptoGoalRepositoryMock.findAll(pageable) } returns PageImpl(listOf(goalEntity(goalId)), pageable, 1)
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("0")))
         every {
-            cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin"))
+            cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin"))
         } returns listOf(CoinGeckoIdQuantity("bitcoin", BigDecimal("0.11")))
 
         val response = cryptoGoalService.getGoals(pageable)
@@ -425,9 +425,9 @@ class CryptoGoalServiceTest {
         val goalId = UUID.randomUUID()
         val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
 
-        every { cryptoGoalRepository.findAll(pageable) } returns PageImpl(listOf(goalEntity(goalId)), pageable, 1)
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("50000")))
-        every { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin")) } returns emptyList()
+        every { cryptoGoalRepositoryMock.findAll(pageable) } returns PageImpl(listOf(goalEntity(goalId)), pageable, 1)
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(cryptoResponse(price = BigDecimal("50000")))
+        every { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoIds(setOf("bitcoin")) } returns emptyList()
 
         val response = cryptoGoalService.getGoals(pageable)
 
@@ -440,7 +440,7 @@ class CryptoGoalServiceTest {
     fun `should return an empty page without calling downstream services`() {
         val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
 
-        every { cryptoGoalRepository.findAll(pageable) } returns PageImpl(emptyList(), pageable, 0)
+        every { cryptoGoalRepositoryMock.findAll(pageable) } returns PageImpl(emptyList(), pageable, 0)
 
         val response = cryptoGoalService.getGoals(pageable)
 
@@ -451,8 +451,8 @@ class CryptoGoalServiceTest {
         assertThat(response.hasNextPage).isFalse()
         assertThat(response.hasPreviousPage).isFalse()
         assertThat(response.content).isEmpty()
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
-        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(any()) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoIds(any()) }
     }
 
     @Test
@@ -460,15 +460,15 @@ class CryptoGoalServiceTest {
         val goalId = UUID.randomUUID()
         val pageable = PageRequest.of(0, 10, Sort.by(Sort.Direction.ASC, "coinGeckoId"))
 
-        every { cryptoGoalRepository.findAll(pageable) } returns PageImpl(listOf(goalEntity(goalId)), pageable, 1)
-        every { cryptoService.retrieveAllByIds(setOf("bitcoin")) } returns emptyList()
+        every { cryptoGoalRepositoryMock.findAll(pageable) } returns PageImpl(listOf(goalEntity(goalId)), pageable, 1)
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns emptyList()
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoGoalService.getGoals(pageable)
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
-        verify(exactly = 0) { cryptoHoldingRepository.sumPositiveHoldingsByCoinGeckoIds(any()) }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.sumPositiveHoldingsByCoinGeckoIds(any()) }
     }
 
     private fun goalEntity(id: UUID) = CryptoGoalEntity(

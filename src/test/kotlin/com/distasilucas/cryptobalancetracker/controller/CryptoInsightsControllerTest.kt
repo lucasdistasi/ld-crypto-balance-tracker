@@ -8,12 +8,6 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanc
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionBalanceResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptosResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoInsightsService
 import io.mockk.every
@@ -23,14 +17,11 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import java.math.BigDecimal
-import java.util.UUID
 
 class CryptoInsightsControllerTest {
 
     private val cryptoInsightsServiceMock = mockk<CryptoInsightsService>()
     private val cryptoInsightsController = CryptoInsightsController(cryptoInsightsServiceMock)
-
-    private val platformId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
 
     @Test
     fun `should retrieve top cryptos with status 200`() {
@@ -80,37 +71,6 @@ class CryptoInsightsControllerTest {
     }
 
     @Test
-    fun `should retrieve platforms distribution with status 200`() {
-        val responseBody = PlatformDistributionResponse(
-            balances = PlatformDistributionBalanceResponse(usd = BigDecimal.ZERO),
-            topPlatformsLimit = 10,
-            platforms = emptyList(),
-            others = null,
-        )
-
-        every { cryptoInsightsServiceMock.retrievePlatformsDistribution() } returns responseBody
-
-        val response = cryptoInsightsController.retrievePlatformsDistribution()
-
-        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).isSameAs(responseBody)
-        verify(exactly = 1) { cryptoInsightsServiceMock.retrievePlatformsDistribution() }
-    }
-
-    @Test
-    fun `should retrieve platform balance insights with status 200`() {
-        val responseBody = PlatformsBalanceInsightsResponse(platforms = emptyList())
-
-        every { cryptoInsightsServiceMock.retrievePlatformsBalanceInsights() } returns responseBody
-
-        val response = cryptoInsightsController.retrievePlatformsBalanceInsights()
-
-        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).isSameAs(responseBody)
-        verify(exactly = 1) { cryptoInsightsServiceMock.retrievePlatformsBalanceInsights() }
-    }
-
-    @Test
     fun `should retrieve crypto changes with status 200`() {
         val responseBody = CryptoChangesResponse(cryptos = emptyList())
 
@@ -146,26 +106,5 @@ class CryptoInsightsControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isSameAs(responseBody)
         verify(exactly = 1) { cryptoInsightsServiceMock.retrieveCryptoInsights(coingeckoCryptoId) }
-    }
-
-    @Test
-    fun `should retrieve platform insights by ID with status 200`() {
-        val responseBody = PlatformInsightsResponse(
-            platformInfo = PlatformInsightsInfoResponse(
-                id = platformId,
-                name = "BINANCE",
-                type = "CEX",
-            ),
-            balances = PlatformInsightsBalanceResponse(usd = BigDecimal("25000")),
-            cryptos = emptyList(),
-        )
-
-        every { cryptoInsightsServiceMock.retrievePlatformInsights(platformId) } returns responseBody
-
-        val response = cryptoInsightsController.retrievePlatformInsights(platformId)
-
-        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
-        assertThat(response.body).isSameAs(responseBody)
-        verify(exactly = 1) { cryptoInsightsServiceMock.retrievePlatformInsights(platformId) }
     }
 }

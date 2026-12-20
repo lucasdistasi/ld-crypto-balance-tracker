@@ -87,11 +87,11 @@ class ExceptionControllerTest {
 
     @Test
     fun `should handle MethodArgumentNotValidException with multiple errors`() {
-        val methodParameter = mockk<MethodParameter>()
+        val methodParameterMock = mockk<MethodParameter>()
         val bindingResult = BeanPropertyBindingResult(null, "target")
         bindingResult.addError(FieldError("target", "name", "Name must not be blank"))
         bindingResult.addError(FieldError("target", "ticker", "Ticker is invalid"))
-        val exception = MethodArgumentNotValidException(methodParameter, bindingResult)
+        val exception = MethodArgumentNotValidException(methodParameterMock, bindingResult)
         val problemDetail = ProblemDetail.forStatusAndDetail(
             HttpStatus.BAD_REQUEST,
             "Validation failed for request body"
@@ -107,10 +107,10 @@ class ExceptionControllerTest {
 
     @Test
     fun `should handle MethodArgumentNotValidException with single error`() {
-        val methodParameter = mockk<MethodParameter>()
+        val methodParameterMock = mockk<MethodParameter>()
         val bindingResult = BeanPropertyBindingResult(null, "target")
         bindingResult.addError(FieldError("target", "name", "Name must not be blank"))
-        val exception = MethodArgumentNotValidException(methodParameter, bindingResult)
+        val exception = MethodArgumentNotValidException(methodParameterMock, bindingResult)
         val problemDetail = ProblemDetail.forStatusAndDetail(
             HttpStatus.BAD_REQUEST,
             "Validation failed for request body"
@@ -126,10 +126,10 @@ class ExceptionControllerTest {
 
     @Test
     fun `should handle MethodArgumentNotValidException with null defaultMessage`() {
-        val methodParameter = mockk<MethodParameter>()
+        val methodParameterMock = mockk<MethodParameter>()
         val bindingResult = BeanPropertyBindingResult(null, "target")
         bindingResult.addError(FieldError("target", "name", null, false, null, null, null))
-        val exception = MethodArgumentNotValidException(methodParameter, bindingResult)
+        val exception = MethodArgumentNotValidException(methodParameterMock, bindingResult)
         val problemDetail = ProblemDetail.forStatusAndDetail(
             HttpStatus.BAD_REQUEST,
             "Validation failed for request body"
@@ -145,13 +145,13 @@ class ExceptionControllerTest {
 
     @Test
     fun `should handle ConstraintViolationException with sorted messages`() {
-        val nameViolation = mockk<ConstraintViolation<Any>>()
-        val tickerViolation = mockk<ConstraintViolation<Any>>()
+        val nameViolationMock = mockk<ConstraintViolation<Any>>()
+        val tickerViolationMock = mockk<ConstraintViolation<Any>>()
 
-        every { nameViolation.message } returns "Name must not be blank"
-        every { tickerViolation.message } returns "Ticker is invalid"
+        every { nameViolationMock.message } returns "Name must not be blank"
+        every { tickerViolationMock.message } returns "Ticker is invalid"
 
-        val exception = ConstraintViolationException("Invalid fields", setOf(tickerViolation, nameViolation))
+        val exception = ConstraintViolationException("Invalid fields", setOf(tickerViolationMock, nameViolationMock))
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid fields.")
         problemDetail.setProperty("errors", listOf("Name must not be blank", "Ticker is invalid"))
 
@@ -164,11 +164,11 @@ class ExceptionControllerTest {
 
     @Test
     fun `should use UNKNOWN_ERROR when a constraint violation message is null`() {
-        val violation = mockk<ConstraintViolation<Any>>()
+        val violationMock = mockk<ConstraintViolation<Any>>()
 
-        every { violation.message } returns null
+        every { violationMock.message } returns null
 
-        val exception = ConstraintViolationException("Invalid fields", setOf(violation))
+        val exception = ConstraintViolationException("Invalid fields", setOf(violationMock))
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Invalid fields.")
         problemDetail.setProperty("errors", listOf(UNKNOWN_ERROR))
 
@@ -246,20 +246,20 @@ class ExceptionControllerTest {
 
     @Test
     fun `should handle MethodArgumentTypeMismatchException for enum parameter`() {
-        val exception = mockk<MethodArgumentTypeMismatchException>()
+        val exceptionMock = mockk<MethodArgumentTypeMismatchException>()
 
-        every { exception.requiredType } returns PlatformType::class.java
-        every { exception.value } returns "INVALID"
-        every { exception.name } returns "type"
+        every { exceptionMock.requiredType } returns PlatformType::class.java
+        every { exceptionMock.value } returns "INVALID"
+        every { exceptionMock.name } returns "type"
 
         val message =
             "Invalid value 'INVALID' for parameter 'type'. Expected one of: [HOT_WALLET, COLD_WALLET, CEX, DEX]"
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, message)
         problemDetail.setProperty("errors", listOf(message))
 
-        val response = exceptionController.handleMethodArgumentTypeMismatchException(exception)
+        val response = exceptionController.handleMethodArgumentTypeMismatchException(exceptionMock)
 
-        assertThat(exception.requiredType).isEqualTo(PlatformType::class.java)
+        assertThat(exceptionMock.requiredType).isEqualTo(PlatformType::class.java)
         assertThat(response)
             .usingRecursiveComparison()
             .isEqualTo(expectedProblemResponse(problemDetail, HttpStatus.BAD_REQUEST))
@@ -357,18 +357,18 @@ class ExceptionControllerTest {
             PlatformType::class.java
         )
         cause.prependPath(PlatformType::class.java, "type")
-        val exception = mockk<HttpMessageNotReadableException>()
+        val exceptionMock = mockk<HttpMessageNotReadableException>()
 
-        every { exception.mostSpecificCause } returns cause
+        every { exceptionMock.mostSpecificCause } returns cause
 
         val expectedMessage =
             "Value 'INVALID' is not valid for field 'type'. Allowed values: HOT_WALLET, COLD_WALLET, CEX, DEX"
         val problemDetail = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, expectedMessage)
         problemDetail.setProperty("errors", listOf(expectedMessage))
 
-        val response = exceptionController.handleHttpMessageNotReadableException(exception)
+        val response = exceptionController.handleHttpMessageNotReadableException(exceptionMock)
 
-        assertThat(exception.mostSpecificCause).isSameAs(cause)
+        assertThat(exceptionMock.mostSpecificCause).isSameAs(cause)
         assertThat(cause.targetType).isEqualTo(PlatformType::class.java)
         assertThat(response)
             .usingRecursiveComparison()

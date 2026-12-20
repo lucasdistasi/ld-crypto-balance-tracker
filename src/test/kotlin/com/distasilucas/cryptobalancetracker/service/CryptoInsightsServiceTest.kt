@@ -1,12 +1,10 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
-import com.distasilucas.cryptobalancetracker.entity.DateBalanceEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.external.crypto.Price
 import com.distasilucas.cryptobalancetracker.model.external.crypto.PriceChange
-import com.distasilucas.cryptobalancetracker.model.external.crypto.TopPerformers24hResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoPriceChangeResponse
@@ -26,226 +24,34 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsValuat
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoPlatformsOthersInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoValuationStatus
-import com.distasilucas.cryptobalancetracker.model.response.InsightsSummaryResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformBalanceInsightResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptoInsightResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformCryptosOthersInsightResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionBalanceResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionOthersResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionPlatformResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformDistributionResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
-import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
-import com.distasilucas.cryptobalancetracker.model.response.SummaryBalancesResponse
-import com.distasilucas.cryptobalancetracker.model.response.SummaryChange24hResponse
-import com.distasilucas.cryptobalancetracker.model.response.SummaryCurrencyChangeResponse
-import com.distasilucas.cryptobalancetracker.model.response.SummaryPercentageChangeResponse
-import com.distasilucas.cryptobalancetracker.model.response.SummaryTopPerformerResponse
-import com.distasilucas.cryptobalancetracker.model.response.SummaryTopPerformers24hResponse
-import com.distasilucas.cryptobalancetracker.model.response.SummaryTotalBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptoBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
-import com.distasilucas.cryptobalancetracker.repository.DateBalanceRepository
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
+import java.math.BigDecimal
+import java.util.UUID
 import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
-import java.math.BigDecimal
-import java.time.Clock
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
-import java.util.*
 
 class CryptoInsightsServiceTest {
 
-    private val cryptoHoldingRepository = mockk<CryptoHoldingRepository>()
-    private val cryptoService = mockk<CryptoService>()
-    private val platformService = mockk<PlatformService>()
-    private val dateBalanceRepository = mockk<DateBalanceRepository>()
-    private val clock = Clock.fixed(Instant.parse("2026-12-06T12:00:00Z"), ZoneOffset.UTC)
-    private val cryptoInsightsService = CryptoInsightsService(
-        cryptoHoldingRepository,
-        cryptoService,
-        platformService,
-        dateBalanceRepository,
-        clock,
-    )
-
+    private val cryptoHoldingRepositoryMock = mockk<CryptoHoldingRepository>()
+    private val cryptoServiceMock = mockk<CryptoService>()
+    private val cryptoInsightsSupport = CryptoInsightsSupport(cryptoServiceMock)
     private val platform = PlatformEntity(
         UUID.fromString("123e4567-e89b-12d3-a456-426614174000"),
         "BINANCE",
         "CEX",
     )
-
-    @Test
-    fun `should return summary using stored total and aggregate stablecoin liquidity`() {
-        val today = LocalDate.now(clock)
-        val yesterday = today.minusDays(1)
-        val holdings = listOf(
-            holding("bitcoin", 1, "0.1", platform),
-            holding("tether", 825, "60", platform),
-            holding("tether", 825, "40", PlatformEntity(UUID.randomUUID(), "LEDGER", "WALLET")),
-            holding("solana", 5426, "2", platform),
-            holding("ethereum", 1027, "1", platform),
-        )
-        val ids = setOf("bitcoin", "tether", "solana", "ethereum")
-        val solana = crypto("solana", "SOL", BigDecimal("142.50"), 5.65, btc = BigDecimal("0.0035625"))
-            .copy(name = "Solana", image = "https://example.com/sol.png")
-        val ethereum = crypto("ethereum", "ETH", BigDecimal("3120.40"), -1.42, btc = BigDecimal("0.07801"))
-            .copy(name = "Ethereum", image = "https://example.com/eth.png")
-
-        every { cryptoHoldingRepository.findAll() } returns holdings
-        every { cryptoService.retrieveAllByIds(ids) } returns listOf(
-            crypto("bitcoin", "BTC", BigDecimal("50000")),
-            crypto("tether", "USDT", BigDecimal("1.00")).copy(name = "Tether", stablecoin = true),
-            solana,
-            ethereum,
-        )
-        every { cryptoService.retrieveTopPerformers24h(ids) } returns TopPerformers24hResponse(solana, ethereum)
-        every {
-            dateBalanceRepository.findByDate(today)
-        } returns DateBalanceEntity(
-            date = today,
-            balance = BigDecimal("320.10"),
-            btcBalance = BigDecimal("0.12345678"),
-        )
-        every {
-            dateBalanceRepository.findByDate(yesterday)
-        } returns DateBalanceEntity(
-            date = yesterday,
-            balance = BigDecimal("295.10"),
-            btcBalance = BigDecimal("0.1"),
-        )
-
-        val result = cryptoInsightsService.retrieveInsightsSummary()
-
-        assertThat(result).isEqualTo(
-            InsightsSummaryResponse(
-                balances = SummaryBalancesResponse(
-                    total = SummaryTotalBalanceResponse(
-                        usd = BigDecimal("320.10"),
-                        btc = BigDecimal("0.12345678"),
-                    ),
-                    liquidity = BigDecimal("100.00"),
-                ),
-                change24h = SummaryChange24hResponse(
-                    usd = SummaryCurrencyChangeResponse(amount = BigDecimal("25.00"), percentage = 8.47),
-                    btc = SummaryCurrencyChangeResponse(amount = BigDecimal("0.02345678"), percentage = 23.46),
-                ),
-                topPerformers24h = SummaryTopPerformers24hResponse(
-                    best = SummaryTopPerformerResponse(
-                        id = "solana",
-                        name = "Solana",
-                        symbol = "SOL",
-                        image = "https://example.com/sol.png",
-                        price = CryptoInsightsPriceResponse(BigDecimal("142.50"), BigDecimal("0.0035625")),
-                        change24h = SummaryPercentageChangeResponse(5.65),
-                    ),
-                    worst = SummaryTopPerformerResponse(
-                        id = "ethereum",
-                        name = "Ethereum",
-                        symbol = "ETH",
-                        image = "https://example.com/eth.png",
-                        price = CryptoInsightsPriceResponse(BigDecimal("3120.40"), BigDecimal("0.07801")),
-                        change24h = SummaryPercentageChangeResponse(-1.42),
-                    ),
-                ),
-            ),
-        )
-        verify(exactly = 1) { cryptoService.retrieveAllByIds(ids) }
-        verify(exactly = 1) { cryptoService.retrieveTopPerformers24h(ids) }
-    }
-
-    @Test
-    fun `should return zero balances and null changes and performers for an empty portfolio`() {
-        val today = LocalDate.now(clock)
-        val yesterday = today.minusDays(1)
-
-        every { cryptoHoldingRepository.findAll() } returns emptyList()
-        every { dateBalanceRepository.findByDate(today) } returns null
-        every { dateBalanceRepository.findByDate(yesterday) } returns null
-
-        val result = cryptoInsightsService.retrieveInsightsSummary()
-
-        assertThat(result).isEqualTo(
-            InsightsSummaryResponse(
-                balances = SummaryBalancesResponse(
-                    total = SummaryTotalBalanceResponse(usd = BigDecimal.ZERO, btc = BigDecimal.ZERO),
-                    liquidity = BigDecimal.ZERO,
-                ),
-                change24h = SummaryChange24hResponse(usd = null, btc = null),
-                topPerformers24h = SummaryTopPerformers24hResponse(best = null, worst = null),
-            ),
-        )
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
-        verify(exactly = 0) { cryptoService.retrieveTopPerformers24h(any()) }
-    }
-
-    @Test
-    fun `should return null change when yesterday balance is missing`() {
-        val today = LocalDate.now(clock)
-        val id = setOf("bitcoin")
-
-        every { cryptoHoldingRepository.findAll() } returns listOf(holding("bitcoin", 1, "1", platform))
-        every { cryptoService.retrieveAllByIds(id) } returns listOf(crypto("bitcoin", "BTC", BigDecimal("50000")))
-        every {
-            cryptoService.retrieveTopPerformers24h(id)
-        } returns TopPerformers24hResponse(best = null, worst = null)
-        every {
-            dateBalanceRepository.findByDate(today)
-        } returns DateBalanceEntity(
-            date = today,
-            balance = BigDecimal("50000"),
-            btcBalance = BigDecimal("1"),
-        )
-        every { dateBalanceRepository.findByDate(today.minusDays(1)) } returns null
-
-        val result = cryptoInsightsService.retrieveInsightsSummary()
-
-        assertThat(result.balances.total.usd).isEqualByComparingTo(BigDecimal("50000"))
-        assertThat(result.balances.total.btc).isEqualByComparingTo(BigDecimal.ONE)
-        assertThat(result.change24h.usd).isNull()
-        assertThat(result.change24h.btc).isNull()
-    }
-
-    @Test
-    fun `should return partial total and null liquidity when stablecoin price is unavailable`() {
-        val today = LocalDate.now(clock)
-        val yesterday = today.minusDays(1)
-        val ids = setOf("bitcoin", "tether")
-
-        every {
-            cryptoHoldingRepository.findAll()
-        } returns listOf(
-            holding("bitcoin", 1, "0.1", platform),
-            holding("tether", 825, "100", platform),
-        )
-        every {
-            cryptoService.retrieveAllByIds(ids)
-        } returns listOf(
-            crypto("bitcoin", "BTC", BigDecimal("50000"), btc = BigDecimal("0.5")),
-            crypto("tether", "USDT", BigDecimal("0")).copy(name = "Tether", stablecoin = true),
-        )
-        every {
-            cryptoService.retrieveTopPerformers24h(ids)
-        } returns TopPerformers24hResponse(best = null, worst = null)
-        every { dateBalanceRepository.findByDate(today) } returns null
-        every { dateBalanceRepository.findByDate(yesterday) } returns null
-
-        val result = cryptoInsightsService.retrieveInsightsSummary()
-
-        assertThat(result.balances.total.usd).isEqualByComparingTo(BigDecimal("5000"))
-        assertThat(result.balances.total.btc).isEqualByComparingTo(BigDecimal("0.05"))
-        assertThat(result.change24h.btc).isNull()
-        assertThat(result.balances.liquidity).isNull()
-        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
-    }
+    private val cryptoInsightsService = CryptoInsightsService(
+        cryptoHoldingRepositoryMock,
+        cryptoServiceMock,
+        cryptoInsightsSupport,
+    )
 
     @Test
     fun `should aggregate holdings across platforms and return cryptos in USD balance order`() {
@@ -256,7 +62,7 @@ class CryptoInsightsServiceTest {
         )
 
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("bitcoin", 1, "0.5", platform),
             holding("bitcoin", 1, "0.25", secondPlatform),
@@ -264,7 +70,7 @@ class CryptoInsightsServiceTest {
             holding("tether", 825, "1500", platform),
         )
         every {
-            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum", "tether"))
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum", "tether"))
         } returns listOf(
             crypto("bitcoin", "BTC", BigDecimal("40000")),
             crypto("ethereum", "ETH", BigDecimal("3000")),
@@ -279,7 +85,7 @@ class CryptoInsightsServiceTest {
             TopCryptoBalanceResponse("USDT", BigDecimal("1500")),
         )
         assertThat(result.valuation).isNull()
-        verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum", "tether")) }
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum", "tether")) }
     }
 
     @Test
@@ -287,12 +93,12 @@ class CryptoInsightsServiceTest {
         val ids = (1..11).map { "crypto-$it" }
 
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns ids.mapIndexed { index, id ->
             holding(id, index.toLong(), (index + 1).toString(), platform)
         }
         every {
-            cryptoService.retrieveAllByIds(ids.toSet())
+            cryptoServiceMock.retrieveAllByIds(ids.toSet())
         } returns ids.mapIndexed { index, id ->
             crypto(id, "T${index + 1}", BigDecimal("1"))
         }
@@ -307,14 +113,14 @@ class CryptoInsightsServiceTest {
     @Test
     fun `should exclude holdings with missing crypto metadata or non-positive prices`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("bitcoin", 1, "1", platform),
             holding("ethereum", 1027, "1", platform),
             holding("missing", 2, "1", platform),
         )
         every {
-            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum", "missing"))
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum", "missing"))
         } returns listOf(
             crypto("bitcoin", "BTC", BigDecimal("0")),
             crypto("ethereum", "ETH", BigDecimal("0")),
@@ -329,14 +135,14 @@ class CryptoInsightsServiceTest {
     @Test
     fun `should return empty list without fetching metadata when there are no positive holdings`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("zero", 1, "0", platform),
             holding("negative", 2, "-1", platform),
         )
 
         assertThat(cryptoInsightsService.retrieveTopCryptos().cryptos).isEmpty()
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
     }
 
     @Test
@@ -349,7 +155,7 @@ class CryptoInsightsServiceTest {
         val cryptoIds = setOf("bitcoin", "ethereum", "tether", "missing", "invalid", "zero-price")
 
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("bitcoin", 1, "0.1", platform),
             holding("bitcoin", 1, "0.2", secondPlatform),
@@ -361,7 +167,7 @@ class CryptoInsightsServiceTest {
             holding("zero", 4, "0", platform),
         )
         every {
-            cryptoService.retrieveAllByIds(cryptoIds)
+            cryptoServiceMock.retrieveAllByIds(cryptoIds)
         } returns listOf(
             crypto("bitcoin", "BTC", BigDecimal("100000")).copy(name = "Bitcoin", image = "https://example.com/bitcoin.png"),
             crypto("ethereum", "ETH", BigDecimal("3000"), btc = BigDecimal("0.075")).copy(name = "Ethereum"),
@@ -456,13 +262,13 @@ class CryptoInsightsServiceTest {
                 ),
             ),
         )
-        verify(exactly = 1) { cryptoService.retrieveAllByIds(cryptoIds) }
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(cryptoIds) }
     }
 
     @Test
     fun `should return complete zero balance when there are no positive crypto holdings`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("zero", 1, "0", platform),
             holding("negative", 2, "-1", platform),
@@ -474,7 +280,7 @@ class CryptoInsightsServiceTest {
                 cryptos = emptyList(),
             ),
         )
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
     }
 
     @Test
@@ -482,12 +288,12 @@ class CryptoInsightsServiceTest {
         val ids = (1..11).map { "crypto-$it" }
 
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns ids.mapIndexed { index, id ->
             holding(id, index.toLong() + 1, (index + 1).toString(), platform)
         }
         every {
-            cryptoService.retrieveAllByIds(ids.toSet())
+            cryptoServiceMock.retrieveAllByIds(ids.toSet())
         } returns ids.mapIndexed { index, id ->
             val number = index + 1
             crypto(id, "T$number", BigDecimal("1")).copy(name = "Crypto $number")
@@ -521,19 +327,19 @@ class CryptoInsightsServiceTest {
             ),
         )
         assertThat(result.cryptos).hasSize(10)
-        verify(exactly = 1) { cryptoService.retrieveAllByIds(ids.toSet()) }
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(ids.toSet()) }
     }
 
     @Test
     fun `should return all cryptos and no others when there are ten or fewer`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("bitcoin", 1, "2", platform),
             holding("ethereum", 1027, "1", platform),
         )
         every {
-            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum"))
         } returns listOf(
             crypto("bitcoin", "BTC", BigDecimal("1")).copy(name = "Bitcoin"),
             crypto("ethereum", "ETH", BigDecimal("1")).copy(name = "Ethereum"),
@@ -573,12 +379,12 @@ class CryptoInsightsServiceTest {
         val ids = (1..10).map { "crypto-$it" }
 
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns ids.mapIndexed { index, id ->
             holding(id, index.toLong() + 1, (index + 1).toString(), platform)
         }
         every {
-            cryptoService.retrieveAllByIds(ids.toSet())
+            cryptoServiceMock.retrieveAllByIds(ids.toSet())
         } returns ids.mapIndexed { index, id ->
             val number = index + 1
             crypto(id, "T$number", BigDecimal("1"))
@@ -597,14 +403,14 @@ class CryptoInsightsServiceTest {
     @Test
     fun `should use name and CoinGecko ID as deterministic distribution tie breakers`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("zeta-id", 1, "1", platform),
             holding("alpha-id", 2, "1", platform),
             holding("beta-id", 3, "1", platform),
         )
         every {
-            cryptoService.retrieveAllByIds(setOf("zeta-id", "alpha-id", "beta-id"))
+            cryptoServiceMock.retrieveAllByIds(setOf("zeta-id", "alpha-id", "beta-id"))
         } returns listOf(
             crypto("zeta-id", "ZED", BigDecimal("10")).copy(name = "Same"),
             crypto("alpha-id", "ALP", BigDecimal("10")).copy(name = "Same"),
@@ -623,7 +429,7 @@ class CryptoInsightsServiceTest {
     @Test
     fun `should return a zero balance and no cryptos when distribution has no positive holdings`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("zero", 1, "0", platform),
             holding("negative", 2, "-1", platform),
@@ -637,15 +443,15 @@ class CryptoInsightsServiceTest {
                 others = null,
             ),
         )
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
     }
 
     @Test
     fun `should return partial distribution when crypto metadata is missing`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(holding("missing", 1, "1", platform))
-        every { cryptoService.retrieveAllByIds(setOf("missing")) } returns emptyList()
+        every { cryptoServiceMock.retrieveAllByIds(setOf("missing")) } returns emptyList()
 
         val result = cryptoInsightsService.retrieveCryptoDistribution()
 
@@ -658,10 +464,10 @@ class CryptoInsightsServiceTest {
     @Test
     fun `should return partial distribution when a USD price is not positive`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(holding("bitcoin", 1, "1", platform))
         every {
-            cryptoService.retrieveAllByIds(setOf("bitcoin"))
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin"))
         } returns listOf(crypto("bitcoin", "BTC", BigDecimal("0")))
 
         val result = cryptoInsightsService.retrieveCryptoDistribution()
@@ -673,211 +479,16 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
-    fun `should return the top ten platforms and aggregate the remaining platforms`() {
-        val platforms = (1..11).map { index ->
-            PlatformEntity(UUID.randomUUID(), "PLATFORM-$index", "CEX")
-        }
-
-        every {
-            cryptoHoldingRepository.findAllWithPlatform()
-        } returns platforms.mapIndexed { index, platform ->
-            holding("ethereum", 1027, (index + 1).toString(), platform)
-        }
-        every {
-            cryptoService.retrieveAllByIds(setOf("ethereum"))
-        } returns listOf(crypto("ethereum", "ETH", BigDecimal("1")))
-
-        val result = cryptoInsightsService.retrievePlatformsDistribution()
-
-        assertThat(result).isEqualTo(
-            PlatformDistributionResponse(
-                balances = PlatformDistributionBalanceResponse(BigDecimal("66")),
-                topPlatformsLimit = 10,
-                platforms = (11 downTo 2).map { number ->
-                    val matchingPlatform = platforms[number - 1]
-                    PlatformDistributionPlatformResponse(
-                        id = checkNotNull(matchingPlatform.id),
-                        name = matchingPlatform.name,
-                        type = matchingPlatform.type,
-                        balances = PlatformDistributionBalanceResponse(BigDecimal(number)),
-                        allocationPercentage = BigDecimal(number)
-                            .multiply(BigDecimal("100"))
-                            .divide(BigDecimal("66"), 2, java.math.RoundingMode.HALF_UP)
-                            .toDouble(),
-                    )
-                },
-                others = PlatformDistributionOthersResponse(
-                    name = "Others",
-                    balances = PlatformDistributionBalanceResponse(BigDecimal("1")),
-                    allocationPercentage = 1.52,
-                    platformCount = 1,
-                ),
-            ),
-        )
-        verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("ethereum")) }
-    }
-
-    @Test
-    fun `should return an empty platform distribution without fetching crypto metadata`() {
-        every {
-            cryptoHoldingRepository.findAllWithPlatform()
-        } returns listOf(
-            holding("zero", 1, "0", platform),
-            holding("negative", 2, "-1", platform),
-        )
-
-        assertThat(cryptoInsightsService.retrievePlatformsDistribution()).isEqualTo(
-            PlatformDistributionResponse(
-                balances = PlatformDistributionBalanceResponse(BigDecimal.ZERO),
-                topPlatformsLimit = 10,
-                platforms = emptyList(),
-                others = null,
-            ),
-        )
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
-    }
-
-    @Test
-    fun `should return partial platform distribution when crypto metadata is missing`() {
-        every {
-            cryptoHoldingRepository.findAllWithPlatform()
-        } returns listOf(holding("missing", 1, "1", platform))
-        every { cryptoService.retrieveAllByIds(setOf("missing")) } returns emptyList()
-
-        val result = cryptoInsightsService.retrievePlatformsDistribution()
-
-        assertThat(result.balances.usd).isNull()
-        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
-        assertThat(result.platforms).isEmpty()
-        assertThat(result.others).isNull()
-    }
-
-    @Test
-    fun `should return every platform including platforms with no positive balance`() {
-        val emptyPlatform = PlatformEntity(UUID.randomUUID(), "KRAKEN", "CEX")
-
-        every { platformService.getAllPlatforms() } returns listOf(platform, emptyPlatform)
-        every {
-            cryptoHoldingRepository.findAllWithPlatform()
-        } returns listOf(holding("tether", 825, "100", platform))
-        every {
-            cryptoService.retrieveAllByIds(setOf("tether"))
-        } returns listOf(crypto("tether", "USDT", BigDecimal("1")))
-
-        val result = cryptoInsightsService.retrievePlatformsBalanceInsights()
-
-        assertThat(result.platforms).containsExactly(
-            PlatformBalanceInsightResponse(
-                id = checkNotNull(platform.id),
-                name = "BINANCE",
-                type = "CEX",
-                balances = PlatformInsightsBalanceResponse(BigDecimal("100")),
-                allocationPercentage = 100.0,
-            ),
-            PlatformBalanceInsightResponse(
-                id = checkNotNull(emptyPlatform.id),
-                name = "KRAKEN",
-                type = "CEX",
-                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
-                allocationPercentage = 0.0,
-            ),
-        )
-    }
-
-    @Test
-    fun `should order platform balance rows by balance then name`() {
-        val zuluPlatform = PlatformEntity(UUID.randomUUID(), "ZULU", "CEX")
-        val alphaPlatform = PlatformEntity(UUID.randomUUID(), "ALPHA", "DEX")
-
-        every { platformService.getAllPlatforms() } returns listOf(zuluPlatform, alphaPlatform)
-        every {
-            cryptoHoldingRepository.findAllWithPlatform()
-        } returns listOf(
-            holding("tether", 825, "100", zuluPlatform),
-            holding("tether", 825, "100", alphaPlatform),
-        )
-        every {
-            cryptoService.retrieveAllByIds(setOf("tether"))
-        } returns listOf(crypto("tether", "USDT", BigDecimal("1")))
-
-        val result = cryptoInsightsService.retrievePlatformsBalanceInsights()
-
-        assertThat(result.platforms.map { it.name }).containsExactly("ALPHA", "ZULU")
-    }
-
-    @Test
-    fun `should return zero allocations when all platforms have no positive balance`() {
-        val secondPlatform = PlatformEntity(UUID.randomUUID(), "KRAKEN", "CEX")
-
-        every { platformService.getAllPlatforms() } returns listOf(secondPlatform, platform)
-        every {
-            cryptoHoldingRepository.findAllWithPlatform()
-        } returns listOf(
-            holding("zero", 1, "0", platform),
-            holding("negative", 2, "-1", secondPlatform),
-        )
-
-        assertThat(cryptoInsightsService.retrievePlatformsBalanceInsights().platforms).containsExactly(
-            PlatformBalanceInsightResponse(
-                id = checkNotNull(platform.id),
-                name = "BINANCE",
-                type = "CEX",
-                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
-                allocationPercentage = 0.0,
-            ),
-            PlatformBalanceInsightResponse(
-                id = checkNotNull(secondPlatform.id),
-                name = "KRAKEN",
-                type = "CEX",
-                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
-                allocationPercentage = 0.0,
-            ),
-        )
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
-    }
-
-    @Test
-    fun `should return an empty platform table without querying holdings when no platforms exist`() {
-        every { platformService.getAllPlatforms() } returns emptyList()
-
-        assertThat(cryptoInsightsService.retrievePlatformsBalanceInsights().platforms).isEmpty()
-        verify(exactly = 0) { cryptoHoldingRepository.findAllWithPlatform() }
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
-    }
-
-    @Test
-    fun `should return partial platform table when crypto metadata is missing`() {
-        every { platformService.getAllPlatforms() } returns listOf(platform)
-        every {
-            cryptoHoldingRepository.findAllWithPlatform()
-        } returns listOf(holding("missing", 1, "1", platform))
-        every { cryptoService.retrieveAllByIds(setOf("missing")) } returns emptyList()
-
-        val result = cryptoInsightsService.retrievePlatformsBalanceInsights()
-
-        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
-        assertThat(result.platforms).containsExactly(
-            PlatformBalanceInsightResponse(
-                id = checkNotNull(platform.id),
-                name = platform.name,
-                type = platform.type,
-                balances = PlatformInsightsBalanceResponse(null),
-                allocationPercentage = null,
-            ),
-        )
-    }
-
-    @Test
     fun `should return current prices and 24-hour changes ordered by percentage descending`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("ethereum", 1027, "2", platform),
             holding("bitcoin", 1, "0.5", platform),
             holding("bitcoin", 1, "0.25", platform),
         )
         every {
-            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum"))
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum"))
         } returns listOf(
             crypto("bitcoin", "BTC", BigDecimal("40000.125"), change24h = -1.75),
             crypto("ethereum", "ETH", BigDecimal("3000.50"), change24h = 3.25),
@@ -893,19 +504,19 @@ class CryptoInsightsServiceTest {
                 ),
             ),
         )
-        verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum")) }
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum")) }
     }
 
     @Test
     fun `should order crypto changes by ticker when percentage changes are equal`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("zeta", 3, "1", platform),
             holding("alpha", 4, "1", platform),
         )
         every {
-            cryptoService.retrieveAllByIds(setOf("zeta", "alpha"))
+            cryptoServiceMock.retrieveAllByIds(setOf("zeta", "alpha"))
         } returns listOf(
             crypto("zeta", "ZED", BigDecimal("10.00"), change24h = 1.5),
             crypto("alpha", "ADA", BigDecimal("0.50"), change24h = 1.5),
@@ -920,14 +531,14 @@ class CryptoInsightsServiceTest {
     @Test
     fun `should include unavailable cryptos and mark partial changes valuation`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("bitcoin", 1, "1", platform),
             holding("ethereum", 1027, "1", platform),
             holding("missing", 2, "1", platform),
         )
         every {
-            cryptoService.retrieveAllByIds(setOf("bitcoin", "ethereum", "missing"))
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "ethereum", "missing"))
         } returns listOf(
             crypto("bitcoin", "BTC", BigDecimal("0"), change24h = 1.0),
             crypto("ethereum", "ETH", BigDecimal("0"), change24h = 2.0),
@@ -964,7 +575,7 @@ class CryptoInsightsServiceTest {
     @Test
     fun `should return no changes without fetching metadata when there are no positive holdings`() {
         every {
-            cryptoHoldingRepository.findAll()
+            cryptoHoldingRepositoryMock.findAll()
         } returns listOf(
             holding("zero", 1, "0", platform),
             holding("negative", 2, "-1", platform),
@@ -973,7 +584,7 @@ class CryptoInsightsServiceTest {
         assertThat(cryptoInsightsService.retrieveCryptoChanges()).isEqualTo(
             CryptoChangesResponse(cryptos = emptyList()),
         )
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
     }
 
     @Test
@@ -987,12 +598,12 @@ class CryptoInsightsServiceTest {
             .copy(name = "Ethereum", image = "https://example.com/ethereum.png")
 
         every {
-            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns listOf(
             holding("ethereum", 1027, "1.75", platform),
             holding("ethereum", 1027, "0.75", secondPlatform),
         )
-        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto)
+        every { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto)
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -1027,17 +638,17 @@ class CryptoInsightsServiceTest {
                 others = null,
             ),
         )
-        verify(exactly = 1) { cryptoHoldingRepository.findAllByCoinGeckoId("ethereum") }
-        verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("ethereum")) }
+        verify(exactly = 1) { cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum") }
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) }
     }
 
     @Test
     fun `should pass through BTC unit price without calculating BTC balances`() {
         every {
-            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns listOf(holding("ethereum", 1027, "1", platform))
         every {
-            cryptoService.retrieveAllByIds(setOf("ethereum"))
+            cryptoServiceMock.retrieveAllByIds(setOf("ethereum"))
         } returns listOf(crypto("ethereum", "ETH", BigDecimal("1500"), btc = BigDecimal("0.0375")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
@@ -1050,10 +661,10 @@ class CryptoInsightsServiceTest {
     @Test
     fun `should preserve crypto quantities and full precision for calculated USD values`() {
         every {
-            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns listOf(holding("ethereum", 1027, "1.230000000000000000", platform))
         every {
-            cryptoService.retrieveAllByIds(setOf("ethereum"))
+            cryptoServiceMock.retrieveAllByIds(setOf("ethereum"))
         } returns listOf(crypto("ethereum", "ETH", BigDecimal("1.000000000000000000")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
@@ -1082,8 +693,8 @@ class CryptoInsightsServiceTest {
                 others = null,
             ),
         )
-        verify(exactly = 1) { cryptoHoldingRepository.findAllByCoinGeckoId("ethereum") }
-        verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("ethereum")) }
+        verify(exactly = 1) { cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum") }
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) }
     }
 
     @Test
@@ -1100,12 +711,12 @@ class CryptoInsightsServiceTest {
         )
 
         every {
-            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns listOf(
             holding("ethereum", 1027, "1", zuluPlatform),
             holding("ethereum", 1027, "1", alphaPlatform),
         )
-        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("100")))
+        every { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("100")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -1119,12 +730,12 @@ class CryptoInsightsServiceTest {
         val zuluPlatform = PlatformEntity(UUID.randomUUID(), "ZULU WALLET", "CEX")
 
         every {
-            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns listOf(
             holding("ethereum", 1027, "100", alphaPlatform),
             holding("ethereum", 1027, "100.01", zuluPlatform),
         )
-        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("1")))
+        every { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("1")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -1139,11 +750,11 @@ class CryptoInsightsServiceTest {
         }
 
         every {
-            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns platforms.mapIndexed { index, platform ->
             holding("ethereum", 1027, (index + 1).toString(), platform)
         }
-        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("1")))
+        every { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("1")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -1165,7 +776,7 @@ class CryptoInsightsServiceTest {
     @Test
     fun `should return not found when crypto has no positive holdings`() {
         every {
-            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns listOf(
             holding("ethereum", 1027, "0", platform),
             holding("ethereum", 1027, "-1", platform),
@@ -1176,15 +787,15 @@ class CryptoInsightsServiceTest {
         }
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
     }
 
     @Test
     fun `should return partial crypto detail when USD price is not positive`() {
         every {
-            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns listOf(holding("ethereum", 1027, "1", platform))
-        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("0")))
+        every { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("0")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -1200,9 +811,9 @@ class CryptoInsightsServiceTest {
     @Test
     fun `should return partial crypto detail when metadata is missing`() {
         every {
-            cryptoHoldingRepository.findAllByCoinGeckoId("ethereum")
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns listOf(holding("ethereum", 1027, "1", platform))
-        every { cryptoService.retrieveAllByIds(setOf("ethereum")) } returns emptyList()
+        every { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) } returns emptyList()
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -1212,210 +823,6 @@ class CryptoInsightsServiceTest {
         assertThat(result.cryptoInfo.symbol).isNull()
         assertThat(result.cryptoInfo.valuationStatus).isEqualTo(CryptoValuationStatus.UNAVAILABLE)
         assertThat(result.quantity).isEqualTo("1")
-    }
-
-    @Test
-    fun `should return platform total and crypto insights ordered by balance then name`() {
-        val bitcoinHoldingId = UUID.fromString("323e4567-e89b-12d3-a456-426614174000")
-        val ethereumHoldingId = UUID.fromString("423e4567-e89b-12d3-a456-426614174000")
-        val cardanoHoldingId = UUID.fromString("523e4567-e89b-12d3-a456-426614174000")
-        val platformId = checkNotNull(platform.id)
-
-        every { platformService.getPlatformEntityByIdOrThrow(platformId) } returns platform
-        every { cryptoHoldingRepository.findAllByPlatform(platform) } returns listOf(
-            holding("ethereum", 1027, "0.5", platform, ethereumHoldingId),
-            holding("bitcoin", 1, "0.05", platform, bitcoinHoldingId),
-            holding("cardano", 2010, "100", platform, cardanoHoldingId),
-        )
-        every {
-            cryptoService.retrieveAllByIds(setOf("ethereum", "bitcoin", "cardano"))
-        } returns listOf(
-            crypto("ethereum", "ETH", BigDecimal("2000")).copy(name = "Ethereum"),
-            crypto("bitcoin", "BTC", BigDecimal("40000")).copy(name = "Bitcoin", image = "https://example.com/bitcoin.png"),
-            crypto("cardano", "ADA", BigDecimal("10")).copy(name = "Cardano"),
-        )
-
-        val result = cryptoInsightsService.retrievePlatformInsights(platformId)
-
-        assertThat(result).isEqualTo(
-            PlatformInsightsResponse(
-                platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
-                balances = PlatformInsightsBalanceResponse(BigDecimal("4000.00")),
-                topCryptosLimit = 10,
-                cryptos = listOf(
-                    PlatformCryptoInsightResponse(
-                        holdingId = bitcoinHoldingId,
-                        coingeckoId = "bitcoin",
-                        name = "Bitcoin",
-                        symbol = "BTC",
-                        image = "https://example.com/bitcoin.png",
-                        quantity = BigDecimal("0.05"),
-                        balances = PlatformInsightsBalanceResponse(BigDecimal("2000.00")),
-                        allocationPercentage = 50.0,
-                    ),
-                    PlatformCryptoInsightResponse(
-                        holdingId = cardanoHoldingId,
-                        coingeckoId = "cardano",
-                        name = "Cardano",
-                        symbol = "ADA",
-                        image = null,
-                        quantity = BigDecimal("100"),
-                        balances = PlatformInsightsBalanceResponse(BigDecimal("1000")),
-                        allocationPercentage = 25.0,
-                    ),
-                    PlatformCryptoInsightResponse(
-                        holdingId = ethereumHoldingId,
-                        coingeckoId = "ethereum",
-                        name = "Ethereum",
-                        symbol = "ETH",
-                        image = null,
-                        quantity = BigDecimal("0.5"),
-                        balances = PlatformInsightsBalanceResponse(BigDecimal("1000.0")),
-                        allocationPercentage = 25.0,
-                    ),
-                ),
-                others = null,
-            ),
-        )
-        verify(exactly = 1) { platformService.getPlatformEntityByIdOrThrow(platformId) }
-        verify(exactly = 1) { cryptoHoldingRepository.findAllByPlatform(platform) }
-        verify(exactly = 1) { cryptoService.retrieveAllByIds(setOf("ethereum", "bitcoin", "cardano")) }
-    }
-
-    @Test
-    fun `should keep unpriced platform holdings and return partial valuation`() {
-        val platformId = checkNotNull(platform.id)
-        val bitcoinHoldingId = UUID.randomUUID()
-        val missingHoldingId = UUID.randomUUID()
-        val invalidHoldingId = UUID.randomUUID()
-
-        every { platformService.getPlatformEntityByIdOrThrow(platformId) } returns platform
-        every { cryptoHoldingRepository.findAllByPlatform(platform) } returns listOf(
-            holding("bitcoin", 1, "0.1", platform, bitcoinHoldingId),
-            holding("missing", 2, "5", platform, missingHoldingId),
-            holding("invalid", 3, "2", platform, invalidHoldingId),
-        )
-        every {
-            cryptoService.retrieveAllByIds(setOf("bitcoin", "missing", "invalid"))
-        } returns listOf(
-            crypto("bitcoin", "BTC", BigDecimal("1000")).copy(name = "Bitcoin"),
-            crypto("invalid", "BAD", BigDecimal("0")).copy(name = "Invalid Coin"),
-        )
-
-        val result = cryptoInsightsService.retrievePlatformInsights(platformId)
-
-        assertThat(result.balances.usd).isEqualByComparingTo(BigDecimal("100"))
-        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 2))
-        assertThat(result.cryptos.map { it.coingeckoId }).containsExactly("bitcoin", "missing", "invalid")
-        assertThat(result.cryptos.first().allocationPercentage).isEqualTo(100.0)
-        assertThat(result.cryptos[1].quantity).isEqualByComparingTo(BigDecimal("5"))
-        assertThat(result.cryptos[1].name).isNull()
-        assertThat(result.cryptos[1].balances.usd).isNull()
-        assertThat(result.cryptos[1].valuationStatus).isEqualTo(CryptoValuationStatus.UNAVAILABLE)
-        assertThat(result.cryptos[2].name).isEqualTo("Invalid Coin")
-        assertThat(result.cryptos[2].balances.usd).isNull()
-        assertThat(result.cryptos[2].allocationPercentage).isNull()
-        assertThat(result.cryptos[2].valuationStatus).isEqualTo(CryptoValuationStatus.UNAVAILABLE)
-    }
-
-    @Test
-    fun `should prioritize exact crypto balance when rounded allocations tie`() {
-        val platformId = checkNotNull(platform.id)
-        val zuluHoldingId = UUID.randomUUID()
-        val alphaHoldingId = UUID.randomUUID()
-
-        every { platformService.getPlatformEntityByIdOrThrow(platformId) } returns platform
-        every { cryptoHoldingRepository.findAllByPlatform(platform) } returns listOf(
-            holding("alpha-crypto", 1, "1", platform, alphaHoldingId),
-            holding("zulu-crypto", 2, "1", platform, zuluHoldingId),
-        )
-        every {
-            cryptoService.retrieveAllByIds(setOf("alpha-crypto", "zulu-crypto"))
-        } returns listOf(
-            crypto("alpha-crypto", "ALP", BigDecimal("100")).copy(name = "Alpha"),
-            crypto("zulu-crypto", "ZUL", BigDecimal("100.01")).copy(name = "Zulu"),
-        )
-
-        val result = cryptoInsightsService.retrievePlatformInsights(platformId)
-
-        assertThat(result.cryptos.map { it.coingeckoId }).containsExactly("zulu-crypto", "alpha-crypto")
-        assertThat(result.cryptos.map { it.allocationPercentage }).containsExactly(50.0, 50.0)
-    }
-
-    @Test
-    fun `should return all platform cryptos and aggregate those beyond the top ten`() {
-        val platformId = checkNotNull(platform.id)
-        val holdings = (1..11).map { number ->
-            holding(
-                coinGeckoId = "crypto-$number",
-                coinMarketCapId = number.toLong(),
-                quantity = number.toString(),
-                platform = platform,
-            )
-        }
-
-        every { platformService.getPlatformEntityByIdOrThrow(platformId) } returns platform
-        every { cryptoHoldingRepository.findAllByPlatform(platform) } returns holdings
-        every {
-            cryptoService.retrieveAllByIds((1..11).map { "crypto-$it" }.toSet())
-        } returns (1..11).map { number ->
-            crypto("crypto-$number", "T$number", BigDecimal("1")).copy(name = "Crypto $number")
-        }
-
-        val result = cryptoInsightsService.retrievePlatformInsights(platformId)
-
-        assertThat(result.topCryptosLimit).isEqualTo(10)
-        assertThat(result.cryptos).hasSize(11)
-        assertThat(result.cryptos.first().coingeckoId).isEqualTo("crypto-11")
-        assertThat(result.cryptos.last().coingeckoId).isEqualTo("crypto-1")
-        assertThat(result.others).isEqualTo(
-            PlatformCryptosOthersInsightResponse(
-                name = "Others",
-                balances = PlatformInsightsBalanceResponse(BigDecimal("1")),
-                allocationPercentage = 1.52,
-                cryptoCount = 1,
-            ),
-        )
-    }
-
-    @Test
-    fun `should return a zero balance and no cryptos when platform has no positive holdings`() {
-        val platformId = checkNotNull(platform.id)
-
-        every { platformService.getPlatformEntityByIdOrThrow(platformId) } returns platform
-        every { cryptoHoldingRepository.findAllByPlatform(platform) } returns listOf(
-            holding("zero", 1, "0", platform),
-            holding("negative", 2, "-1", platform),
-        )
-
-        val result = cryptoInsightsService.retrievePlatformInsights(platformId)
-
-        assertThat(result).isEqualTo(
-            PlatformInsightsResponse(
-                platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
-                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
-                topCryptosLimit = 10,
-                cryptos = emptyList(),
-                others = null,
-            ),
-        )
-        verify(exactly = 0) { cryptoService.retrieveAllByIds(any()) }
-    }
-
-    @Test
-    fun `should propagate not found when platform does not exist`() {
-        val platformId = UUID.fromString("623e4567-e89b-12d3-a456-426614174000")
-
-        every {
-            platformService.getPlatformEntityByIdOrThrow(platformId)
-        } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $platformId not found")
-
-        val exception = assertThrows<ResponseStatusException> {
-            cryptoInsightsService.retrievePlatformInsights(platformId)
-        }
-
-        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
-        verify(exactly = 0) { cryptoHoldingRepository.findAllByPlatform(any()) }
     }
 
     private fun holding(

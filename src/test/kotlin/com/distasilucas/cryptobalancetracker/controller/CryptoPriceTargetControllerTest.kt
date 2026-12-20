@@ -28,8 +28,8 @@ import java.util.UUID
 
 class CryptoPriceTargetControllerTest {
 
-    private val cryptoPriceTargetService = mockk<CryptoPriceTargetService>()
-    private val controller = CryptoPriceTargetController(cryptoPriceTargetService)
+    private val cryptoPriceTargetServiceMock = mockk<CryptoPriceTargetService>()
+    private val cryptoPriceTargetController = CryptoPriceTargetController(cryptoPriceTargetServiceMock)
 
     private val targetId = UUID.fromString("8c2c82e3-1d07-4d6c-bd78-071e265c5c3c")
 
@@ -50,14 +50,14 @@ class CryptoPriceTargetControllerTest {
             content = emptyList(),
         )
 
-        every { cryptoPriceTargetService.getPriceTargets(pageable) } returns page
+        every { cryptoPriceTargetServiceMock.getPriceTargets(pageable) } returns page
 
-        val response = controller.getPriceTargets(page = 2, size = 5)
+        val response = cryptoPriceTargetController.getPriceTargets(page = 2, size = 5)
 
         assertThat(response)
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity.ok(page))
-        verify(exactly = 1) { cryptoPriceTargetService.getPriceTargets(pageable) }
+        verify(exactly = 1) { cryptoPriceTargetServiceMock.getPriceTargets(pageable) }
     }
 
     @Test
@@ -101,14 +101,14 @@ class CryptoPriceTargetControllerTest {
             changeToTarget = CryptoPriceTargetChangeResponse(BigDecimal("99995"), 1999900.0),
         )
 
-        every { cryptoPriceTargetService.savePriceTarget(command) } returns target
+        every { cryptoPriceTargetServiceMock.savePriceTarget(command) } returns target
 
-        val result = controller.savePriceTarget(request)
+        val result = cryptoPriceTargetController.savePriceTarget(request)
 
         assertThat(result)
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity.status(HttpStatus.CREATED).body(response))
-        verify(exactly = 1) { cryptoPriceTargetService.savePriceTarget(command) }
+        verify(exactly = 1) { cryptoPriceTargetServiceMock.savePriceTarget(command) }
     }
 
     @Test
@@ -142,14 +142,14 @@ class CryptoPriceTargetControllerTest {
             changeToTarget = CryptoPriceTargetChangeResponse(BigDecimal("5000"), 5.26),
         )
 
-        every { cryptoPriceTargetService.getPriceTargetById(targetId) } returns target
+        every { cryptoPriceTargetServiceMock.getPriceTargetById(targetId) } returns target
 
-        val result = controller.getPriceTargetById(targetId)
+        val result = cryptoPriceTargetController.getPriceTargetById(targetId)
 
         assertThat(result)
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity.ok(expectedResponse))
-        verify(exactly = 1) { cryptoPriceTargetService.getPriceTargetById(targetId) }
+        verify(exactly = 1) { cryptoPriceTargetServiceMock.getPriceTargetById(targetId) }
     }
 
     @Test
@@ -185,25 +185,25 @@ class CryptoPriceTargetControllerTest {
             changeToTarget = CryptoPriceTargetChangeResponse(BigDecimal("25000"), 26.32),
         )
 
-        every { cryptoPriceTargetService.updatePriceTarget(targetId, command) } returns target
+        every { cryptoPriceTargetServiceMock.updatePriceTarget(targetId, command) } returns target
 
-        val result = controller.updatePriceTarget(targetId, request)
+        val result = cryptoPriceTargetController.updatePriceTarget(targetId, request)
 
         assertThat(result)
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity.ok(response))
-        verify(exactly = 1) { cryptoPriceTargetService.updatePriceTarget(targetId, command) }
+        verify(exactly = 1) { cryptoPriceTargetServiceMock.updatePriceTarget(targetId, command) }
     }
 
     @Test
     fun `should delete a price target and return status 204`() {
-        justRun { cryptoPriceTargetService.deletePriceTarget(targetId) }
+        justRun { cryptoPriceTargetServiceMock.deletePriceTarget(targetId) }
 
-        val result = controller.deletePriceTarget(targetId)
+        val result = cryptoPriceTargetController.deletePriceTarget(targetId)
 
         assertThat(result)
             .usingRecursiveComparison()
             .isEqualTo(ResponseEntity.noContent().build<Unit>())
-        verify(exactly = 1) { cryptoPriceTargetService.deletePriceTarget(targetId) }
+        verify(exactly = 1) { cryptoPriceTargetServiceMock.deletePriceTarget(targetId) }
     }
 }
