@@ -39,6 +39,9 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
     private lateinit var cryptoInsightsService: CryptoInsightsService
 
     @Autowired
+    private lateinit var platformInsightsService: PlatformInsightsService
+
+    @Autowired
     private lateinit var platformRepository: PlatformRepository
 
     @Autowired
@@ -142,8 +145,8 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
         assertThat(cryptoInsightsService.retrieveCryptoInsights("tether")).isEqualTo(originalDetail)
         assertThat(originalDetail.balances.usd).isEqualTo("100")
 
-        val originalPlatformDetail = cryptoInsightsService.retrievePlatformInsights(platformId)
-        assertThat(cryptoInsightsService.retrievePlatformInsights(platformId)).isEqualTo(originalPlatformDetail)
+        val originalPlatformDetail = platformInsightsService.retrievePlatformInsights(platformId)
+        assertThat(platformInsightsService.retrievePlatformInsights(platformId)).isEqualTo(originalPlatformDetail)
         assertThat(originalPlatformDetail.balances.usd).isEqualTo("100")
 
         val originalTopCrypto = cryptoInsightsService.retrieveTopCryptos().cryptos.single()
@@ -163,12 +166,12 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
             listOf(updatedHolding),
         )
 
-        val originalPlatformDistribution = cryptoInsightsService.retrievePlatformsDistribution()
-        assertThat(cryptoInsightsService.retrievePlatformsDistribution()).isEqualTo(originalPlatformDistribution)
+        val originalPlatformDistribution = platformInsightsService.retrievePlatformsDistribution()
+        assertThat(platformInsightsService.retrievePlatformsDistribution()).isEqualTo(originalPlatformDistribution)
         assertThat(originalPlatformDistribution.balances.usd).isEqualTo("100")
 
-        val originalPlatformsTable = cryptoInsightsService.retrievePlatformsBalanceInsights()
-        assertThat(cryptoInsightsService.retrievePlatformsBalanceInsights()).isEqualTo(originalPlatformsTable)
+        val originalPlatformsTable = platformInsightsService.retrievePlatformsBalanceInsights()
+        assertThat(platformInsightsService.retrievePlatformsBalanceInsights()).isEqualTo(originalPlatformsTable)
         assertThat(originalPlatformsTable.platforms.single { it.id == platformId }.balances.usd).isEqualTo("100")
 
         val originalCryptoChanges = cryptoInsightsService.retrieveCryptoChanges()
@@ -192,11 +195,11 @@ class CryptoTransactionHoldingsCacheIntegrationTest : AbstractIntegrationTest() 
         )
 
         val updatedDetail = cryptoInsightsService.retrieveCryptoInsights("tether")
-        val updatedPlatformDetail = cryptoInsightsService.retrievePlatformInsights(platformId)
+        val updatedPlatformDetail = platformInsightsService.retrievePlatformInsights(platformId)
         val updatedTopCrypto = cryptoInsightsService.retrieveTopCryptos().cryptos.single()
         val updatedDistribution = cryptoInsightsService.retrieveCryptoDistribution()
-        val updatedPlatformDistribution = cryptoInsightsService.retrievePlatformsDistribution()
-        val updatedPlatformsTable = cryptoInsightsService.retrievePlatformsBalanceInsights()
+        val updatedPlatformDistribution = platformInsightsService.retrievePlatformsDistribution()
+        val updatedPlatformsTable = platformInsightsService.retrievePlatformsBalanceInsights()
         val updatedCryptoChanges = cryptoInsightsService.retrieveCryptoChanges()
 
         assertThat(updatedDetail.balances.usd).isEqualTo("125")
