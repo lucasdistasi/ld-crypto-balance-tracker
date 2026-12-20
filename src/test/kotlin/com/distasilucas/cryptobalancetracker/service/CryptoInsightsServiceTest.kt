@@ -41,7 +41,7 @@ class CryptoInsightsServiceTest {
 
     private val cryptoHoldingRepositoryMock = mockk<CryptoHoldingRepository>()
     private val cryptoServiceMock = mockk<CryptoService>()
-    private val cryptoInsightsSupportMock = createCryptoInsightsSupportMock(cryptoServiceMock)
+    private val cryptoInsightsSupport = CryptoInsightsSupport(cryptoServiceMock)
     private val platform = PlatformEntity(
         UUID.fromString("123e4567-e89b-12d3-a456-426614174000"),
         "BINANCE",
@@ -50,7 +50,7 @@ class CryptoInsightsServiceTest {
     private val cryptoInsightsService = CryptoInsightsService(
         cryptoHoldingRepositoryMock,
         cryptoServiceMock,
-        cryptoInsightsSupportMock,
+        cryptoInsightsSupport,
     )
 
     @Test

@@ -36,13 +36,13 @@ class PortfolioInsightsServiceTest {
     private val clockMock = Clock.fixed(Instant.parse("2026-12-06T12:00:00Z"), ZoneOffset.UTC)
     private val cryptoServiceMock = mockk<CryptoService>()
     private val dateBalanceRepositoryMock = mockk<DateBalanceRepository>()
-    private val cryptoInsightsSupportMock = createCryptoInsightsSupportMock(cryptoServiceMock)
+    private val cryptoInsightsSupport = CryptoInsightsSupport(cryptoServiceMock)
     private val cryptoHoldingRepositoryMock = mockk<CryptoHoldingRepository>()
     private val portfolioInsightsService = PortfolioInsightsService(
         clockMock,
         cryptoServiceMock,
         dateBalanceRepositoryMock,
-        cryptoInsightsSupportMock,
+        cryptoInsightsSupport,
         cryptoHoldingRepositoryMock,
     )
     private val platform = PlatformEntity(
