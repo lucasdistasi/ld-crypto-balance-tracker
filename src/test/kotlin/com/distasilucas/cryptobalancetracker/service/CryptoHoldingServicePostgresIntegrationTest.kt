@@ -34,7 +34,7 @@ import org.springframework.test.context.ActiveProfiles
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
 import java.sql.SQLException
-import java.util.*
+import java.util.UUID
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
@@ -84,6 +84,34 @@ class CryptoHoldingServicePostgresIntegrationTest : AbstractIntegrationTest(), P
         assertThat(second.id).isEqualTo(first.id)
         assertThat(second.holding).isEqualByComparingTo(BigDecimal("400.0"))
         assertThat(cryptoHoldingRepository.count()).isEqualTo(1)
+    }
+
+    @Test
+    fun `should retrieve holding details with its platform`() {
+        val entity = cryptoHoldingRepository.saveAndFlush(
+            CryptoHoldingEntity(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                holding = BigDecimal("0.5"),
+                platform = platformRepository.getReferenceById(platformId),
+            )
+        )
+
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin"))
+        } returns listOf(cryptoResponse("bitcoin", "Bitcoin", "BTC", stablecoin = false))
+
+        val result = cryptoHoldingService.getHoldingById(entity.id!!)
+
+        assertThat(result.id).isEqualTo(entity.id)
+        assertThat(result.coinGeckoId).isEqualTo("bitcoin")
+        assertThat(result.coinMarketCapId).isEqualTo(1L)
+        assertThat(result.cryptoName).isEqualTo("Bitcoin")
+        assertThat(result.cryptoTicker).isEqualTo("BTC")
+        assertThat(result.cryptoImage).isNull()
+        assertThat(result.holding).isEqualByComparingTo(BigDecimal("0.5"))
+        assertThat(result.platformName).isEqualTo("BINANCE")
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) }
     }
 
     @Test

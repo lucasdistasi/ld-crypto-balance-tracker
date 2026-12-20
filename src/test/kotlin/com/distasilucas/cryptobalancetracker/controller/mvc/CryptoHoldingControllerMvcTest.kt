@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.controller.mvc
 
 import com.distasilucas.cryptobalancetracker.controller.CryptoHoldingController
 import com.distasilucas.cryptobalancetracker.mapper.toCommand
+import com.distasilucas.cryptobalancetracker.model.CryptoHoldingDetails
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
@@ -30,12 +31,13 @@ import org.springframework.test.web.servlet.get
 import org.springframework.test.web.servlet.put
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
-import java.util.*
+import java.util.UUID
 
 private const val ENDPOINT = "/v1/cryptos/stablecoins"
 private const val HOLDINGS_ENDPOINT = "/v1/cryptos/transaction-holdings"
 private const val PLATFORM_ID = "123e4567-e89b-12d3-a456-426614174000"
 private const val HOLDING_ID = "223e4567-e89b-12d3-a456-426614174000"
+private const val HOLDING_DETAILS_ENDPOINT = "/v1/cryptos/$HOLDING_ID"
 
 @ExtendWith(SpringExtension::class)
 @WebMvcTest(CryptoHoldingController::class)
@@ -51,6 +53,146 @@ class CryptoHoldingControllerMvcTest {
     fun enforceStrictMocking() {
         confirmVerified(cryptoHoldingServiceMock)
         checkUnnecessaryStub(cryptoHoldingServiceMock)
+    }
+
+    @Test
+    fun `should return holding details with 200`() {
+        val response = CryptoHoldingDetails(
+            id = UUID.fromString(HOLDING_ID),
+            coinGeckoId = "bitcoin",
+            coinMarketCapId = 1L,
+            cryptoName = "Bitcoin",
+            cryptoTicker = "BTC",
+            cryptoImage = "https://example.com/bitcoin.png",
+            holding = BigDecimal("0.500000000000000000"),
+            platformName = "BINANCE",
+        )
+        val expectedJson = """
+            {
+              "id": "$HOLDING_ID",
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": 1,
+              "cryptoName": "Bitcoin",
+              "cryptoTicker": "BTC",
+              "cryptoImage": "https://example.com/bitcoin.png",
+              "holding": "0.5",
+              "platformName": "BINANCE"
+            }
+        """
+
+        every { cryptoHoldingServiceMock.getHoldingById(UUID.fromString(HOLDING_ID)) } returns response
+
+        mockMvc.get(HOLDING_DETAILS_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getHoldingById(UUID.fromString(HOLDING_ID)) }
+    }
+
+    @Test
+    fun `should include null when crypto image is unavailable`() {
+        val expectedJson  = """
+            {
+              "id": "$HOLDING_ID",
+              "coinGeckoId": "bitcoin",
+              "coinMarketCapId": 1,
+              "cryptoName": "Bitcoin",
+              "cryptoTicker": "BTC",
+              "cryptoImage": null,
+              "holding": "0.5",
+              "platformName": "BINANCE"
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getHoldingById(UUID.fromString(HOLDING_ID))
+        } returns CryptoHoldingDetails(
+            id = UUID.fromString(HOLDING_ID),
+            coinGeckoId = "bitcoin",
+            coinMarketCapId = 1L,
+            cryptoName = "Bitcoin",
+            cryptoTicker = "BTC",
+            cryptoImage = null,
+            holding = BigDecimal("0.5"),
+            platformName = "BINANCE",
+        )
+
+        mockMvc.get(HOLDING_DETAILS_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getHoldingById(UUID.fromString(HOLDING_ID)) }
+    }
+
+    @Test
+    fun `should return 404 when holding details are requested for an unknown ID`() {
+        val holdingId = UUID.fromString(HOLDING_ID)
+        val expectedJson = """
+            {
+              "title": "Not Found",
+              "status": 404,
+              "detail": "Holding with id $holdingId not found",
+              "errors": ["Holding with id $holdingId not found"]
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getHoldingById(holdingId)
+        } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Holding with id $holdingId not found")
+
+        mockMvc.get(HOLDING_DETAILS_ENDPOINT).andExpect {
+            status { isNotFound() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getHoldingById(holdingId) }
+    }
+
+    @Test
+    fun `should return 502 when crypto metadata is missing for an existing holding`() {
+        val holdingId = UUID.fromString(HOLDING_ID)
+        val expectedJson = """
+            {
+              "title": "Bad Gateway",
+              "status": 502,
+              "detail": "Crypto metadata unavailable for holding ID $holdingId",
+              "errors": ["Crypto metadata unavailable for holding ID $holdingId"]
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getHoldingById(holdingId)
+        } throws ResponseStatusException(
+            HttpStatus.BAD_GATEWAY,
+            "Crypto metadata unavailable for holding ID $holdingId"
+        )
+
+        mockMvc.get(HOLDING_DETAILS_ENDPOINT).andExpect {
+            status { isBadGateway() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getHoldingById(holdingId) }
+    }
+
+    @Test
+    fun `should return 400 when holding details are requested with malformed UUID`() {
+        val invalidId = "not-a-uuid"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "Invalid value $invalidId for holdingId",
+              "errors": ["Invalid value $invalidId for holdingId"]
+            }
+        """
+
+        mockMvc.get("/v1/cryptos/$invalidId").andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
     }
 
     @Test

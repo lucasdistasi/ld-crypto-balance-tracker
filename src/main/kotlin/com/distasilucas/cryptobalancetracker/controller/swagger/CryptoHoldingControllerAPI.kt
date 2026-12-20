@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller.swagger
 
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
+import com.distasilucas.cryptobalancetracker.model.response.CryptoHoldingDetailsResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoHoldingResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
 import com.distasilucas.cryptobalancetracker.model.response.TransactionHoldingsResponse
@@ -18,6 +19,94 @@ import java.util.UUID
 
 @Tag(name = "Crypto Holding Controller", description = "Endpoints for managing crypto holdings")
 interface CryptoHoldingControllerAPI {
+
+    @Operation(summary = "Get a crypto holding by ID")
+    @ApiResponse(
+        responseCode = "200",
+        description = "Crypto holding returned successfully",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = CryptoHoldingDetailsResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "id": "223e4567-e89b-12d3-a456-426614174000",
+                      "coinGeckoId": "bitcoin",
+                      "coinMarketCapId": 1,
+                      "cryptoName": "Bitcoin",
+                      "cryptoTicker": "BTC",
+                      "cryptoImage": "https://example.com/bitcoin.png",
+                      "holding": "0.5",
+                      "platformName": "BINANCE"
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "Invalid holding ID",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Invalid holding ID",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Invalid value not-a-uuid for holdingId",
+                      "errors": ["Invalid value not-a-uuid for holdingId"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "Holding does not exist",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Holding not found",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "Holding with id 223e4567-e89b-12d3-a456-426614174000 not found",
+                      "errors": ["Holding with id 223e4567-e89b-12d3-a456-426614174000 not found"]
+                    }
+                """
+            )]
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "Crypto metadata is unavailable from ld-crypto-service",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Crypto metadata unavailable",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Gateway",
+                      "status": 502,
+                      "detail": "Crypto metadata unavailable for holding ID 223e4567-e89b-12d3-a456-426614174000",
+                      "errors": ["Crypto metadata unavailable for holding ID 223e4567-e89b-12d3-a456-426614174000"]
+                    }
+                """
+            )]
+        )],
+    )
+    fun getHoldingById(
+        @Parameter(description = "Holding UUID", example = "223e4567-e89b-12d3-a456-426614174000", required = true)
+        holdingId: UUID,
+    ): ResponseEntity<CryptoHoldingDetailsResponse>
 
     @Operation(summary = "Get sellable and stablecoin holdings for a platform")
     @ApiResponse(
