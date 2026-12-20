@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.mapper.toCommand
 import com.distasilucas.cryptobalancetracker.mapper.toResponse
 import com.distasilucas.cryptobalancetracker.mapper.toTransactionHoldingResponse
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
+import com.distasilucas.cryptobalancetracker.model.response.CryptoHoldingDetailsResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoHoldingResponse
 import com.distasilucas.cryptobalancetracker.model.response.TransactionHoldingsResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoHoldingService
@@ -13,6 +14,7 @@ import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.validation.annotation.Validated
 import org.springframework.web.bind.annotation.GetMapping
+import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
@@ -26,6 +28,15 @@ import java.util.*
 class CryptoHoldingController(
     private val cryptoHoldingService: CryptoHoldingService,
 ) : CryptoHoldingControllerAPI {
+
+    @GetMapping("/{holdingId}")
+    override fun getHoldingById(
+        @PathVariable holdingId: UUID,
+    ): ResponseEntity<CryptoHoldingDetailsResponse> {
+        val holding = cryptoHoldingService.getHoldingById(holdingId)
+
+        return ResponseEntity.ok(holding.toResponse())
+    }
 
     @GetMapping("/transaction-holdings")
     override fun getTransactionHoldings(

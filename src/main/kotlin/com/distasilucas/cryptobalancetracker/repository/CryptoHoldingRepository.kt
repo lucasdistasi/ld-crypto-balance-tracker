@@ -21,6 +21,16 @@ data class CoinGeckoIdQuantity(
 interface CryptoHoldingRepository : JpaRepository<CryptoHoldingEntity, UUID> {
 
     @EntityGraph(attributePaths = ["platform"])
+    @Query(
+        """
+            SELECT holding
+            FROM CryptoHoldingEntity holding
+            WHERE holding.id = :holdingId
+        """,
+    )
+    fun findByIdWithPlatform(@Param("holdingId") holdingId: UUID): CryptoHoldingEntity?
+
+    @EntityGraph(attributePaths = ["platform"])
     @Query("SELECT holding FROM CryptoHoldingEntity holding")
     fun findAllWithPlatform(): List<CryptoHoldingEntity>
 

@@ -1,5 +1,6 @@
 package com.distasilucas.cryptobalancetracker.controller
 
+import com.distasilucas.cryptobalancetracker.model.CryptoHoldingDetails
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
@@ -17,7 +18,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import java.math.BigDecimal
-import java.util.*
+import java.util.UUID
 
 class CryptoHoldingControllerTest {
 
@@ -26,6 +27,30 @@ class CryptoHoldingControllerTest {
 
     private val platformId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
     private val holdingId = UUID.fromString("223e4567-e89b-12d3-a456-426614174000")
+
+    @Test
+    fun `should return holding details with status 200`() {
+        val holding = CryptoHoldingDetails(
+            id = holdingId,
+            coinGeckoId = "bitcoin",
+            coinMarketCapId = 1L,
+            cryptoName = "Bitcoin",
+            cryptoTicker = "BTC",
+            cryptoImage = "https://example.com/bitcoin.png",
+            holding = BigDecimal("0.5"),
+            platformName = "BINANCE",
+        )
+
+        every { cryptoHoldingServiceMock.getHoldingById(holdingId) } returns holding
+
+        val responseEntity = cryptoHoldingController.getHoldingById(holdingId)
+
+        assertThat(responseEntity.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(responseEntity.body)
+            .usingRecursiveComparison()
+            .isEqualTo(holding)
+        verify(exactly = 1) { cryptoHoldingServiceMock.getHoldingById(holdingId) }
+    }
 
     @Test
     fun `should return sellable and stablecoin holdings in separate lists`() {

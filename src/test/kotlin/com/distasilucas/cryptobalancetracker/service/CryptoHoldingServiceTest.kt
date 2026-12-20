@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.CryptoHoldingDetails
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
@@ -20,7 +21,7 @@ import org.junit.jupiter.api.assertThrows
 import org.springframework.http.HttpStatus
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
-import java.util.*
+import java.util.UUID
 
 class CryptoHoldingServiceTest {
 
@@ -37,6 +38,80 @@ class CryptoHoldingServiceTest {
     private val holdingId = UUID.fromString("223e4567-e89b-12d3-a456-426614174000")
     private val platform = PlatformEntity(platformId, "BINANCE", "CEX")
     private val command = UpsertStablecoinHoldingCommand("tether", 825L, BigDecimal("100.0"), platformId)
+
+    @Test
+    fun `should retrieve holding details with crypto and platform metadata`() {
+        val entity = CryptoHoldingEntity(
+            id = holdingId,
+            coinGeckoId = "bitcoin",
+            coinMarketCapId = 1L,
+            holding = BigDecimal("0.5"),
+            platform = platform,
+        )
+        val crypto = cryptoResponse(
+            stablecoin = false,
+            coingeckoId = "bitcoin",
+            name = "Bitcoin",
+            symbol = "BTC",
+            image = "https://example.com/bitcoin.png",
+        )
+
+        every { cryptoHoldingRepositoryMock.findByIdWithPlatform(holdingId) } returns entity
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns listOf(crypto)
+
+        val result = cryptoHoldingService.getHoldingById(holdingId)
+
+        assertThat(result)
+            .usingRecursiveAssertion()
+            .isEqualTo(
+                CryptoHoldingDetails(
+                    id = holdingId,
+                    coinGeckoId = "bitcoin",
+                    coinMarketCapId = 1L,
+                    cryptoName = "Bitcoin",
+                    cryptoTicker = "BTC",
+                    cryptoImage = "https://example.com/bitcoin.png",
+                    holding = BigDecimal("0.5"),
+                    platformName = "BINANCE",
+                )
+            )
+        verify(exactly = 1) { cryptoHoldingRepositoryMock.findByIdWithPlatform(holdingId) }
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) }
+    }
+
+    @Test
+    fun `should return 404 when holding does not exist without requesting crypto metadata`() {
+        every { cryptoHoldingRepositoryMock.findByIdWithPlatform(holdingId) } returns null
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoHoldingService.getHoldingById(holdingId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
+        assertThat(exception.reason).isEqualTo("Holding with id $holdingId not found")
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
+    }
+
+    @Test
+    fun `should return 502 when crypto metadata is missing for an existing holding`() {
+        val entity = CryptoHoldingEntity(
+            id = holdingId,
+            coinGeckoId = "bitcoin",
+            coinMarketCapId = 1L,
+            holding = BigDecimal("0.5"),
+            platform = platform,
+        )
+
+        every { cryptoHoldingRepositoryMock.findByIdWithPlatform(holdingId) } returns entity
+        every { cryptoServiceMock.retrieveAllByIds(setOf("bitcoin")) } returns emptyList()
+
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoHoldingService.getHoldingById(holdingId)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_GATEWAY)
+        assertThat(exception.reason).isEqualTo("Crypto metadata unavailable for holding ID $holdingId")
+    }
 
     @Test
     fun `should set stablecoin holding balance`() {

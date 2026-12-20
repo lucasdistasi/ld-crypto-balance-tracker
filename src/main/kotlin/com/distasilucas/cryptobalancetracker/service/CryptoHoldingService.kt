@@ -4,12 +4,13 @@ import com.distasilucas.cryptobalancetracker.constants.ALL_CRYPTO_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
-import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
-import com.distasilucas.cryptobalancetracker.constants.PLATFORM_DISTRIBUTION_CACHE
-import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_BALANCE_INSIGHTS_CACHE
-import com.distasilucas.cryptobalancetracker.constants.INSIGHTS_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.INSIGHTS_SUMMARY_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_BALANCE_INSIGHTS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORM_DISTRIBUTION_CACHE
+import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
+import com.distasilucas.cryptobalancetracker.model.CryptoHoldingDetails
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
@@ -34,6 +35,37 @@ class CryptoHoldingService(
 ) {
 
     private val log = KotlinLogging.logger("CryptoHoldingService")
+
+    fun getHoldingById(holdingId: UUID): CryptoHoldingDetails {
+        log.debug { "Retrieving crypto holding with id=$holdingId" }
+
+        val holding = cryptoHoldingRepository.findByIdWithPlatform(holdingId)
+            ?: throw ResponseStatusException(HttpStatus.NOT_FOUND, "Holding with id $holdingId not found")
+
+        val crypto = cryptoService.retrieveAllByIds(setOf(holding.coinGeckoId))
+            .firstOrNull { it.coingeckoId == holding.coinGeckoId }
+            ?: run {
+                log.warn {
+                    "Crypto with coingeckoId=${holding.coinGeckoId} was not found in ld-crypto-service. " +
+                            "Cannot return holding with id=$holdingId"
+                }
+                throw ResponseStatusException(
+                    HttpStatus.BAD_GATEWAY,
+                    "Crypto metadata unavailable for holding ID $holdingId",
+                )
+            }
+
+        return CryptoHoldingDetails(
+            id = holding.id!!,
+            coinGeckoId = holding.coinGeckoId,
+            coinMarketCapId = holding.coinMarketCapId,
+            cryptoName = crypto.name,
+            cryptoTicker = crypto.symbol,
+            cryptoImage = crypto.image,
+            holding = holding.holding,
+            platformName = holding.platform.name,
+        )
+    }
 
     @Caching(
         evict = [
