@@ -37,8 +37,8 @@ class CryptoServiceClientTest {
     private val requestHeadersSpecMock = mockk<RestClient.RequestHeadersUriSpec<*>>()
     private val requestBodySpecMock = mockk<RestClient.RequestBodyUriSpec>()
     private val responseMock = mockk<RestClient.ResponseSpec>()
-    private val objectMapper = mockk<ObjectMapper>()
-    private val cryptoServiceClient = CryptoServiceClient(restClientMock, objectMapper)
+    private val objectMapperMock = mockk<ObjectMapper>()
+    private val cryptoServiceClient = CryptoServiceClient(restClientMock, objectMapperMock)
 
     @Test
     fun `should return crypto from ld-crypto-service`() {
@@ -173,17 +173,17 @@ class CryptoServiceClientTest {
             body.toByteArray(),
             null
         )
-        val detailNode = mockk<JsonNode>()
-        val rootNode = mockk<JsonNode>()
+        val detailNodeMock = mockk<JsonNode>()
+        val rootNodeMock = mockk<JsonNode>()
 
         every { restClientMock.post() } returns requestBodySpecMock
         every { requestBodySpecMock.uri("/v1/cryptos") } returns requestBodySpecMock
         every { requestBodySpecMock.body(request) } returns requestBodySpecMock
         every { requestBodySpecMock.retrieve() } returns responseMock
         every { responseMock.toBodilessEntity() } throws httpException
-        every { objectMapper.readTree(body) } returns rootNode
-        every { rootNode.get("detail") } returns detailNode
-        every { detailNode.asString() } returns "coingeckoId: 'bitcoin' not found"
+        every { objectMapperMock.readTree(body) } returns rootNodeMock
+        every { rootNodeMock.get("detail") } returns detailNodeMock
+        every { detailNodeMock.asString() } returns "coingeckoId: 'bitcoin' not found"
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoServiceClient.saveCrypto(request)
@@ -197,9 +197,9 @@ class CryptoServiceClientTest {
             requestBodySpecMock.body(request)
             requestBodySpecMock.retrieve()
             responseMock.toBodilessEntity()
-            objectMapper.readTree(body)
-            rootNode.get("detail")
-            detailNode.asString()
+            objectMapperMock.readTree(body)
+            rootNodeMock.get("detail")
+            detailNodeMock.asString()
         }
     }
 
@@ -214,15 +214,15 @@ class CryptoServiceClientTest {
             body.toByteArray(),
             null
         )
-        val rootNode = mockk<JsonNode>()
+        val rootNodeMock = mockk<JsonNode>()
 
         every { restClientMock.post() } returns requestBodySpecMock
         every { requestBodySpecMock.uri("/v1/cryptos") } returns requestBodySpecMock
         every { requestBodySpecMock.body(request) } returns requestBodySpecMock
         every { requestBodySpecMock.retrieve() } returns responseMock
         every { responseMock.toBodilessEntity() } throws httpException
-        every { objectMapper.readTree(body) } returns rootNode
-        every { rootNode.get("detail") } returns null
+        every { objectMapperMock.readTree(body) } returns rootNodeMock
+        every { rootNodeMock.get("detail") } returns null
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoServiceClient.saveCrypto(request)
@@ -236,8 +236,8 @@ class CryptoServiceClientTest {
             requestBodySpecMock.body(request)
             requestBodySpecMock.retrieve()
             responseMock.toBodilessEntity()
-            objectMapper.readTree(body)
-            rootNode.get("detail")
+            objectMapperMock.readTree(body)
+            rootNodeMock.get("detail")
         }
     }
 
@@ -258,7 +258,7 @@ class CryptoServiceClientTest {
         every { requestBodySpecMock.body(request) } returns requestBodySpecMock
         every { requestBodySpecMock.retrieve() } returns responseMock
         every { responseMock.toBodilessEntity() } throws httpException
-        every { objectMapper.readTree(body) } throws RuntimeException("Invalid JSON")
+        every { objectMapperMock.readTree(body) } throws RuntimeException("Invalid JSON")
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoServiceClient.saveCrypto(request)
@@ -272,7 +272,7 @@ class CryptoServiceClientTest {
             requestBodySpecMock.body(request)
             requestBodySpecMock.retrieve()
             responseMock.toBodilessEntity()
-            objectMapper.readTree(body)
+            objectMapperMock.readTree(body)
         }
     }
 
@@ -318,17 +318,17 @@ class CryptoServiceClientTest {
             body.toByteArray(),
             null
         )
-        val detailNode = mockk<JsonNode>()
-        val rootNode = mockk<JsonNode>()
+        val detailNodeMock = mockk<JsonNode>()
+        val rootNodeMock = mockk<JsonNode>()
 
         every { restClientMock.post() } returns requestBodySpecMock
         every { requestBodySpecMock.uri("/v1/cryptos") } returns requestBodySpecMock
         every { requestBodySpecMock.body(request) } returns requestBodySpecMock
         every { requestBodySpecMock.retrieve() } returns responseMock
         every { responseMock.toBodilessEntity() } throws httpException
-        every { objectMapper.readTree(body) } returns rootNode
-        every { rootNode.get("detail") } returns detailNode
-        every { detailNode.asString() } returns "Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'"
+        every { objectMapperMock.readTree(body) } returns rootNodeMock
+        every { rootNodeMock.get("detail") } returns detailNodeMock
+        every { detailNodeMock.asString() } returns "Symbol mismatch. CoinGecko has 'BTC' but CoinMarketCap has 'ETH'"
 
         val exception = assertThrows<ResponseStatusException> {
             cryptoServiceClient.saveCrypto(request)
@@ -342,9 +342,9 @@ class CryptoServiceClientTest {
             requestBodySpecMock.body(request)
             requestBodySpecMock.retrieve()
             responseMock.toBodilessEntity()
-            objectMapper.readTree(body)
-            rootNode.get("detail")
-            detailNode.asString()
+            objectMapperMock.readTree(body)
+            rootNodeMock.get("detail")
+            detailNodeMock.asString()
         }
     }
 

@@ -12,31 +12,31 @@ import java.time.ZoneOffset
 class OutboxCleanupSchedulerTest {
 
     private val clock = Clock.fixed(Instant.parse("2026-03-19T10:20:00Z"), ZoneOffset.UTC)
-    private val outboxRepository = mockk<OutboxRepository>()
+    private val outboxRepositoryMock = mockk<OutboxRepository>()
 
     @Test
     fun `should delete records created at least three days ago`() {
-        every { outboxRepository.deleteCreatedAtOrBefore(any()) } returns 4
+        every { outboxRepositoryMock.deleteCreatedAtOrBefore(any()) } returns 4
 
-        val scheduler = OutboxCleanupScheduler(clock, outboxRepository, 3)
+        val scheduler = OutboxCleanupScheduler(clock, outboxRepositoryMock, 3)
 
         scheduler.deleteOldRecords()
 
         verify(exactly = 1) {
-            outboxRepository.deleteCreatedAtOrBefore(Instant.parse("2026-03-16T10:20:00Z"))
+            outboxRepositoryMock.deleteCreatedAtOrBefore(Instant.parse("2026-03-16T10:20:00Z"))
         }
     }
 
     @Test
     fun `should use configured retention period`() {
-        every { outboxRepository.deleteCreatedAtOrBefore(any()) } returns 2
+        every { outboxRepositoryMock.deleteCreatedAtOrBefore(any()) } returns 2
 
-        val scheduler = OutboxCleanupScheduler(clock, outboxRepository, 5)
+        val scheduler = OutboxCleanupScheduler(clock, outboxRepositoryMock, 5)
 
         scheduler.deleteOldRecords()
 
         verify(exactly = 1) {
-            outboxRepository.deleteCreatedAtOrBefore(Instant.parse("2026-03-14T10:20:00Z"))
+            outboxRepositoryMock.deleteCreatedAtOrBefore(Instant.parse("2026-03-14T10:20:00Z"))
         }
     }
 }

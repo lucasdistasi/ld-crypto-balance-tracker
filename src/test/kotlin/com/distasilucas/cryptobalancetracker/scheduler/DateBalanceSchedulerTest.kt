@@ -8,15 +8,15 @@ import org.junit.jupiter.api.Test
 
 class DateBalanceSchedulerTest {
 
-    private val dateBalanceService = mockk<DateBalanceService>()
-    private val dateBalanceScheduler = DateBalanceScheduler(dateBalanceService)
+    private val dateBalanceServiceMock = mockk<DateBalanceService>()
+    private val dateBalanceScheduler = DateBalanceScheduler(dateBalanceServiceMock)
 
     @Test
     fun `should upsert daily balance when scheduler runs`() {
-        justRun { dateBalanceService.upsertTodayBalance() }
+        justRun { dateBalanceServiceMock.upsertTodayBalance() }
 
         dateBalanceScheduler.updateDateBalance()
 
-        verify(exactly = 1) { dateBalanceService.upsertTodayBalance() }
+        verify(exactly = 1) { dateBalanceServiceMock.upsertTodayBalance() }
     }
 }

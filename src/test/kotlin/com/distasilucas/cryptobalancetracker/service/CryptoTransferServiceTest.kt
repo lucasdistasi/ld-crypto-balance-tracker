@@ -23,15 +23,15 @@ import java.util.*
 
 class CryptoTransferServiceTest {
 
-    private val platformService = mockk<PlatformService>()
-    private val holdingRepository = mockk<CryptoHoldingRepository>()
-    private val idempotencyRepository = mockk<CryptoTransactionIdempotencyRepository>()
-    private val cacheManager = mockk<CacheManager>(relaxed = true)
+    private val platformServiceMock = mockk<PlatformService>()
+    private val holdingRepositoryMock = mockk<CryptoHoldingRepository>()
+    private val idempotencyRepositoryMock = mockk<CryptoTransactionIdempotencyRepository>()
+    private val cacheManagerMock = mockk<CacheManager>(relaxed = true)
     private val cryptoTransferTransactionService = CryptoTransferTransactionService(
-        platformService,
-        holdingRepository,
-        idempotencyRepository,
-        cacheManager,
+        platformServiceMock,
+        holdingRepositoryMock,
+        idempotencyRepositoryMock,
+        cacheManagerMock,
     )
 
     private val sourcePlatformId = UUID.fromString("123e4567-e89b-12d3-a456-426614174000")
@@ -41,7 +41,7 @@ class CryptoTransferServiceTest {
     private val targetPlatform = PlatformEntity(targetPlatformId, "EXCHANGE", "CEX")
 
     init {
-        every { idempotencyRepository.insertIfAbsent(any(), any()) } returns 1
+        every { idempotencyRepositoryMock.insertIfAbsent(any(), any()) } returns 1
     }
 
     @Test
@@ -59,8 +59,8 @@ class CryptoTransferServiceTest {
 
         assertThat(source.holding).isEqualByComparingTo("0.5")
         assertThat(destination.holding).isEqualByComparingTo("2.99")
-        verify(exactly = 0) { holdingRepository.delete(any()) }
-        verify(exactly = 0) { holdingRepository.upsertHolding(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { holdingRepositoryMock.delete(any()) }
+        verify(exactly = 0) { holdingRepositoryMock.upsertHolding(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -73,16 +73,16 @@ class CryptoTransferServiceTest {
         )
         stubHoldings(source)
 
-        justRun { holdingRepository.delete(source) }
+        justRun { holdingRepositoryMock.delete(source) }
         every {
-            holdingRepository.upsertHolding(any(), "ethereum", 1027L, BigDecimal("1"), targetPlatformId)
+            holdingRepositoryMock.upsertHolding(any(), "ethereum", 1027L, BigDecimal("1"), targetPlatformId)
         } returns Unit
 
         cryptoTransferTransactionService.transfer(command, sourceReference(source), sourcePlatform)
 
-        verify(exactly = 1) { holdingRepository.delete(source) }
+        verify(exactly = 1) { holdingRepositoryMock.delete(source) }
         verify(exactly = 1) {
-            holdingRepository.upsertHolding(any(), "ethereum", 1027L, BigDecimal("1"), targetPlatformId)
+            holdingRepositoryMock.upsertHolding(any(), "ethereum", 1027L, BigDecimal("1"), targetPlatformId)
         }
     }
 
@@ -103,7 +103,7 @@ class CryptoTransferServiceTest {
         assertThat(source.holding).isEqualByComparingTo("0.5")
         assertThat(feeHolding.holding).isEqualByComparingTo("0.04")
         assertThat(destination.holding).isEqualByComparingTo("3")
-        verify(exactly = 0) { holdingRepository.delete(any()) }
+        verify(exactly = 0) { holdingRepositoryMock.delete(any()) }
     }
 
     @Test
@@ -113,14 +113,14 @@ class CryptoTransferServiceTest {
         stubHoldings(source)
 
         every {
-            holdingRepository.upsertHolding(any(), "render-token", 5690L, BigDecimal("0.3"), targetPlatformId)
+            holdingRepositoryMock.upsertHolding(any(), "render-token", 5690L, BigDecimal("0.3"), targetPlatformId)
         } returns Unit
 
         cryptoTransferTransactionService.transfer(command, sourceReference(source), sourcePlatform)
 
         assertThat(source.holding).isEqualByComparingTo("0.5")
         verify(exactly = 1) {
-            holdingRepository.upsertHolding(any(), "render-token", 5690L, BigDecimal("0.3"), targetPlatformId)
+            holdingRepositoryMock.upsertHolding(any(), "render-token", 5690L, BigDecimal("0.3"), targetPlatformId)
         }
     }
 
@@ -141,7 +141,7 @@ class CryptoTransferServiceTest {
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(exception.reason).contains("must be greater than the fee amount")
         assertThat(source.holding).isEqualByComparingTo("10")
-        verify(exactly = 0) { holdingRepository.upsertHolding(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { holdingRepositoryMock.upsertHolding(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -162,7 +162,7 @@ class CryptoTransferServiceTest {
         assertThat(exception.reason).contains("Insufficient balance for crypto 'ethereum'")
         assertThat(source.holding).isEqualByComparingTo("1.5")
         assertThat(feeHolding.holding).isEqualByComparingTo("0.005")
-        verify(exactly = 0) { holdingRepository.upsertHolding(any(), any(), any(), any(), any()) }
+        verify(exactly = 0) { holdingRepositoryMock.upsertHolding(any(), any(), any(), any(), any()) }
     }
 
     @Test
@@ -179,15 +179,15 @@ class CryptoTransferServiceTest {
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
         assertThat(exception.reason).contains("must be different")
-        verify(exactly = 0) { holdingRepository.findHoldingForUpdate(any(), any(), any()) }
+        verify(exactly = 0) { holdingRepositoryMock.findHoldingForUpdate(any(), any(), any()) }
     }
 
     private fun stubHoldings(vararg holdings: CryptoHoldingEntity) {
         val holdingByKey = holdings.associateBy(::key)
 
-        every { platformService.getPlatformEntityForUpdateOrThrow(targetPlatformId) } returns targetPlatform
+        every { platformServiceMock.getPlatformEntityForUpdateOrThrow(targetPlatformId) } returns targetPlatform
         every {
-            holdingRepository.findHoldingForUpdate(any(), any(), any())
+            holdingRepositoryMock.findHoldingForUpdate(any(), any(), any())
         } answers {
             val key = Triple(firstArg<String>(), secondArg<Long>(), thirdArg<UUID>())
             holdingByKey[key]

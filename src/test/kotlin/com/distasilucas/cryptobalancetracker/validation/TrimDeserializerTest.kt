@@ -14,24 +14,24 @@ class TrimDeserializerTest {
 
     private val deserializer = TrimDeserializer()
     private val mapper = ObjectMapper()
-    private val context: DeserializationContext = mockk()
+    private val contextMock: DeserializationContext = mockk()
 
     @Test
     fun `should return string null for json null value`() {
         val parser = mapper.createParser("null")
         parser.nextToken()
 
-        val result = deserializer.deserialize(parser, context)
+        val result = deserializer.deserialize(parser, contextMock)
 
         assertEquals("null", result)
     }
 
     @Test
     fun `should return null when parser string is null`() {
-        val parser = mockk<JsonParser>()
-        every { parser.string } returns null
+        val parserMock = mockk<JsonParser>()
+        every { parserMock.string } returns null
 
-        val result = deserializer.deserialize(parser, context)
+        val result = deserializer.deserialize(parserMock, contextMock)
 
         assertEquals(null, result)
     }
@@ -41,7 +41,7 @@ class TrimDeserializerTest {
         val parser = mapper.createParser("\"\"")
         parser.nextToken()
 
-        val result = deserializer.deserialize(parser, context)
+        val result = deserializer.deserialize(parser, contextMock)
 
         assertEquals("", result)
     }
@@ -58,7 +58,7 @@ class TrimDeserializerTest {
         val parser = mapper.createParser("\"$input\"")
         parser.nextToken()
 
-        val result = deserializer.deserialize(parser, context)
+        val result = deserializer.deserialize(parser, contextMock)
 
         assertEquals(expected, result)
     }
@@ -74,7 +74,7 @@ class TrimDeserializerTest {
         val parser = mapper.createParser("\"$input\"")
         parser.nextToken()
 
-        val result = deserializer.deserialize(parser, context)
+        val result = deserializer.deserialize(parser, contextMock)
 
         assertEquals(expected, result)
     }
@@ -90,7 +90,7 @@ class TrimDeserializerTest {
         val parser = mapper.createParser("\"$input\"")
         parser.nextToken()
 
-        val result = deserializer.deserialize(parser, context)
+        val result = deserializer.deserialize(parser, contextMock)
 
         assertEquals(expected, result)
     }
@@ -105,7 +105,7 @@ class TrimDeserializerTest {
         val parser = mapper.createParser("\"$input\"")
         parser.nextToken()
 
-        val result = deserializer.deserialize(parser, context)
+        val result = deserializer.deserialize(parser, contextMock)
 
         assertEquals(expected, result)
     }
@@ -122,7 +122,7 @@ class TrimDeserializerTest {
         val parser = mapper.createParser("\"$input\"")
         parser.nextToken()
 
-        val result = deserializer.deserialize(parser, context)
+        val result = deserializer.deserialize(parser, contextMock)
 
         assertEquals(expected, result)
     }
@@ -142,7 +142,7 @@ class TrimDeserializerTest {
         val parser = mapper.createParser("\"$input\"")
         parser.nextToken()
 
-        val result = deserializer.deserialize(parser, context)
+        val result = deserializer.deserialize(parser, contextMock)
 
         assertEquals(expected, result)
     }
@@ -152,7 +152,7 @@ class TrimDeserializerTest {
         val parser = mapper.createParser("\"Supplier\"")
         parser.nextToken()
 
-        val result = deserializer.deserialize(parser, context)
+        val result = deserializer.deserialize(parser, contextMock)
 
         assertEquals("Supplier", result)
     }
