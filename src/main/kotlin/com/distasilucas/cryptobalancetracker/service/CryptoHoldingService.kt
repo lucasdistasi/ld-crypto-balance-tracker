@@ -10,12 +10,17 @@ import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_BALANCE_INSIGHT
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.TOP_CRYPTOS_CACHE
+import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
 import com.distasilucas.cryptobalancetracker.model.CryptoHoldingDetails
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
+import com.distasilucas.cryptobalancetracker.model.response.CryptoCatalogCryptoResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoCatalogResponse
+import com.distasilucas.cryptobalancetracker.repository.CryptoGoalRepository
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
+import com.distasilucas.cryptobalancetracker.repository.CryptoPriceTargetRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.cache.annotation.CacheEvict
 import org.springframework.cache.annotation.Cacheable
@@ -32,6 +37,8 @@ class CryptoHoldingService(
     private val platformService: PlatformService,
     private val cryptoService: CryptoService,
     private val cryptoHoldingRepository: CryptoHoldingRepository,
+    private val cryptoGoalRepository: CryptoGoalRepository,
+    private val cryptoPriceTargetRepository: CryptoPriceTargetRepository,
 ) {
 
     private val log = KotlinLogging.logger("CryptoHoldingService")
@@ -65,6 +72,91 @@ class CryptoHoldingService(
             holding = holding.holding,
             platformName = holding.platform.name,
         )
+    }
+
+    fun getCryptoCatalog(platformId: UUID? = null, includeTracked: Boolean = false): CryptoCatalogResponse {
+        log.debug { "Retrieving crypto catalog for platformId=$platformId includeTracked=$includeTracked" }
+
+        if (platformId != null && includeTracked) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "includeTracked cannot be used together with platformId"
+            )
+        }
+
+        val holdings = if (platformId == null) {
+            cryptoHoldingRepository.findAll()
+        } else {
+            val platform = platformService.getPlatformEntityByIdOrThrow(platformId)
+            cryptoHoldingRepository.findAllByPlatform(platform)
+        }
+
+        val positiveHoldingsByCoinGeckoId = holdings
+            .filter { it.holding > BigDecimal.ZERO }
+            .groupBy(CryptoHoldingEntity::coinGeckoId)
+
+        val coinMarketCapIdsByCoinGeckoId = linkedMapOf<String, MutableSet<Long>>()
+        positiveHoldingsByCoinGeckoId.forEach { [coinGeckoId, matchingHoldings] ->
+            coinMarketCapIdsByCoinGeckoId.getOrPut(coinGeckoId) { mutableSetOf() }
+                .addAll(matchingHoldings.map(CryptoHoldingEntity::coinMarketCapId))
+        }
+
+        if (includeTracked) {
+            cryptoGoalRepository.findAll().forEach { goal ->
+                coinMarketCapIdsByCoinGeckoId.getOrPut(goal.coinGeckoId) { mutableSetOf() }
+                    .add(goal.coinMarketCapId)
+            }
+            cryptoPriceTargetRepository.findAll().forEach { priceTarget ->
+                coinMarketCapIdsByCoinGeckoId.getOrPut(priceTarget.coinGeckoId) { mutableSetOf() }
+                    .add(priceTarget.coinMarketCapId)
+            }
+        }
+
+        if (coinMarketCapIdsByCoinGeckoId.isEmpty()) {
+            return CryptoCatalogResponse(cryptos = emptyList())
+        }
+
+        val coinMarketCapIdByCoinGeckoId = coinMarketCapIdsByCoinGeckoId.mapValues { [coinGeckoId, coinMarketCapIds] ->
+            if (coinMarketCapIds.size != 1) {
+                val sortedCoinMarketCapIds = coinMarketCapIds.sorted()
+                log.error {
+                    "Conflicting CoinMarketCap IDs $sortedCoinMarketCapIds found for coingeckoId=$coinGeckoId in crypto catalog"
+                }
+                throw ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Conflicting CoinMarketCap IDs for crypto with CoinGecko ID '$coinGeckoId'",
+                )
+            }
+
+            coinMarketCapIds.single()
+        }
+
+        val cryptosByCoinGeckoId = cryptoService
+            .retrieveAllByIds(coinMarketCapIdByCoinGeckoId.keys)
+            .associateBy { it.coingeckoId }
+
+        val cryptos = coinMarketCapIdByCoinGeckoId.map { [coinGeckoId, coinMarketCapId] ->
+            val crypto = cryptosByCoinGeckoId[coinGeckoId]
+            if (crypto == null) {
+                log.warn {
+                    "Crypto with coingeckoId=$coinGeckoId was not found in ld-crypto-service; " +
+                            "including it with unavailable metadata in crypto catalog"
+                }
+            }
+
+            CryptoCatalogCryptoResponse(
+                coinGeckoId = coinGeckoId,
+                coinMarketCapId = coinMarketCapId,
+                name = crypto?.name,
+                ticker = crypto?.symbol,
+                image = crypto?.image,
+            )
+        }.sortedWith(
+            compareBy<CryptoCatalogCryptoResponse> { it.name?.lowercase() ?: it.coinGeckoId.lowercase() }
+                .thenBy(CryptoCatalogCryptoResponse::coinGeckoId)
+        )
+
+        return CryptoCatalogResponse(cryptos)
     }
 
     @Caching(
