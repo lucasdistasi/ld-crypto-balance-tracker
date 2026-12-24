@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.mapper.toCommand
 import com.distasilucas.cryptobalancetracker.mapper.toResponse
 import com.distasilucas.cryptobalancetracker.mapper.toTransactionHoldingResponse
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
+import com.distasilucas.cryptobalancetracker.model.response.CryptoCatalogResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoHoldingDetailsResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoHoldingResponse
 import com.distasilucas.cryptobalancetracker.model.response.TransactionHoldingsResponse
@@ -20,7 +21,7 @@ import org.springframework.web.bind.annotation.RequestBody
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
-import java.util.*
+import java.util.UUID
 
 @Validated
 @RestController
@@ -37,6 +38,13 @@ class CryptoHoldingController(
 
         return ResponseEntity.ok(holding.toResponse())
     }
+
+    @GetMapping("/catalog")
+    override fun getCryptoCatalog(
+        @RequestParam("platformId", required = false) platformId: UUID?,
+        @RequestParam("includeTracked", required = false, defaultValue = "false") includeTracked: Boolean,
+    ): ResponseEntity<CryptoCatalogResponse> =
+        ResponseEntity.ok(cryptoHoldingService.getCryptoCatalog(platformId, includeTracked))
 
     @GetMapping("/transaction-holdings")
     override fun getTransactionHoldings(

@@ -8,6 +8,8 @@ import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
+import com.distasilucas.cryptobalancetracker.model.response.CryptoCatalogCryptoResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoCatalogResponse
 import com.distasilucas.cryptobalancetracker.service.CryptoHoldingService
 import com.ninjasquad.springmockk.MockkBean
 import io.mockk.checkUnnecessaryStub
@@ -35,6 +37,7 @@ import java.util.UUID
 
 private const val ENDPOINT = "/v1/cryptos/stablecoins"
 private const val HOLDINGS_ENDPOINT = "/v1/cryptos/transaction-holdings"
+private const val CRYPTO_CATALOG_ENDPOINT = "/v1/cryptos/catalog"
 private const val PLATFORM_ID = "123e4567-e89b-12d3-a456-426614174000"
 private const val HOLDING_ID = "223e4567-e89b-12d3-a456-426614174000"
 private const val HOLDING_DETAILS_ENDPOINT = "/v1/cryptos/$HOLDING_ID"
@@ -196,49 +199,215 @@ class CryptoHoldingControllerMvcTest {
     }
 
     @Test
-    fun `should set stablecoin holding and return 200 with body`() {
-        val payload = """
-            {
-              "coinGeckoId": "tether",
-              "coinMarketCapId": 825,
-              "quantity": 1.230000000000000000,
-              "platformId": "$PLATFORM_ID"
-            }
-        """
+    fun `should return the all-platform crypto catalog with 200`() {
         val expectedJson = """
             {
-              "id": "$HOLDING_ID",
-              "coinGeckoId": "tether",
-              "coinMarketCapId": 825,
-              "holding": "1.23",
-              "platformId": "$PLATFORM_ID"
+              "cryptos": [
+                {
+                  "coinGeckoId": "bitcoin",
+                  "coinMarketCapId": 1,
+                  "name": "Bitcoin",
+                  "ticker": "BTC",
+                  "image": "https://example.com/bitcoin.png"
+                }
+              ]
             }
         """
-        val command = UpsertStablecoinHoldingCommand(
-            coinGeckoId = "tether",
-            coinMarketCapId = 825L,
-            quantity = BigDecimal("1.230000000000000000"),
-            platformId = UUID.fromString(PLATFORM_ID),
-        )
-        val holding = StablecoinHolding(
-            id = UUID.fromString(HOLDING_ID),
-            coinGeckoId = "tether",
-            coinMarketCapId = 825L,
-            holding = BigDecimal("1.230000000000000000"),
-            platformId = UUID.fromString(PLATFORM_ID),
+
+        every {
+            cryptoHoldingServiceMock.getCryptoCatalog(null, false)
+        } returns CryptoCatalogResponse(
+            cryptos = listOf(
+                CryptoCatalogCryptoResponse(
+                    coinGeckoId = "bitcoin",
+                    coinMarketCapId = 1L,
+                    name = "Bitcoin",
+                    ticker = "BTC",
+                    image = "https://example.com/bitcoin.png",
+                ),
+            ),
         )
 
-        every { cryptoHoldingServiceMock.upsertStablecoinHolding(command) } returns holding
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
 
-        mockMvc.put(ENDPOINT) {
-            contentType = APPLICATION_JSON
-            content = payload
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, false) }
+    }
+
+    @Test
+    fun `should pass includeTracked to the catalog service`() {
+        val expectedJson = """
+            {
+              "cryptos": [
+                {
+                  "coinGeckoId": "ethereum",
+                  "coinMarketCapId": 1027,
+                  "name": "Ethereum",
+                  "ticker": "ETH",
+                  "image": null
+                }
+              ]
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getCryptoCatalog(null, true)
+        } returns CryptoCatalogResponse(
+            cryptos = listOf(
+                CryptoCatalogCryptoResponse(
+                    coinGeckoId = "ethereum",
+                    coinMarketCapId = 1027L,
+                    name = "Ethereum",
+                    ticker = "ETH",
+                    image = null,
+                ),
+            ),
+        )
+
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
+            param("includeTracked", "true")
         }.andExpect {
             status { isOk() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify(exactly = 1) { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, true) }
+    }
+
+    @Test
+    fun `should filter the crypto catalog by platformId`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        val expectedJson = """
+            {
+              "cryptos": [
+                {
+                  "coinGeckoId": "bitcoin",
+                  "coinMarketCapId": 1,
+                  "name": "Bitcoin",
+                  "ticker": "BTC",
+                  "image": null
+                }
+              ]
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getCryptoCatalog(platformId, false)
+        } returns CryptoCatalogResponse(
+            cryptos = listOf(
+                CryptoCatalogCryptoResponse(
+                    coinGeckoId = "bitcoin",
+                    coinMarketCapId = 1L,
+                    name = "Bitcoin",
+                    ticker = "BTC",
+                    image = null,
+                ),
+            ),
+        )
+
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
+            param("platformId", PLATFORM_ID)
+        }.andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(platformId, false) }
+    }
+
+    @Test
+    fun `should return an empty crypto catalog with 200`() {
+        val expectedJson = """
+            {
+              "cryptos": []
+            }
+        """
+
+        every { cryptoHoldingServiceMock.getCryptoCatalog(null, false) } returns CryptoCatalogResponse(emptyList())
+
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, false) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["not-a-uuid", "123"])
+    fun `should return 400 when crypto catalog platformId is malformed`(invalidId: String) {
+        val message = "Invalid value $invalidId for platformId"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$message",
+              "errors": ["$message"]
+            }
+        """
+
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
+            param("platformId", invalidId)
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+    }
+
+    @Test
+    fun `should return 404 when crypto catalog platformId does not exist`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        val expectedJson = """
+            {
+              "title": "Not Found",
+              "status": 404,
+              "detail": "Platform with id $PLATFORM_ID not found",
+              "errors": ["Platform with id $PLATFORM_ID not found"]
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getCryptoCatalog(platformId, false)
+        } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $PLATFORM_ID not found")
+
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
+            param("platformId", PLATFORM_ID)
+        }.andExpect {
+            status { isNotFound() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(platformId, false) }
+    }
+
+    @Test
+    fun `should reject includeTracked when platformId is provided`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        val reason = "includeTracked cannot be used together with platformId"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$reason",
+              "errors": ["$reason"]
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getCryptoCatalog(platformId, true)
+        } throws ResponseStatusException(HttpStatus.BAD_REQUEST, reason)
+
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
+            param("platformId", PLATFORM_ID)
+            param("includeTracked", "true")
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(platformId, true) }
     }
 
     @Test
@@ -382,6 +551,52 @@ class CryptoHoldingControllerMvcTest {
         }
 
         verify(exactly = 1) { cryptoHoldingServiceMock.getTransactionHoldings(platformId) }
+    }
+
+    @Test
+    fun `should set stablecoin holding and return 200 with body`() {
+        val payload = """
+            {
+              "coinGeckoId": "tether",
+              "coinMarketCapId": 825,
+              "quantity": 1.230000000000000000,
+              "platformId": "$PLATFORM_ID"
+            }
+        """
+        val expectedJson = """
+            {
+              "id": "$HOLDING_ID",
+              "coinGeckoId": "tether",
+              "coinMarketCapId": 825,
+              "holding": "1.23",
+              "platformId": "$PLATFORM_ID"
+            }
+        """
+        val command = UpsertStablecoinHoldingCommand(
+            coinGeckoId = "tether",
+            coinMarketCapId = 825L,
+            quantity = BigDecimal("1.230000000000000000"),
+            platformId = UUID.fromString(PLATFORM_ID),
+        )
+        val holding = StablecoinHolding(
+            id = UUID.fromString(HOLDING_ID),
+            coinGeckoId = "tether",
+            coinMarketCapId = 825L,
+            holding = BigDecimal("1.230000000000000000"),
+            platformId = UUID.fromString(PLATFORM_ID),
+        )
+
+        every { cryptoHoldingServiceMock.upsertStablecoinHolding(command) } returns holding
+
+        mockMvc.put(ENDPOINT) {
+            contentType = APPLICATION_JSON
+            content = payload
+        }.andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.upsertStablecoinHolding(command) }
     }
 
     @Test

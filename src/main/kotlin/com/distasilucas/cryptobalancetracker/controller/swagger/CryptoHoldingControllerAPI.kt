@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller.swagger
 
 import com.distasilucas.cryptobalancetracker.model.request.StablecoinHoldingRequest
+import com.distasilucas.cryptobalancetracker.model.response.CryptoCatalogResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoHoldingDetailsResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoHoldingResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
@@ -107,6 +108,173 @@ interface CryptoHoldingControllerAPI {
         @Parameter(description = "Holding UUID", example = "223e4567-e89b-12d3-a456-426614174000", required = true)
         holdingId: UUID,
     ): ResponseEntity<CryptoHoldingDetailsResponse>
+
+    @Operation(
+        summary = "Get a catalog of distinct portfolio cryptos",
+        description = """
+            By default, returns one entry per crypto with a positive holding, including stablecoins. Cryptos are
+            deduplicated across platforms by CoinGecko ID. When platformId is provided, only holdings on that platform
+            are used. When includeTracked is true, cryptos referenced by goals and price targets are added to the
+            global catalog, even if they have no positive holdings.
+            The response contains identity and display metadata only; it does not include quantities or balances.
+            Missing crypto metadata is represented with null name, ticker, and image fields rather than omitting
+            the crypto. An empty catalog is returned as 200 with an empty cryptos array.
+        """,
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "Crypto catalog returned successfully",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = CryptoCatalogResponse::class),
+            examples = [ExampleObject(
+                value = """
+                    {
+                      "cryptos": [
+                        {
+                          "coinGeckoId": "bitcoin",
+                          "coinMarketCapId": 1,
+                          "name": "Bitcoin",
+                          "ticker": "BTC",
+                          "image": "https://example.com/bitcoin.png"
+                        }
+                      ]
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "400",
+        description = "Invalid platform ID or includeTracked cannot be combined with platformId",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Invalid platform ID",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Invalid value not-a-uuid for platformId",
+                      "errors": ["Invalid value not-a-uuid for platformId"]
+                    }
+                """
+            ), ExampleObject(
+                name = "Tracked cryptos requested with platform filter",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "includeTracked cannot be used together with platformId",
+                      "errors": ["includeTracked cannot be used together with platformId"]
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "404",
+        description = "The requested platform does not exist",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Platform not found",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Not Found",
+                      "status": 404,
+                      "detail": "Platform with id 8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d not found",
+                      "errors": ["Platform with id 8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d not found"]
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Conflicting CoinMarketCap IDs are stored for the same CoinGecko crypto",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Conflicting CoinMarketCap IDs",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "Conflicting CoinMarketCap IDs for crypto with CoinGecko ID 'bitcoin'",
+                      "errors": ["Conflicting CoinMarketCap IDs for crypto with CoinGecko ID 'bitcoin'"]
+                    }
+                """
+            )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "The downstream crypto service request failed",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "Downstream crypto service rejected the request",
+                    value = """
+                        {
+                          "type": "about:blank",
+                          "title": "Bad Gateway",
+                          "status": 502,
+                          "detail": "Downstream crypto service rejected the request",
+                          "errors": ["Downstream crypto service rejected the request"]
+                        }
+                    """
+                ),
+                ExampleObject(
+                    name = "Downstream service unavailable",
+                    value = """
+                        {
+                          "type": "about:blank",
+                          "title": "Bad Gateway",
+                          "status": 502,
+                          "detail": "Downstream service is currently unavailable",
+                          "errors": ["Downstream service is currently unavailable"]
+                        }
+                    """
+                ),
+                ExampleObject(
+                    name = "Downstream service unreachable",
+                    value = """
+                        {
+                          "type": "about:blank",
+                          "title": "Bad Gateway",
+                          "status": 502,
+                          "detail": "Downstream service is unreachable",
+                          "errors": ["Downstream service is unreachable"]
+                        }
+                    """
+                ),
+            ],
+        )],
+    )
+    fun getCryptoCatalog(
+        @Parameter(
+            description = "Optional platform UUID used to restrict the catalog",
+            example = "8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d",
+            required = false,
+        )
+        @RequestParam(value = "platformId", required = false) platformId: UUID?,
+        @Parameter(
+            description = "Include cryptos referenced by goals or price targets; valid only without platformId",
+            example = "true",
+            required = false,
+        )
+        @RequestParam(value = "includeTracked", required = false, defaultValue = "false") includeTracked: Boolean,
+    ): ResponseEntity<CryptoCatalogResponse>
 
     @Operation(summary = "Get sellable and stablecoin holdings for a platform")
     @ApiResponse(
