@@ -502,6 +502,7 @@ class CryptoInsightsControllerMvcTest {
             platforms = listOf(
                 CryptoPlatformInsightResponse(
                     platformId = UUID.fromString("3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60"),
+                    holdingId = UUID.fromString("22fe40f0-8266-4cf5-bc99-0c25bb08f82c"),
                     platformName = "BINANCE",
                     quantity = BigDecimal("2.5"),
                     balances = CryptoInsightsBalanceResponse(BigDecimal("8750")),
@@ -530,6 +531,7 @@ class CryptoInsightsControllerMvcTest {
               "platforms": [
                 {
                   "platformId": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                  "holdingId": "22fe40f0-8266-4cf5-bc99-0c25bb08f82c",
                   "platformName": "BINANCE",
                   "quantity": "2.5",
                   "balances": {

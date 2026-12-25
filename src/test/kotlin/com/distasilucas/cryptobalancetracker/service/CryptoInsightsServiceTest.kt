@@ -650,14 +650,16 @@ class CryptoInsightsServiceTest {
             "COLD WALLET",
             "COLD_WALLET",
         )
+        val binanceHoldingId = UUID.fromString("323e4567-e89b-12d3-a456-426614174000")
+        val coldWalletHoldingId = UUID.fromString("423e4567-e89b-12d3-a456-426614174000")
         val crypto = crypto("ethereum", "ETH", BigDecimal("3500.125"), btc = BigDecimal("0.08750313"))
             .copy(name = "Ethereum", image = "https://example.com/ethereum.png")
 
         every {
             cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns listOf(
-            holding("ethereum", 1027, "1.75", platform),
-            holding("ethereum", 1027, "0.75", secondPlatform),
+            holding("ethereum", 1027, "1.75", platform, binanceHoldingId),
+            holding("ethereum", 1027, "0.75", secondPlatform, coldWalletHoldingId),
         )
         every { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto)
 
@@ -678,6 +680,7 @@ class CryptoInsightsServiceTest {
                 platforms = listOf(
                     CryptoPlatformInsightResponse(
                         platformId = checkNotNull(platform.id),
+                        holdingId = binanceHoldingId,
                         platformName = "BINANCE",
                         quantity = BigDecimal("1.75"),
                         balances = CryptoInsightsBalanceResponse(BigDecimal("6125.21875")),
@@ -685,6 +688,7 @@ class CryptoInsightsServiceTest {
                     ),
                     CryptoPlatformInsightResponse(
                         platformId = checkNotNull(secondPlatform.id),
+                        holdingId = coldWalletHoldingId,
                         platformName = "COLD WALLET",
                         quantity = BigDecimal("0.75"),
                         balances = CryptoInsightsBalanceResponse(BigDecimal("2625.09375")),
@@ -716,9 +720,10 @@ class CryptoInsightsServiceTest {
 
     @Test
     fun `should preserve crypto quantities and full precision for calculated USD values`() {
+        val holdingId = UUID.fromString("523e4567-e89b-12d3-a456-426614174000")
         every {
             cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
-        } returns listOf(holding("ethereum", 1027, "1.230000000000000000", platform))
+        } returns listOf(holding("ethereum", 1027, "1.230000000000000000", platform, holdingId))
         every {
             cryptoServiceMock.retrieveAllByIds(setOf("ethereum"))
         } returns listOf(crypto("ethereum", "ETH", BigDecimal("1.000000000000000000")))
@@ -740,6 +745,7 @@ class CryptoInsightsServiceTest {
                 platforms = listOf(
                     CryptoPlatformInsightResponse(
                         platformId = checkNotNull(platform.id),
+                        holdingId = holdingId,
                         platformName = "BINANCE",
                         quantity = BigDecimal("1.230000000000000000"),
                         balances = CryptoInsightsBalanceResponse(BigDecimal("1.230000000000000000000000000000000000")),
@@ -751,6 +757,26 @@ class CryptoInsightsServiceTest {
         )
         verify(exactly = 1) { cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum") }
         verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) }
+    }
+
+    @Test
+    fun `should reject multiple holdings for one crypto and platform`() {
+        every {
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
+        } returns listOf(
+            holding("ethereum", 1027, "1", platform),
+            holding("ethereum", 1027, "2", platform),
+        )
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("ethereum"))
+        } returns listOf(crypto("ethereum", "ETH", BigDecimal("1500")))
+
+        val exception = assertThrows<IllegalStateException> {
+            cryptoInsightsService.retrieveCryptoInsights("ethereum")
+        }
+
+        assertThat(exception)
+            .hasMessageContaining("Expected exactly one holding for coingeckoId=ethereum")
     }
 
     @Test

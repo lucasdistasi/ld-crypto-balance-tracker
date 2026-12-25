@@ -45,6 +45,7 @@ private const val TOP_INSIGHT_ITEMS_LIMIT = 10
 
 private data class PricedCryptoPlatformInsight(
     val platformId: UUID,
+    val holdingId: UUID,
     val platformName: String,
     val quantity: BigDecimal,
     val usdBalance: BigDecimal?,
@@ -85,8 +86,9 @@ class CryptoInsightsService(
     fun retrieveTopCryptos(): TopCryptosResponse {
         log.debug { "Retrieving top $TOP_CRYPTOS_LIMIT cryptos by USD balance" }
 
-        val holdingsByCryptoId = insightsSupport.positiveHoldings(cryptoHoldingRepository.findAll(), "top crypto insights")
-            .groupBy(CryptoHoldingEntity::coinGeckoId)
+        val holdingsByCryptoId =
+            insightsSupport.positiveHoldings(cryptoHoldingRepository.findAll(), "top crypto insights")
+                .groupBy(CryptoHoldingEntity::coinGeckoId)
 
         if (holdingsByCryptoId.isEmpty()) {
             return TopCryptosResponse(cryptos = emptyList())
@@ -256,7 +258,10 @@ class CryptoInsightsService(
         val rankedCryptos = pricedCryptos.map { pricedCrypto ->
             RankedDistributionCrypto(
                 pricedCrypto = pricedCrypto,
-                allocationPercentage = insightsSupport.calculateAllocationPercentage(totalUsdBalance, pricedCrypto.usdBalance),
+                allocationPercentage = insightsSupport.calculateAllocationPercentage(
+                    totalUsdBalance,
+                    pricedCrypto.usdBalance
+                ),
             )
         }.sortedWith(
             compareByDescending<RankedDistributionCrypto> { it.pricedCrypto.usdBalance }
@@ -362,37 +367,43 @@ class CryptoInsightsService(
 
         val totalQuantity = holdings.sumOf(CryptoHoldingEntity::holding)
         val totalUsdBalance = usdPrice?.multiply(totalQuantity)
-        val rankedPlatforms = holdings
-            .groupBy {
-                it.platform.id ?: throw IllegalStateException("Platform ID is missing for a persisted crypto holding")
-            }
-            .map { [platformId, platformHoldings] ->
-                val platform = platformHoldings.first().platform
-                val quantity = platformHoldings.sumOf(CryptoHoldingEntity::holding)
-                val usdBalance = usdPrice?.multiply(quantity)
-
-                PricedCryptoPlatformInsight(
-                    platformId = platformId,
-                    platformName = platform.name,
-                    quantity = quantity,
-                    usdBalance = usdBalance,
-                    allocationPercentage = if (usdBalance == null || totalUsdBalance == null) {
-                        null
-                    } else {
-                        insightsSupport.calculateAllocationPercentage(totalUsdBalance, usdBalance)
-                    },
+        val rankedPlatforms = holdings.groupBy {
+            it.platform.id ?: throw IllegalStateException("Platform ID is missing for a persisted crypto holding")
+        }.map { [platformId, platformHoldings] ->
+            val holding = platformHoldings.singleOrNull()
+                ?: throw IllegalStateException(
+                    "Expected exactly one holding for coingeckoId=$coingeckoCryptoId and platformId=$platformId, " +
+                            "found ${platformHoldings.size}",
                 )
-            }
-            .sortedWith(
-                compareBy<PricedCryptoPlatformInsight> { it.usdBalance == null }
-                    .thenByDescending { it.usdBalance ?: BigDecimal.ZERO }
-                    .thenByDescending { it.allocationPercentage ?: Double.NEGATIVE_INFINITY }
-                    .thenBy(PricedCryptoPlatformInsight::platformName)
-                    .thenBy(PricedCryptoPlatformInsight::platformId)
+            val holdingId = holding.id
+                ?: throw IllegalStateException("Holding ID is missing for a persisted crypto holding")
+            val platform = holding.platform
+            val quantity = platformHoldings.sumOf(CryptoHoldingEntity::holding)
+            val usdBalance = usdPrice?.multiply(quantity)
+
+            PricedCryptoPlatformInsight(
+                platformId = platformId,
+                holdingId = holdingId,
+                platformName = platform.name,
+                quantity = quantity,
+                usdBalance = usdBalance,
+                allocationPercentage = if (usdBalance == null || totalUsdBalance == null) {
+                    null
+                } else {
+                    insightsSupport.calculateAllocationPercentage(totalUsdBalance, usdBalance)
+                },
             )
+        }.sortedWith(
+            compareBy<PricedCryptoPlatformInsight> { it.usdBalance == null }
+                .thenByDescending { it.usdBalance ?: BigDecimal.ZERO }
+                .thenByDescending { it.allocationPercentage ?: Double.NEGATIVE_INFINITY }
+                .thenBy(PricedCryptoPlatformInsight::platformName)
+                .thenBy(PricedCryptoPlatformInsight::platformId)
+        )
         val platformInsights = rankedPlatforms.map { platform ->
             CryptoPlatformInsightResponse(
                 platformId = platform.platformId,
+                holdingId = platform.holdingId,
                 platformName = platform.platformName,
                 quantity = platform.quantity,
                 balances = CryptoInsightsBalanceResponse(platform.usdBalance),

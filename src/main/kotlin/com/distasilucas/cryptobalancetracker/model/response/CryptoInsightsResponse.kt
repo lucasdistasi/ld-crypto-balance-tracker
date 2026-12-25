@@ -81,6 +81,13 @@ data class CryptoPlatformInsightResponse(
     @field:Schema(description = "Unique platform ID")
     val platformId: UUID,
 
+    @field:Schema(
+        description = "Unique holding ID for this crypto on the platform; use as the source ID for transfers",
+        example = "22fe40f0-8266-4cf5-bc99-0c25bb08f82c",
+        requiredMode = Schema.RequiredMode.REQUIRED,
+    )
+    val holdingId: UUID,
+
     @field:Schema(description = "Platform name", example = "BINANCE")
     val platformName: String,
 
