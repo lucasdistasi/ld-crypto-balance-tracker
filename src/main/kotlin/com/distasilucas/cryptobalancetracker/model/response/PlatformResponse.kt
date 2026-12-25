@@ -22,5 +22,17 @@ data class PlatformResponse(
         example = "CEX",
         allowableValues = ["HOT_WALLET", "COLD_WALLET", "CEX", "DEX"]
     )
-    val type: String
+    val type: String,
+
+    @Schema(
+        description = "Whether this platform can be edited. False when it has associated crypto holdings.",
+        example = "true"
+    )
+    val canEdit: Boolean,
+
+    @Schema(
+        description = "Whether this platform can be deleted. False when it has associated crypto holdings.",
+        example = "true"
+    )
+    val canDelete: Boolean
 )

@@ -25,9 +25,10 @@ class PlatformControllerTest {
     @Test
     fun `should return platform by ID with status 200`() {
         val platform = PlatformEntity(platformUUID, "BINANCE", "CEX")
-        val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX")
+        val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX", false, false)
 
         every { platformServiceMock.getPlatformEntityByIdOrThrow(platformUUID) } returns platform
+        every { platformServiceMock.hasAssociatedHoldings(platformUUID) } returns true
 
         val responseEntity = platformController.getPlatformById(platformUUID)
 
@@ -39,9 +40,10 @@ class PlatformControllerTest {
     @Test
     fun `should return all platforms with status 200`() {
         val platform = PlatformEntity(platformUUID, "BINANCE", "CEX")
-        val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX")
+        val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX", true, true)
 
         every { platformServiceMock.getAllPlatforms() } returns listOf(platform)
+        every { platformServiceMock.findPlatformIdsWithAssociatedHoldings(listOf(platformUUID)) } returns emptySet()
 
         val responseEntity = platformController.getAllPlatforms()
 
@@ -66,9 +68,10 @@ class PlatformControllerTest {
         val platformRequest = PlatformRequest("BINANCE", PlatformType.CEX)
         val platformCommand = PlatformCommand("BINANCE", PlatformType.CEX)
         val platformEntity = PlatformEntity(platformUUID, "BINANCE", "CEX")
-        val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX")
+        val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX", true, true)
 
         every { platformServiceMock.savePlatform(platformCommand) } returns platformEntity
+        every { platformServiceMock.hasAssociatedHoldings(platformUUID) } returns false
 
         val responseEntity = platformController.savePlatform(platformRequest)
 
@@ -82,9 +85,10 @@ class PlatformControllerTest {
         val platformRequest = PlatformRequest("COINBASE", PlatformType.DEX)
         val platformCommand = PlatformCommand("COINBASE", PlatformType.DEX)
         val platformEntity = PlatformEntity(platformUUID, "COINBASE", "DEX")
-        val platformResponse = PlatformResponse(platformUUID, "COINBASE", "DEX")
+        val platformResponse = PlatformResponse(platformUUID, "COINBASE", "DEX", true, true)
 
         every { platformServiceMock.updatePlatform(platformUUID, platformCommand) } returns platformEntity
+        every { platformServiceMock.hasAssociatedHoldings(platformUUID) } returns false
 
         val responseEntity = platformController.updatePlatform(platformUUID, platformRequest)
 

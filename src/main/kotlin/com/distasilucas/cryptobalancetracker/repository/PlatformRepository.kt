@@ -43,4 +43,15 @@ interface PlatformRepository : JpaRepository<PlatformEntity, UUID> {
         """
     )
     fun hasAssociatedHoldings(@Param("platformId") platformId: UUID): Boolean
+
+    @Query(
+        """
+        SELECT DISTINCT holding.platform.id
+        FROM CryptoHoldingEntity holding
+        WHERE holding.platform.id IN :platformIds
+        """
+    )
+    fun findPlatformIdsWithAssociatedHoldings(
+        @Param("platformIds") platformIds: Collection<UUID>
+    ): Set<UUID>
 }

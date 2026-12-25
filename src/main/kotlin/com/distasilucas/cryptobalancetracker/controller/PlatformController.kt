@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.controller.swagger.PlatformControllerAPI
+import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.mapper.toCommand
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.model.response.PlatformResponse
@@ -29,7 +30,7 @@ class PlatformController(
     @GetMapping("/{id}")
     override fun getPlatformById(@PathVariable id: UUID): ResponseEntity<PlatformResponse> {
         val platform = platformService.getPlatformEntityByIdOrThrow(id)
-        val response = PlatformResponse(platform.id!!, platform.name, platform.type)
+        val response = platform.toResponse(!platformService.hasAssociatedHoldings(id))
 
         return ResponseEntity.ok(response)
     }
@@ -41,7 +42,11 @@ class PlatformController(
         return if (platforms.isEmpty()) {
             ResponseEntity.noContent().build()
         } else {
-            val response = platforms.map { PlatformResponse(it.id!!, it.name, it.type) }
+            val platformIds = platforms.mapNotNull { it.id }
+            val platformIdsWithHoldings = platformService.findPlatformIdsWithAssociatedHoldings(platformIds)
+            val response = platforms.map { platform ->
+                platform.toResponse(platform.id?.let { it !in platformIdsWithHoldings } ?: false)
+            }
             ResponseEntity.ok(response)
         }
     }
@@ -51,7 +56,7 @@ class PlatformController(
         @Valid @RequestBody platformRequest: PlatformRequest
     ): ResponseEntity<PlatformResponse> {
         val platform = platformService.savePlatform(platformRequest.toCommand())
-        val response = PlatformResponse(platform.id!!, platform.name, platform.type)
+        val response = platform.toResponse(!platformService.hasAssociatedHoldings(platform.id!!))
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response)
     }
@@ -62,7 +67,7 @@ class PlatformController(
         @Valid @RequestBody platformRequest: PlatformRequest
     ): ResponseEntity<PlatformResponse> {
         val platform = platformService.updatePlatform(id, platformRequest.toCommand())
-        val response = PlatformResponse(platform.id!!, platform.name, platform.type)
+        val response = platform.toResponse(!platformService.hasAssociatedHoldings(platform.id!!))
 
         return ResponseEntity.ok(response)
     }
@@ -73,4 +78,12 @@ class PlatformController(
 
         return ResponseEntity.noContent().build()
     }
+
+    private fun PlatformEntity.toResponse(canEditAndDelete: Boolean) = PlatformResponse(
+        id = id!!,
+        name = name,
+        type = type,
+        canEdit = canEditAndDelete,
+        canDelete = canEditAndDelete,
+    )
 }

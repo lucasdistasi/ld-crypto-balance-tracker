@@ -55,6 +55,13 @@ class PlatformService(
         return platformRepository.findAll()
     }
 
+    fun hasAssociatedHoldings(platformId: UUID): Boolean = platformRepository.hasAssociatedHoldings(platformId)
+
+    fun findPlatformIdsWithAssociatedHoldings(platformIds: Collection<UUID>): Set<UUID> {
+        if (platformIds.isEmpty()) return emptySet()
+        return platformRepository.findPlatformIdsWithAssociatedHoldings(platformIds)
+    }
+
     @Cacheable(cacheNames = [PLATFORM_BY_ID_CACHE], key = "#id.toString()", sync = true)
     fun getPlatformEntityByIdOrThrow(id: UUID): PlatformEntity {
         log.debug { "Retrieving platform with id $id" }
