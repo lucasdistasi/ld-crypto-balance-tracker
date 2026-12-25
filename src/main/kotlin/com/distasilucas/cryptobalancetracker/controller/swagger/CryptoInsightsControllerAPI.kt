@@ -672,7 +672,8 @@ interface CryptoInsightsControllerAPI {
         summary = "Retrieve crypto balance and platform allocation insights",
         description = """
             Returns the total quantity and USD balance for a crypto, with per-platform quantities,
-            USD balances, and allocation percentages. The platforms array contains every positive platform allocation
+            USD balances, holding IDs, and allocation percentages. Each platform row represents exactly one positive
+            holding; use its holdingId as the source ID when creating a transfer. The platforms array contains every positive platform allocation
             for table use. topPlatformsLimit identifies how many leading platforms to show individually in a chart;
             append others when it is non-null. Others aggregates all remaining platforms and includes their count,
             total quantity, USD balance, and allocation percentage. It is null when there are 10 or fewer platforms.
@@ -711,6 +712,7 @@ interface CryptoInsightsControllerAPI {
                       "platforms": [
                         {
                           "platformId": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                          "holdingId": "22fe40f0-8266-4cf5-bc99-0c25bb08f82c",
                           "platformName": "BINANCE",
                           "quantity": "1.75",
                           "balances": {
@@ -720,6 +722,7 @@ interface CryptoInsightsControllerAPI {
                         },
                         {
                           "platformId": "7c6f5d4e-3b2a-1c0d-9e8f-7a6b5c4d3e2f",
+                          "holdingId": "be8ec91e-8c0a-4cf0-8d16-017c7db60c5c",
                           "platformName": "COLD WALLET",
                           "quantity": "0.75",
                           "balances": {
@@ -759,6 +762,7 @@ interface CryptoInsightsControllerAPI {
                       "platforms": [
                         {
                           "platformId": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                          "holdingId": "22fe40f0-8266-4cf5-bc99-0c25bb08f82c",
                           "platformName": "BINANCE",
                           "quantity": "5",
                           "balances": {
