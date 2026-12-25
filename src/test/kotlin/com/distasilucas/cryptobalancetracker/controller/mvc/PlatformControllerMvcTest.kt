@@ -55,13 +55,16 @@ class PlatformControllerMvcTest {
             {
               "id": "$PLATFORM_ID",
               "name": "BINANCE",
-              "type": "CEX"
+              "type": "CEX",
+              "canEdit": false,
+              "canDelete": false
             }
         """
 
         every {
             platformServiceMock.getPlatformEntityByIdOrThrow(UUID.fromString(PLATFORM_ID))
         } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "BINANCE", "CEX")
+        every { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) } returns true
 
         mockMvc.get("$PLATFORMS_ENDPOINT/$PLATFORM_ID").andExpect {
             status { isOk() }
@@ -69,6 +72,7 @@ class PlatformControllerMvcTest {
         }
 
         verify { platformServiceMock.getPlatformEntityByIdOrThrow(UUID.fromString(PLATFORM_ID)) }
+        verify { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) }
     }
 
     @Test
@@ -120,12 +124,16 @@ class PlatformControllerMvcTest {
               {
                 "id":"$PLATFORM_ID",
                 "name":"BINANCE",
-                "type":"CEX"
+                "type":"CEX",
+                "canEdit":false,
+                "canDelete":false
               },
               {
                 "id":"223e4567-e89b-12d3-a456-426614174000",
                 "name":"LEDGER",
-                "type":"COLD_WALLET"
+                "type":"COLD_WALLET",
+                "canEdit":true,
+                "canDelete":true
               }
             ]
         """
@@ -136,6 +144,11 @@ class PlatformControllerMvcTest {
             PlatformEntity(UUID.fromString(PLATFORM_ID), "BINANCE", "CEX"),
             PlatformEntity(UUID.fromString("223e4567-e89b-12d3-a456-426614174000"), "LEDGER", "COLD_WALLET")
         )
+        every {
+            platformServiceMock.findPlatformIdsWithAssociatedHoldings(
+                listOf(UUID.fromString(PLATFORM_ID), UUID.fromString("223e4567-e89b-12d3-a456-426614174000"))
+            )
+        } returns setOf(UUID.fromString(PLATFORM_ID))
 
         mockMvc.get(PLATFORMS_ENDPOINT).andExpect {
             status { isOk() }
@@ -145,6 +158,11 @@ class PlatformControllerMvcTest {
         }
 
         verify { platformServiceMock.getAllPlatforms() }
+        verify {
+            platformServiceMock.findPlatformIdsWithAssociatedHoldings(
+                listOf(UUID.fromString(PLATFORM_ID), UUID.fromString("223e4567-e89b-12d3-a456-426614174000"))
+            )
+        }
     }
 
     @Test
@@ -197,13 +215,16 @@ class PlatformControllerMvcTest {
             {
               "id": "$PLATFORM_ID",
               "name": "COINBASE",
-              "type": "DEX"
+              "type": "DEX",
+              "canEdit": true,
+              "canDelete": true
             }
         """
 
         every {
             platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), command)
         } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "coinbase", "DEX")
+        every { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) } returns false
 
         mockMvc.put("$PLATFORMS_ENDPOINT/$PLATFORM_ID") {
             contentType = APPLICATION_JSON
@@ -219,6 +240,7 @@ class PlatformControllerMvcTest {
         }
 
         verify { platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), command) }
+        verify { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) }
     }
 
     @ParameterizedTest
@@ -256,7 +278,9 @@ class PlatformControllerMvcTest {
            {
              "id": "$PLATFORM_ID",
              "name": "${platformName.uppercase()}",
-             "type": "CEX"
+             "type": "CEX",
+             "canEdit": true,
+             "canDelete": true
            } 
         """
         val platformCommand = PlatformCommand(platformName, PlatformType.CEX)
@@ -264,6 +288,9 @@ class PlatformControllerMvcTest {
         every {
             platformServiceMock.savePlatform(platformCommand)
         } returns PlatformEntity(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"), platformName, "CEX")
+        every {
+            platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID))
+        } returns false
 
         mockMvc.post(PLATFORMS_ENDPOINT) {
             contentType = APPLICATION_JSON
@@ -274,6 +301,7 @@ class PlatformControllerMvcTest {
         }
 
         verify { platformServiceMock.savePlatform(platformCommand) }
+        verify { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) }
     }
 
     @ParameterizedTest
@@ -289,7 +317,9 @@ class PlatformControllerMvcTest {
             {
               "id": "$PLATFORM_ID",
               "name": "BINANCE",
-              "type": "${platformType.name}"
+              "type": "${platformType.name}",
+              "canEdit": true,
+              "canDelete": true
             }
         """
         val platformCommand = PlatformCommand("Binance", platformType)
@@ -297,6 +327,7 @@ class PlatformControllerMvcTest {
         every {
             platformServiceMock.savePlatform(platformCommand)
         } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "Binance", platformType.name)
+        every { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) } returns false
 
         mockMvc.post(PLATFORMS_ENDPOINT) {
             contentType = APPLICATION_JSON
@@ -307,6 +338,7 @@ class PlatformControllerMvcTest {
         }
 
         verify { platformServiceMock.savePlatform(platformCommand) }
+        verify { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) }
     }
 
     @ParameterizedTest

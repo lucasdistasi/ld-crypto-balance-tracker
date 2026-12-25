@@ -56,6 +56,33 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
     }
 
     @Test
+    fun `should return fresh associated platform IDs when platform list is cached`() {
+        val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
+        val platformId = checkNotNull(platform.id)
+
+        platformService.getAllPlatforms()
+        assertThat(platformService.findPlatformIdsWithAssociatedHoldings(listOf(platformId))).isEmpty()
+
+        val holding = cryptoHoldingRepository.save(
+            CryptoHoldingEntity(
+                coinGeckoId = "bitcoin",
+                coinMarketCapId = 1L,
+                holding = BigDecimal.ONE,
+                platform = platform,
+            )
+        )
+
+        assertThat(platformService.findPlatformIdsWithAssociatedHoldings(listOf(platformId)))
+            .containsExactly(platformId)
+        assertThat(platformService.hasAssociatedHoldings(platformId)).isTrue()
+
+        cryptoHoldingRepository.delete(holding)
+
+        assertThat(platformService.findPlatformIdsWithAssociatedHoldings(listOf(platformId))).isEmpty()
+        assertThat(platformService.hasAssociatedHoldings(platformId)).isFalse()
+    }
+
+    @Test
     fun `should save platform when it does not exist`() {
         val result = platformService.savePlatform(PlatformCommand("Binance", PlatformType.CEX))
 
