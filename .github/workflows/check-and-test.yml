@@ -12,7 +12,7 @@ jobs:
     name: Notify by Telegram
     if: >
       github.actor != 'lucasdistasi'
-    uses: lucasdistasi/ci-workflows/.github/workflows/send-telegram-message.yml@v2.5.0
+    uses: lucasdistasi/ci-workflows/.github/workflows/send-telegram-message.yml@v2.6.0
     secrets:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_GH_PR_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
@@ -33,4 +33,4 @@ jobs:
 
   call-check-and-test:
     name: Check & Test
-    uses: lucasdistasi/ci-workflows/.github/workflows/check-and-test.yml@v2.5.0
+    uses: lucasdistasi/ci-workflows/.github/workflows/check-and-test.yml@v2.6.0

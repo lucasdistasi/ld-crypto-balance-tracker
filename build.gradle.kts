@@ -13,7 +13,7 @@ plugins {
 	id("jacoco")
 	id("org.graalvm.buildtools.native") version "1.1.21"
 	id("org.hibernate.orm") version "7.4.18.Final"
-	id("org.springframework.boot") version "4.2.0"
+	id("org.springframework.boot") version "4.2.1"
 	kotlin("jvm") version "2.5.0"
 	kotlin("plugin.jpa") version "2.5.0"
 	kotlin("plugin.spring") version "2.5.0"
