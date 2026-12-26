@@ -10,8 +10,8 @@ import java.util.UUID
 data class PlatformInsightsResponse(
     val platformInfo: PlatformInsightsInfoResponse,
 
-    @field:Schema(description = "Total platform balance denominated in supported currencies")
-    val balances: PlatformInsightsBalanceResponse,
+    @field:Schema(description = "Total platform balance denominated in USD and BTC")
+    val balances: PlatformInsightsTotalBalanceResponse,
 
     @field:JsonInclude(JsonInclude.Include.NON_NULL)
     @field:Schema(description = "Present only when one or more cryptos on this platform could not be valued", nullable = true)
@@ -58,6 +58,27 @@ data class PlatformInsightsBalanceResponse(
         nullable = true,
     )
     val usd: BigDecimal?,
+)
+
+@Schema(description = "Total platform balance denominated in USD and BTC")
+data class PlatformInsightsTotalBalanceResponse(
+    @field:NormalizedBigDecimal
+    @field:Schema(
+        type = "string",
+        description = "USD balance as a normalized decimal string; null when no holdings could be valued",
+        example = "10000",
+        nullable = true,
+    )
+    val usd: BigDecimal?,
+
+    @field:NormalizedBigDecimal
+    @field:Schema(
+        type = "string",
+        description = "BTC-denominated balance as a normalized decimal string; null when holdings exist but none has a valid BTC price; zero for an empty platform",
+        example = "0.125",
+        nullable = true,
+    )
+    val btc: BigDecimal? = null,
 )
 
 @Schema(description = "A crypto holding and its allocation on a platform")

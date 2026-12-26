@@ -17,6 +17,7 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformDistribution
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsTotalBalanceResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.mockk.every
 import io.mockk.mockk
@@ -304,9 +305,10 @@ class PlatformInsightsServiceTest {
         every {
             cryptoServiceMock.retrieveAllByIds(setOf("ethereum", "bitcoin", "cardano"))
         } returns listOf(
-            crypto("ethereum", "ETH", BigDecimal("2000")).copy(name = "Ethereum"),
-            crypto("bitcoin", "BTC", BigDecimal("40000")).copy(name = "Bitcoin", image = "https://example.com/bitcoin.png"),
-            crypto("cardano", "ADA", BigDecimal("10")).copy(name = "Cardano"),
+            crypto("ethereum", "ETH", BigDecimal("2000"), btc = BigDecimal("0.05")).copy(name = "Ethereum"),
+            crypto("bitcoin", "BTC", BigDecimal("40000"), btc = BigDecimal.ONE)
+                .copy(name = "Bitcoin", image = "https://example.com/bitcoin.png"),
+            crypto("cardano", "ADA", BigDecimal("10"), btc = BigDecimal("0.00025")).copy(name = "Cardano"),
         )
 
         val result = platformInsightsService.retrievePlatformInsights(platformId)
@@ -314,7 +316,10 @@ class PlatformInsightsServiceTest {
         assertThat(result).isEqualTo(
             PlatformInsightsResponse(
                 platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
-                balances = PlatformInsightsBalanceResponse(BigDecimal("4000.00")),
+                balances = PlatformInsightsTotalBalanceResponse(
+                    usd = BigDecimal("4000.00"),
+                    btc = BigDecimal("0.10000000"),
+                ),
                 topCryptosLimit = 10,
                 cryptos = listOf(
                     PlatformCryptoInsightResponse(
@@ -372,13 +377,14 @@ class PlatformInsightsServiceTest {
         every {
             cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "missing", "invalid"))
         } returns listOf(
-            crypto("bitcoin", "BTC", BigDecimal("1000")).copy(name = "Bitcoin"),
+            crypto("bitcoin", "BTC", BigDecimal("1000"), btc = BigDecimal.ONE).copy(name = "Bitcoin"),
             crypto("invalid", "BAD", BigDecimal("0")).copy(name = "Invalid Coin"),
         )
 
         val result = platformInsightsService.retrievePlatformInsights(platformId)
 
         assertThat(result.balances.usd).isEqualByComparingTo(BigDecimal("100"))
+        assertThat(result.balances.btc).isEqualByComparingTo(BigDecimal("0.10000000"))
         assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 2))
         assertThat(result.cryptos.map { it.coingeckoId }).containsExactly("bitcoin", "missing", "invalid")
         assertThat(result.cryptos.first().allocationPercentage).isEqualTo(100.0)
@@ -390,6 +396,24 @@ class PlatformInsightsServiceTest {
         assertThat(result.cryptos[2].balances.usd).isNull()
         assertThat(result.cryptos[2].allocationPercentage).isNull()
         assertThat(result.cryptos[2].valuationStatus).isEqualTo(CryptoValuationStatus.UNAVAILABLE)
+    }
+
+    @Test
+    fun `should return null total BTC balance when no holding has a positive BTC price`() {
+        val platformId = checkNotNull(platform.id)
+
+        every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
+        every { cryptoHoldingRepositoryMock.findAllByPlatform(platform) } returns listOf(
+            holding("tether", 825, "100", platform),
+        )
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("tether"))
+        } returns listOf(crypto("tether", "USDT", BigDecimal.ONE, btc = BigDecimal.ZERO))
+
+        val result = platformInsightsService.retrievePlatformInsights(platformId)
+
+        assertThat(result.balances.usd).isEqualByComparingTo(BigDecimal("100"))
+        assertThat(result.balances.btc).isNull()
     }
 
     @Test
@@ -467,7 +491,10 @@ class PlatformInsightsServiceTest {
         assertThat(result).isEqualTo(
             PlatformInsightsResponse(
                 platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
-                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
+                balances = PlatformInsightsTotalBalanceResponse(
+                    usd = BigDecimal.ZERO,
+                    btc = BigDecimal.ZERO,
+                ),
                 topCryptosLimit = 10,
                 cryptos = emptyList(),
                 others = null,

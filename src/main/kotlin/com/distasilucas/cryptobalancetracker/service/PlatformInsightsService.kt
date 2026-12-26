@@ -1,5 +1,6 @@
 package com.distasilucas.cryptobalancetracker.service
 
+import com.distasilucas.cryptobalancetracker.constants.BTC_BALANCE_SCALE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_BALANCE_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
@@ -16,12 +17,14 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformDistribution
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsTotalBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoHoldingRepository
 import io.github.oshai.kotlinlogging.KotlinLogging
 import org.springframework.cache.annotation.Cacheable
 import org.springframework.stereotype.Service
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.UUID
 
 private const val TOP_PLATFORMS_LIMIT = 10
@@ -222,7 +225,10 @@ class PlatformInsightsService(
                     name = platform.name,
                     type = platform.type,
                 ),
-                balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
+                balances = PlatformInsightsTotalBalanceResponse(
+                    usd = BigDecimal.ZERO,
+                    btc = BigDecimal.ZERO,
+                ),
                 topCryptosLimit = TOP_INSIGHT_ITEMS_LIMIT,
                 cryptos = emptyList(),
                 others = null,
@@ -233,18 +239,51 @@ class PlatformInsightsService(
             coingeckoIds = holdings.mapTo(mutableSetOf(), CryptoHoldingEntity::coinGeckoId),
             context = "platform insights for platformId=$platformId",
         )
+        var usdBalanceTotal = BigDecimal.ZERO
+        var hasValidUsdPrice = false
+        var btcBalanceTotal = BigDecimal.ZERO
+        var hasValidBtcPrice = false
+        val missingBtcPriceIds = mutableSetOf<String>()
         val pricedCryptos = holdings.map { holding ->
             val crypto = pricing.cryptosById[holding.coinGeckoId]
-            val price = pricing.usdPricesByCryptoId[holding.coinGeckoId]
+            val usdPrice = pricing.usdPricesByCryptoId[holding.coinGeckoId]
+            val usdBalance = usdPrice?.let { holding.holding * it }
+            if (usdBalance != null) {
+                usdBalanceTotal += usdBalance
+                hasValidUsdPrice = true
+            }
+
+            val btcPrice = crypto?.price?.btc?.takeIf { it > BigDecimal.ZERO }
+            if (btcPrice == null) {
+                missingBtcPriceIds += holding.coinGeckoId
+            } else {
+                btcBalanceTotal += holding.holding.multiply(btcPrice)
+                hasValidBtcPrice = true
+            }
+
             PricedPlatformCrypto(
                 holding = holding,
                 crypto = crypto,
-                usdBalance = price?.let { holding.holding * it },
+                usdBalance = usdBalance,
             )
         }
 
-        val valuedCryptoBalances = pricedCryptos.mapNotNull(PricedPlatformCrypto::usdBalance)
-        val totalUsdBalance = valuedCryptoBalances.takeIf { it.isNotEmpty() }?.sumOf { it }
+        val totalUsdBalance = usdBalanceTotal.takeIf { hasValidUsdPrice }
+        val totalBtcBalance = btcBalanceTotal
+            .takeIf { hasValidBtcPrice }
+            ?.setScale(BTC_BALANCE_SCALE, RoundingMode.HALF_UP)
+        if (missingBtcPriceIds.isNotEmpty()) {
+            log.warn {
+                val outcome = if (hasValidBtcPrice) {
+                    "Including only holdings with valid BTC prices"
+                } else {
+                    "No valid BTC prices are available"
+                }
+                "BTC balance for platform insights platformId=$platformId is incomplete: positive BTC prices are " +
+                    "missing for $missingBtcPriceIds. $outcome"
+            }
+        }
+
         val rankedCryptos = pricedCryptos
             .map { pricedCrypto ->
                 RankedPlatformCrypto(
@@ -300,7 +339,10 @@ class PlatformInsightsService(
                 name = platform.name,
                 type = platform.type,
             ),
-            balances = PlatformInsightsBalanceResponse(totalUsdBalance),
+            balances = PlatformInsightsTotalBalanceResponse(
+                usd = totalUsdBalance,
+                btc = totalBtcBalance,
+            ),
             valuation = cryptoInsightsSupport.valuationMetadata(pricing.unpricedCryptoIds.size),
             topCryptosLimit = TOP_INSIGHT_ITEMS_LIMIT,
             cryptos = cryptos,
