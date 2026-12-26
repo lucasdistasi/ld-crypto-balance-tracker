@@ -75,14 +75,17 @@ class CryptoHoldingService(
         )
     }
 
-    fun getCryptoCatalog(platformId: UUID? = null, includeTracked: Boolean = false): CryptoCatalogResponse =
+    fun getCryptoCatalog(
+        platformId: UUID? = null,
+        includeTracked: Boolean = false,
+        stablecoinsOnly: Boolean = false,
+    ): CryptoCatalogResponse =
         CryptoCatalogResponse(
-            cryptos = retrieveHeldCryptos(platformId, includeTracked, stablecoinsOnly = false),
-        )
-
-    fun getStablecoinCatalog(platformId: UUID? = null): CryptoCatalogResponse =
-        CryptoCatalogResponse(
-            cryptos = retrieveHeldCryptos(platformId, includeTracked = false, stablecoinsOnly = true),
+            cryptos = retrieveHeldCryptos(
+                platformId = platformId,
+                includeTracked = includeTracked,
+                stablecoinsOnly = stablecoinsOnly,
+            ),
         )
 
     @Cacheable(
@@ -194,11 +197,17 @@ class CryptoHoldingService(
         stablecoinsOnly: Boolean,
     ): List<CryptoCatalogCryptoResponse> {
         val catalogType = if (stablecoinsOnly) "stablecoin catalog" else "crypto catalog"
-        log.debug { "Retrieving $catalogType for platformId=$platformId includeTracked=$includeTracked" }
+        log.debug {
+            "Retrieving $catalogType for platformId=$platformId " +
+                    "includeTracked=$includeTracked stablecoinsOnly=$stablecoinsOnly"
+        }
 
-        validateCatalogRequest(platformId, includeTracked)
+        validateCatalogRequest(platformId, includeTracked = includeTracked, stablecoinsOnly = stablecoinsOnly)
 
-        val coinMarketCapIdsByCoinGeckoId = collectCoinMarketCapIds(platformId, includeTracked)
+        val coinMarketCapIdsByCoinGeckoId = collectCoinMarketCapIds(
+            platformId = platformId,
+            includeTracked = includeTracked,
+        )
 
         if (coinMarketCapIdsByCoinGeckoId.isEmpty()) {
             return emptyList()
@@ -220,11 +229,22 @@ class CryptoHoldingService(
             )
     }
 
-    private fun validateCatalogRequest(platformId: UUID?, includeTracked: Boolean) {
+    private fun validateCatalogRequest(
+        platformId: UUID?,
+        includeTracked: Boolean,
+        stablecoinsOnly: Boolean,
+    ) {
         if (platformId != null && includeTracked) {
             throw ResponseStatusException(
                 HttpStatus.BAD_REQUEST,
                 "includeTracked cannot be used together with platformId"
+            )
+        }
+
+        if (includeTracked && stablecoinsOnly) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "includeTracked cannot be used together with stablecoinsOnly"
             )
         }
     }

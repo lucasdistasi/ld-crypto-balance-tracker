@@ -115,10 +115,13 @@ interface CryptoHoldingControllerAPI {
             By default, returns one entry per crypto with a positive holding, including stablecoins. Cryptos are
             deduplicated across platforms by CoinGecko ID. When platformId is provided, only holdings on that platform
             are used. When includeTracked is true, cryptos referenced by goals and price targets are added to the
-            global catalog, even if they have no positive holdings.
+            global catalog, even if they have no positive holdings. stablecoinsOnly defaults to false; when true, only
+            holdings identified as stablecoins by ld-crypto-service are returned. This filter can be combined with
+            platformId but not with includeTracked. Cryptos with unavailable metadata are omitted from this filtered
+            result because their stablecoin status cannot be confirmed.
             The response contains identity and display metadata only; it does not include quantities or balances.
             Missing crypto metadata is represented with null name, ticker, and image fields rather than omitting
-            the crypto. An empty catalog is returned as 200 with an empty cryptos array.
+            the crypto in the unfiltered catalog. An empty catalog is returned as 200 with an empty cryptos array.
         """,
     )
     @ApiResponse(
@@ -146,7 +149,7 @@ interface CryptoHoldingControllerAPI {
     )
     @ApiResponse(
         responseCode = "400",
-        description = "Invalid platform ID or includeTracked cannot be combined with platformId",
+        description = "Invalid platform ID or incompatible catalog filters",
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
@@ -170,6 +173,17 @@ interface CryptoHoldingControllerAPI {
                       "status": 400,
                       "detail": "includeTracked cannot be used together with platformId",
                       "errors": ["includeTracked cannot be used together with platformId"]
+                    }
+                """
+            ), ExampleObject(
+                name = "Tracked cryptos requested with stablecoin filter",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "includeTracked cannot be used together with stablecoinsOnly",
+                      "errors": ["includeTracked cannot be used together with stablecoinsOnly"]
                     }
                 """
             )],
@@ -282,153 +296,13 @@ interface CryptoHoldingControllerAPI {
             required = false,
         )
         @RequestParam(value = "includeTracked", required = false, defaultValue = "false") includeTracked: Boolean,
-    ): ResponseEntity<CryptoCatalogResponse>
-
-    @Operation(
-        summary = "Get stablecoins with positive holdings",
-        description = """
-            Returns one entry per stablecoin with a positive holding, deduplicated by CoinGecko ID.
-            When platformId is provided, only holdings on that platform are used. Stablecoin status is
-            determined by ld-crypto-service; cryptos whose metadata is unavailable are omitted because
-            their stablecoin status cannot be confirmed. The response contains identity and display metadata
-            only, without quantities or balances. An empty result is returned as 200 with an empty cryptos array.
-        """,
-    )
-    @ApiResponse(
-        responseCode = "200",
-        description = "Stablecoin catalog returned successfully",
-        content = [Content(
-            mediaType = "application/json",
-            schema = Schema(implementation = CryptoCatalogResponse::class),
-            examples = [ExampleObject(
-                value = """
-                    {
-                      "cryptos": [
-                        {
-                          "coinGeckoId": "tether",
-                          "coinMarketCapId": 825,
-                          "name": "Tether",
-                          "ticker": "USDT",
-                          "image": "https://example.com/tether.png"
-                        }
-                      ]
-                    }
-                """
-            )],
-        )],
-    )
-    @ApiResponse(
-        responseCode = "400",
-        description = "Invalid platform ID",
-        content = [Content(
-            mediaType = "application/problem+json",
-            schema = Schema(implementation = ErrorResponse::class),
-            examples = [ExampleObject(
-                value = """
-                    {
-                      "type": "about:blank",
-                      "title": "Bad Request",
-                      "status": 400,
-                      "detail": "Invalid value not-a-uuid for platformId",
-                      "errors": ["Invalid value not-a-uuid for platformId"]
-                    }
-                """
-            )],
-        )],
-    )
-    @ApiResponse(
-        responseCode = "404",
-        description = "The requested platform does not exist",
-        content = [Content(
-            mediaType = "application/problem+json",
-            schema = Schema(implementation = ErrorResponse::class),
-            examples = [ExampleObject(
-                name = "Platform not found",
-                value = """
-                    {
-                      "type": "about:blank",
-                      "title": "Not Found",
-                      "status": 404,
-                      "detail": "Platform with id 8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d not found",
-                      "errors": ["Platform with id 8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d not found"]
-                    }
-                """
-            )],
-        )],
-    )
-    @ApiResponse(
-        responseCode = "500",
-        description = "Conflicting CoinMarketCap IDs are stored for the same CoinGecko crypto",
-        content = [Content(
-            mediaType = "application/problem+json",
-            schema = Schema(implementation = ErrorResponse::class),
-            examples = [ExampleObject(
-                name = "Conflicting CoinMarketCap IDs",
-                value = """
-                    {
-                      "type": "about:blank",
-                      "title": "Internal Server Error",
-                      "status": 500,
-                      "detail": "Conflicting CoinMarketCap IDs for crypto with CoinGecko ID 'bitcoin'",
-                      "errors": ["Conflicting CoinMarketCap IDs for crypto with CoinGecko ID 'bitcoin'"]
-                    }
-                """
-            )],
-        )],
-    )
-    @ApiResponse(
-        responseCode = "502",
-        description = "The downstream crypto service request failed",
-        content = [Content(
-            mediaType = "application/problem+json",
-            schema = Schema(implementation = ErrorResponse::class),
-            examples = [
-                ExampleObject(
-                    name = "Downstream crypto service rejected the request",
-                    value = """
-                        {
-                          "type": "about:blank",
-                          "title": "Bad Gateway",
-                          "status": 502,
-                          "detail": "Downstream crypto service rejected the request",
-                          "errors": ["Downstream crypto service rejected the request"]
-                        }
-                    """
-                ),
-                ExampleObject(
-                    name = "Downstream service unavailable",
-                    value = """
-                        {
-                          "type": "about:blank",
-                          "title": "Bad Gateway",
-                          "status": 502,
-                          "detail": "Downstream service is currently unavailable",
-                          "errors": ["Downstream service is currently unavailable"]
-                        }
-                    """
-                ),
-                ExampleObject(
-                    name = "Downstream service unreachable",
-                    value = """
-                        {
-                          "type": "about:blank",
-                          "title": "Bad Gateway",
-                          "status": 502,
-                          "detail": "Downstream service is unreachable",
-                          "errors": ["Downstream service is unreachable"]
-                        }
-                    """
-                ),
-            ],
-        )],
-    )
-    fun getStablecoinCatalog(
         @Parameter(
-            description = "Optional platform UUID used to restrict the stablecoin catalog",
-            example = "8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d",
+            description = "Return only stablecoins; valid with platformId but not with includeTracked",
+            example = "true",
             required = false,
         )
-        @RequestParam(value = "platformId", required = false) platformId: UUID?,
+        @RequestParam(value = "stablecoinsOnly", required = false, defaultValue = "false")
+        stablecoinsOnly: Boolean,
     ): ResponseEntity<CryptoCatalogResponse>
 
     @Operation(summary = "Get sellable and stablecoin holdings for a platform")

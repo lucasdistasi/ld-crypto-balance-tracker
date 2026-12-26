@@ -354,6 +354,21 @@ class CryptoHoldingServiceTest {
     }
 
     @Test
+    fun `should reject combining includeTracked with stablecoinsOnly`() {
+        val exception = assertThrows<ResponseStatusException> {
+            cryptoHoldingService.getCryptoCatalog(includeTracked = true, stablecoinsOnly = true)
+        }
+
+        assertThat(exception.statusCode).isEqualTo(HttpStatus.BAD_REQUEST)
+        assertThat(exception.reason)
+            .isEqualTo("includeTracked cannot be used together with stablecoinsOnly")
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.findAll() }
+        verify(exactly = 0) { cryptoGoalRepositoryMock.findAll() }
+        verify(exactly = 0) { cryptoPriceTargetRepositoryMock.findAll() }
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
+    }
+
+    @Test
     fun `should not query catalog holdings when requested platform does not exist`() {
         every {
             platformServiceMock.getPlatformEntityByIdOrThrow(platformId)
@@ -398,7 +413,7 @@ class CryptoHoldingServiceTest {
             ),
         )
 
-        val result = cryptoHoldingService.getStablecoinCatalog()
+        val result = cryptoHoldingService.getCryptoCatalog(stablecoinsOnly = true)
 
         assertThat(result).isEqualTo(
             CryptoCatalogResponse(
@@ -434,7 +449,7 @@ class CryptoHoldingServiceTest {
             cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC"),
         )
 
-        val result = cryptoHoldingService.getStablecoinCatalog(platformId)
+        val result = cryptoHoldingService.getCryptoCatalog(platformId, stablecoinsOnly = true)
 
         assertThat(result.cryptos)
             .containsExactly(CryptoCatalogCryptoResponse("tether", 825L, "Tether", "USDT", null))
@@ -453,7 +468,7 @@ class CryptoHoldingServiceTest {
             holding("usd-coin", 3408L, "-1"),
         )
 
-        assertThat(cryptoHoldingService.getStablecoinCatalog())
+        assertThat(cryptoHoldingService.getCryptoCatalog(stablecoinsOnly = true))
             .isEqualTo(CryptoCatalogResponse(cryptos = emptyList()))
 
         verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
