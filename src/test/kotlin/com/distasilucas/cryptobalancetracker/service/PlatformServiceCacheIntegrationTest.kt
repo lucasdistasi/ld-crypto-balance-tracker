@@ -194,8 +194,8 @@ class PlatformServiceCacheIntegrationTest : AbstractIntegrationTest() {
 
         val result = platformService.updatePlatform(id, PlatformCommand("COINBASE", PlatformType.DEX))
 
-        assertThat(result.name).isEqualTo("COINBASE")
-        assertThat(result.type).isEqualTo("DEX")
+        assertThat(result.platform.name).isEqualTo("COINBASE")
+        assertThat(result.platform.type).isEqualTo(PlatformType.DEX)
         assertThat(platformService.getAllPlatforms()).extracting<String> { it.name }.containsExactly("COINBASE")
         assertThat(platformService.getPlatformEntityByIdOrThrow(id).type).isEqualTo("DEX")
         assertThrows<ResponseStatusException> { platformService.getCEXPlatformOrThrow(id) }

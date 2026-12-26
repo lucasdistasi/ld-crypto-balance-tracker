@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller
 
-import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.Platform
+import com.distasilucas.cryptobalancetracker.model.PlatformManagement
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
@@ -24,11 +25,20 @@ class PlatformControllerTest {
 
     @Test
     fun `should return platform by ID with status 200`() {
-        val platform = PlatformEntity(platformUUID, "BINANCE", "CEX")
-        val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX", false, false)
+        val platformManagement = PlatformManagement(
+            Platform(platformUUID, "BINANCE", PlatformType.CEX),
+            canEdit = false,
+            canDelete = false,
+        )
+        val platformResponse = PlatformResponse(
+            platformUUID,
+            "BINANCE",
+            "CEX",
+            canEdit = false,
+            canDelete = false,
+        )
 
-        every { platformServiceMock.getPlatformEntityByIdOrThrow(platformUUID) } returns platform
-        every { platformServiceMock.hasAssociatedHoldings(platformUUID) } returns true
+        every { platformServiceMock.getPlatformForManagementOrThrow(platformUUID) } returns platformManagement
 
         val responseEntity = platformController.getPlatformById(platformUUID)
 
@@ -39,11 +49,20 @@ class PlatformControllerTest {
 
     @Test
     fun `should return all platforms with status 200`() {
-        val platform = PlatformEntity(platformUUID, "BINANCE", "CEX")
-        val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX", true, true)
+        val platformManagement = PlatformManagement(
+            Platform(platformUUID, "BINANCE", PlatformType.CEX),
+            canEdit = true,
+            canDelete = true,
+        )
+        val platformResponse = PlatformResponse(
+            platformUUID,
+            "BINANCE",
+            "CEX",
+            canEdit = true,
+            canDelete = true,
+        )
 
-        every { platformServiceMock.getAllPlatforms() } returns listOf(platform)
-        every { platformServiceMock.findPlatformIdsWithAssociatedHoldings(listOf(platformUUID)) } returns emptySet()
+        every { platformServiceMock.getAllPlatformsForManagement() } returns listOf(platformManagement)
 
         val responseEntity = platformController.getAllPlatforms()
 
@@ -54,7 +73,7 @@ class PlatformControllerTest {
 
     @Test
     fun `should return no content when there are no platforms`() {
-        every { platformServiceMock.getAllPlatforms() } returns emptyList()
+        every { platformServiceMock.getAllPlatformsForManagement() } returns emptyList()
 
         val responseEntity = platformController.getAllPlatforms()
 
@@ -67,11 +86,20 @@ class PlatformControllerTest {
     fun `should save platform with status 201`() {
         val platformRequest = PlatformRequest("BINANCE", PlatformType.CEX)
         val platformCommand = PlatformCommand("BINANCE", PlatformType.CEX)
-        val platformEntity = PlatformEntity(platformUUID, "BINANCE", "CEX")
-        val platformResponse = PlatformResponse(platformUUID, "BINANCE", "CEX", true, true)
+        val platformManagement = PlatformManagement(
+            Platform(platformUUID, "BINANCE", PlatformType.CEX),
+            canEdit = true,
+            canDelete = true,
+        )
+        val platformResponse = PlatformResponse(
+            platformUUID,
+            "BINANCE",
+            "CEX",
+            canEdit = true,
+            canDelete = true,
+        )
 
-        every { platformServiceMock.savePlatform(platformCommand) } returns platformEntity
-        every { platformServiceMock.hasAssociatedHoldings(platformUUID) } returns false
+        every { platformServiceMock.savePlatform(platformCommand) } returns platformManagement
 
         val responseEntity = platformController.savePlatform(platformRequest)
 
@@ -84,11 +112,20 @@ class PlatformControllerTest {
     fun `should update platform with status 200`() {
         val platformRequest = PlatformRequest("COINBASE", PlatformType.DEX)
         val platformCommand = PlatformCommand("COINBASE", PlatformType.DEX)
-        val platformEntity = PlatformEntity(platformUUID, "COINBASE", "DEX")
-        val platformResponse = PlatformResponse(platformUUID, "COINBASE", "DEX", true, true)
+        val platformManagement = PlatformManagement(
+            Platform(platformUUID, "COINBASE", PlatformType.DEX),
+            canEdit = true,
+            canDelete = true,
+        )
+        val platformResponse = PlatformResponse(
+            platformUUID,
+            "COINBASE",
+            "DEX",
+            canEdit = true,
+            canDelete = true,
+        )
 
-        every { platformServiceMock.updatePlatform(platformUUID, platformCommand) } returns platformEntity
-        every { platformServiceMock.hasAssociatedHoldings(platformUUID) } returns false
+        every { platformServiceMock.updatePlatform(platformUUID, platformCommand) } returns platformManagement
 
         val responseEntity = platformController.updatePlatform(platformUUID, platformRequest)
 

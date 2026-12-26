@@ -1,7 +1,8 @@
 package com.distasilucas.cryptobalancetracker.controller.mvc
 
 import com.distasilucas.cryptobalancetracker.controller.PlatformController
-import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.Platform
+import com.distasilucas.cryptobalancetracker.model.PlatformManagement
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.service.PlatformService
@@ -62,17 +63,19 @@ class PlatformControllerMvcTest {
         """
 
         every {
-            platformServiceMock.getPlatformEntityByIdOrThrow(UUID.fromString(PLATFORM_ID))
-        } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "BINANCE", "CEX")
-        every { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) } returns true
+            platformServiceMock.getPlatformForManagementOrThrow(UUID.fromString(PLATFORM_ID))
+        } returns PlatformManagement(
+            Platform(UUID.fromString(PLATFORM_ID), "BINANCE", PlatformType.CEX),
+            canEdit = false,
+            canDelete = false,
+        )
 
         mockMvc.get("$PLATFORMS_ENDPOINT/$PLATFORM_ID").andExpect {
             status { isOk() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify { platformServiceMock.getPlatformEntityByIdOrThrow(UUID.fromString(PLATFORM_ID)) }
-        verify { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) }
+        verify { platformServiceMock.getPlatformForManagementOrThrow(UUID.fromString(PLATFORM_ID)) }
     }
 
     @Test
@@ -87,7 +90,7 @@ class PlatformControllerMvcTest {
         """
 
         every {
-            platformServiceMock.getPlatformEntityByIdOrThrow(UUID.fromString(PLATFORM_ID))
+            platformServiceMock.getPlatformForManagementOrThrow(UUID.fromString(PLATFORM_ID))
         } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $PLATFORM_ID not found")
 
         mockMvc.get("$PLATFORMS_ENDPOINT/$PLATFORM_ID").andExpect {
@@ -95,7 +98,7 @@ class PlatformControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify { platformServiceMock.getPlatformEntityByIdOrThrow(UUID.fromString(PLATFORM_ID)) }
+        verify { platformServiceMock.getPlatformForManagementOrThrow(UUID.fromString(PLATFORM_ID)) }
     }
 
     @ParameterizedTest
@@ -139,16 +142,19 @@ class PlatformControllerMvcTest {
         """
 
         every {
-            platformServiceMock.getAllPlatforms()
+            platformServiceMock.getAllPlatformsForManagement()
         } returns listOf(
-            PlatformEntity(UUID.fromString(PLATFORM_ID), "BINANCE", "CEX"),
-            PlatformEntity(UUID.fromString("223e4567-e89b-12d3-a456-426614174000"), "LEDGER", "COLD_WALLET")
+            PlatformManagement(
+                Platform(UUID.fromString(PLATFORM_ID), "BINANCE", PlatformType.CEX),
+                canEdit = false,
+                canDelete = false,
+            ),
+            PlatformManagement(
+                Platform(UUID.fromString("223e4567-e89b-12d3-a456-426614174000"), "LEDGER", PlatformType.COLD_WALLET),
+                canEdit = true,
+                canDelete = true,
+            ),
         )
-        every {
-            platformServiceMock.findPlatformIdsWithAssociatedHoldings(
-                listOf(UUID.fromString(PLATFORM_ID), UUID.fromString("223e4567-e89b-12d3-a456-426614174000"))
-            )
-        } returns setOf(UUID.fromString(PLATFORM_ID))
 
         mockMvc.get(PLATFORMS_ENDPOINT).andExpect {
             status { isOk() }
@@ -157,24 +163,19 @@ class PlatformControllerMvcTest {
             }
         }
 
-        verify { platformServiceMock.getAllPlatforms() }
-        verify {
-            platformServiceMock.findPlatformIdsWithAssociatedHoldings(
-                listOf(UUID.fromString(PLATFORM_ID), UUID.fromString("223e4567-e89b-12d3-a456-426614174000"))
-            )
-        }
+        verify { platformServiceMock.getAllPlatformsForManagement() }
     }
 
     @Test
     fun `should return no content when there are no platforms`() {
-        every { platformServiceMock.getAllPlatforms() } returns emptyList()
+        every { platformServiceMock.getAllPlatformsForManagement() } returns emptyList()
 
         mockMvc.get(PLATFORMS_ENDPOINT).andExpect {
             status { isNoContent() }
             content { string("") }
         }
 
-        verify { platformServiceMock.getAllPlatforms() }
+        verify { platformServiceMock.getAllPlatformsForManagement() }
     }
 
     @Test
@@ -223,8 +224,11 @@ class PlatformControllerMvcTest {
 
         every {
             platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), command)
-        } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "coinbase", "DEX")
-        every { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) } returns false
+        } returns PlatformManagement(
+            Platform(UUID.fromString(PLATFORM_ID), "COINBASE", PlatformType.DEX),
+            canEdit = true,
+            canDelete = true,
+        )
 
         mockMvc.put("$PLATFORMS_ENDPOINT/$PLATFORM_ID") {
             contentType = APPLICATION_JSON
@@ -240,7 +244,6 @@ class PlatformControllerMvcTest {
         }
 
         verify { platformServiceMock.updatePlatform(UUID.fromString(PLATFORM_ID), command) }
-        verify { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) }
     }
 
     @ParameterizedTest
@@ -287,10 +290,11 @@ class PlatformControllerMvcTest {
 
         every {
             platformServiceMock.savePlatform(platformCommand)
-        } returns PlatformEntity(UUID.fromString("123e4567-e89b-12d3-a456-426614174000"), platformName, "CEX")
-        every {
-            platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID))
-        } returns false
+        } returns PlatformManagement(
+            Platform(UUID.fromString(PLATFORM_ID), platformName.uppercase(), PlatformType.CEX),
+            canEdit = true,
+            canDelete = true,
+        )
 
         mockMvc.post(PLATFORMS_ENDPOINT) {
             contentType = APPLICATION_JSON
@@ -301,7 +305,6 @@ class PlatformControllerMvcTest {
         }
 
         verify { platformServiceMock.savePlatform(platformCommand) }
-        verify { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) }
     }
 
     @ParameterizedTest
@@ -326,8 +329,11 @@ class PlatformControllerMvcTest {
 
         every {
             platformServiceMock.savePlatform(platformCommand)
-        } returns PlatformEntity(UUID.fromString(PLATFORM_ID), "Binance", platformType.name)
-        every { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) } returns false
+        } returns PlatformManagement(
+            Platform(UUID.fromString(PLATFORM_ID), "BINANCE", platformType),
+            canEdit = true,
+            canDelete = true,
+        )
 
         mockMvc.post(PLATFORMS_ENDPOINT) {
             contentType = APPLICATION_JSON
@@ -338,7 +344,6 @@ class PlatformControllerMvcTest {
         }
 
         verify { platformServiceMock.savePlatform(platformCommand) }
-        verify { platformServiceMock.hasAssociatedHoldings(UUID.fromString(PLATFORM_ID)) }
     }
 
     @ParameterizedTest
