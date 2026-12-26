@@ -43,8 +43,15 @@ class CryptoHoldingController(
     override fun getCryptoCatalog(
         @RequestParam("platformId", required = false) platformId: UUID?,
         @RequestParam("includeTracked", required = false, defaultValue = "false") includeTracked: Boolean,
+        @RequestParam("stablecoinsOnly", required = false, defaultValue = "false") stablecoinsOnly: Boolean,
     ): ResponseEntity<CryptoCatalogResponse> =
-        ResponseEntity.ok(cryptoHoldingService.getCryptoCatalog(platformId, includeTracked))
+        ResponseEntity.ok(
+            cryptoHoldingService.getCryptoCatalog(
+                platformId = platformId,
+                includeTracked = includeTracked,
+                stablecoinsOnly = stablecoinsOnly,
+            )
+        )
 
     @GetMapping("/transaction-holdings")
     override fun getTransactionHoldings(

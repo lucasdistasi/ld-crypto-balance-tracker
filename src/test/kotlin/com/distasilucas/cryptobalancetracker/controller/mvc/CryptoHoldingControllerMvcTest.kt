@@ -215,7 +215,7 @@ class CryptoHoldingControllerMvcTest {
         """
 
         every {
-            cryptoHoldingServiceMock.getCryptoCatalog(null, false)
+            cryptoHoldingServiceMock.getCryptoCatalog(null, false, false)
         } returns CryptoCatalogResponse(
             cryptos = listOf(
                 CryptoCatalogCryptoResponse(
@@ -233,7 +233,7 @@ class CryptoHoldingControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, false) }
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, false, false) }
     }
 
     @Test
@@ -253,7 +253,7 @@ class CryptoHoldingControllerMvcTest {
         """
 
         every {
-            cryptoHoldingServiceMock.getCryptoCatalog(null, true)
+            cryptoHoldingServiceMock.getCryptoCatalog(null, true, false)
         } returns CryptoCatalogResponse(
             cryptos = listOf(
                 CryptoCatalogCryptoResponse(
@@ -273,7 +273,7 @@ class CryptoHoldingControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, true) }
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, true, false) }
     }
 
     @Test
@@ -294,7 +294,7 @@ class CryptoHoldingControllerMvcTest {
         """
 
         every {
-            cryptoHoldingServiceMock.getCryptoCatalog(platformId, false)
+            cryptoHoldingServiceMock.getCryptoCatalog(platformId, false, false)
         } returns CryptoCatalogResponse(
             cryptos = listOf(
                 CryptoCatalogCryptoResponse(
@@ -314,7 +314,7 @@ class CryptoHoldingControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(platformId, false) }
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(platformId, false, false) }
     }
 
     @Test
@@ -325,14 +325,136 @@ class CryptoHoldingControllerMvcTest {
             }
         """
 
-        every { cryptoHoldingServiceMock.getCryptoCatalog(null, false) } returns CryptoCatalogResponse(emptyList())
+        every {
+            cryptoHoldingServiceMock.getCryptoCatalog(null, false, false)
+        } returns CryptoCatalogResponse(emptyList())
 
         mockMvc.get(CRYPTO_CATALOG_ENDPOINT).andExpect {
             status { isOk() }
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, false) }
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, false, false) }
+    }
+
+    @Test
+    fun `should return only stablecoins from the all-platform catalog with 200`() {
+        val expectedJson = """
+            {
+              "cryptos": [
+                {
+                  "coinGeckoId": "tether",
+                  "coinMarketCapId": 825,
+                  "name": "Tether",
+                  "ticker": "USDT",
+                  "image": "https://example.com/tether.png"
+                }
+              ]
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getCryptoCatalog(null, false, true)
+        } returns CryptoCatalogResponse(
+            cryptos = listOf(
+                CryptoCatalogCryptoResponse(
+                    coinGeckoId = "tether",
+                    coinMarketCapId = 825L,
+                    name = "Tether",
+                    ticker = "USDT",
+                    image = "https://example.com/tether.png",
+                ),
+            ),
+        )
+
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
+            param("stablecoinsOnly", "true")
+        }.andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, false, true) }
+    }
+
+    @Test
+    fun `should filter stablecoins by platformId`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        val expectedJson = """
+            {
+              "cryptos": [
+                {
+                  "coinGeckoId": "usd-coin",
+                  "coinMarketCapId": 3408,
+                  "name": "USDC",
+                  "ticker": "USDC",
+                  "image": null
+                }
+              ]
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getCryptoCatalog(platformId, false, true)
+        } returns CryptoCatalogResponse(
+            cryptos = listOf(
+                CryptoCatalogCryptoResponse(
+                    coinGeckoId = "usd-coin",
+                    coinMarketCapId = 3408L,
+                    name = "USDC",
+                    ticker = "USDC",
+                    image = null,
+                ),
+            ),
+        )
+
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
+            param("platformId", PLATFORM_ID)
+            param("stablecoinsOnly", "true")
+        }.andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(platformId, false, true) }
+    }
+
+    @Test
+    fun `should return an empty stablecoin catalog with 200`() {
+        every {
+            cryptoHoldingServiceMock.getCryptoCatalog(null, false, true)
+        } returns CryptoCatalogResponse(emptyList())
+
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
+            param("stablecoinsOnly", "true")
+        }.andExpect {
+            status { isOk() }
+            content { json("""{"cryptos":[]}""", JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, false, true) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["not-a-uuid", "123"])
+    fun `should return 400 when stablecoin catalog platformId is malformed`(invalidId: String) {
+        val message = "Invalid value $invalidId for platformId"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$message",
+              "errors": ["$message"]
+            }
+        """
+
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
+            param("platformId", invalidId)
+            param("stablecoinsOnly", "true")
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
     }
 
     @ParameterizedTest
@@ -369,7 +491,7 @@ class CryptoHoldingControllerMvcTest {
         """
 
         every {
-            cryptoHoldingServiceMock.getCryptoCatalog(platformId, false)
+            cryptoHoldingServiceMock.getCryptoCatalog(platformId, false, false)
         } throws ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $PLATFORM_ID not found")
 
         mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
@@ -379,7 +501,7 @@ class CryptoHoldingControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(platformId, false) }
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(platformId, false, false) }
     }
 
     @Test
@@ -396,7 +518,7 @@ class CryptoHoldingControllerMvcTest {
         """
 
         every {
-            cryptoHoldingServiceMock.getCryptoCatalog(platformId, true)
+            cryptoHoldingServiceMock.getCryptoCatalog(platformId, true, false)
         } throws ResponseStatusException(HttpStatus.BAD_REQUEST, reason)
 
         mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
@@ -407,7 +529,34 @@ class CryptoHoldingControllerMvcTest {
             content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
-        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(platformId, true) }
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(platformId, true, false) }
+    }
+
+    @Test
+    fun `should reject combining includeTracked and stablecoinsOnly`() {
+        val reason = "includeTracked cannot be used together with stablecoinsOnly"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$reason",
+              "errors": ["$reason"]
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getCryptoCatalog(null, true, true)
+        } throws ResponseStatusException(HttpStatus.BAD_REQUEST, reason)
+
+        mockMvc.get(CRYPTO_CATALOG_ENDPOINT) {
+            param("includeTracked", "true")
+            param("stablecoinsOnly", "true")
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, true, true) }
     }
 
     @Test

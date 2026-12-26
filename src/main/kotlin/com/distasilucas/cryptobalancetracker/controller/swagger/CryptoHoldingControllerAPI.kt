@@ -115,10 +115,13 @@ interface CryptoHoldingControllerAPI {
             By default, returns one entry per crypto with a positive holding, including stablecoins. Cryptos are
             deduplicated across platforms by CoinGecko ID. When platformId is provided, only holdings on that platform
             are used. When includeTracked is true, cryptos referenced by goals and price targets are added to the
-            global catalog, even if they have no positive holdings.
+            global catalog, even if they have no positive holdings. stablecoinsOnly defaults to false; when true, only
+            holdings identified as stablecoins by ld-crypto-service are returned. This filter can be combined with
+            platformId but not with includeTracked. Cryptos with unavailable metadata are omitted from this filtered
+            result because their stablecoin status cannot be confirmed.
             The response contains identity and display metadata only; it does not include quantities or balances.
             Missing crypto metadata is represented with null name, ticker, and image fields rather than omitting
-            the crypto. An empty catalog is returned as 200 with an empty cryptos array.
+            the crypto in the unfiltered catalog. An empty catalog is returned as 200 with an empty cryptos array.
         """,
     )
     @ApiResponse(
@@ -146,7 +149,7 @@ interface CryptoHoldingControllerAPI {
     )
     @ApiResponse(
         responseCode = "400",
-        description = "Invalid platform ID or includeTracked cannot be combined with platformId",
+        description = "Invalid platform ID or incompatible catalog filters",
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
@@ -170,6 +173,17 @@ interface CryptoHoldingControllerAPI {
                       "status": 400,
                       "detail": "includeTracked cannot be used together with platformId",
                       "errors": ["includeTracked cannot be used together with platformId"]
+                    }
+                """
+            ), ExampleObject(
+                name = "Tracked cryptos requested with stablecoin filter",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "includeTracked cannot be used together with stablecoinsOnly",
+                      "errors": ["includeTracked cannot be used together with stablecoinsOnly"]
                     }
                 """
             )],
@@ -213,6 +227,14 @@ interface CryptoHoldingControllerAPI {
                     }
                 """
             )],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Conflicting CoinMarketCap IDs are stored for the same CoinGecko crypto",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
         )],
     )
     @ApiResponse(
@@ -274,6 +296,13 @@ interface CryptoHoldingControllerAPI {
             required = false,
         )
         @RequestParam(value = "includeTracked", required = false, defaultValue = "false") includeTracked: Boolean,
+        @Parameter(
+            description = "Return only stablecoins; valid with platformId but not with includeTracked",
+            example = "true",
+            required = false,
+        )
+        @RequestParam(value = "stablecoinsOnly", required = false, defaultValue = "false")
+        stablecoinsOnly: Boolean,
     ): ResponseEntity<CryptoCatalogResponse>
 
     @Operation(summary = "Get sellable and stablecoin holdings for a platform")
