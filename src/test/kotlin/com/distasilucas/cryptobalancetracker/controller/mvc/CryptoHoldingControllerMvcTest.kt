@@ -38,6 +38,7 @@ import java.util.UUID
 private const val ENDPOINT = "/v1/cryptos/stablecoins"
 private const val HOLDINGS_ENDPOINT = "/v1/cryptos/transaction-holdings"
 private const val CRYPTO_CATALOG_ENDPOINT = "/v1/cryptos/catalog"
+private const val STABLECOIN_CATALOG_ENDPOINT = "/v1/cryptos/stablecoins"
 private const val PLATFORM_ID = "123e4567-e89b-12d3-a456-426614174000"
 private const val HOLDING_ID = "223e4567-e89b-12d3-a456-426614174000"
 private const val HOLDING_DETAILS_ENDPOINT = "/v1/cryptos/$HOLDING_ID"
@@ -333,6 +334,120 @@ class CryptoHoldingControllerMvcTest {
         }
 
         verify(exactly = 1) { cryptoHoldingServiceMock.getCryptoCatalog(null, false) }
+    }
+
+    @Test
+    fun `should return the all-platform stablecoin catalog with 200`() {
+        val expectedJson = """
+            {
+              "cryptos": [
+                {
+                  "coinGeckoId": "tether",
+                  "coinMarketCapId": 825,
+                  "name": "Tether",
+                  "ticker": "USDT",
+                  "image": "https://example.com/tether.png"
+                }
+              ]
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getStablecoinCatalog(null)
+        } returns CryptoCatalogResponse(
+            cryptos = listOf(
+                CryptoCatalogCryptoResponse(
+                    coinGeckoId = "tether",
+                    coinMarketCapId = 825L,
+                    name = "Tether",
+                    ticker = "USDT",
+                    image = "https://example.com/tether.png",
+                ),
+            ),
+        )
+
+        mockMvc.get(STABLECOIN_CATALOG_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getStablecoinCatalog(null) }
+    }
+
+    @Test
+    fun `should filter the stablecoin catalog by platformId`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        val expectedJson = """
+            {
+              "cryptos": [
+                {
+                  "coinGeckoId": "usd-coin",
+                  "coinMarketCapId": 3408,
+                  "name": "USDC",
+                  "ticker": "USDC",
+                  "image": null
+                }
+              ]
+            }
+        """
+
+        every {
+            cryptoHoldingServiceMock.getStablecoinCatalog(platformId)
+        } returns CryptoCatalogResponse(
+            cryptos = listOf(
+                CryptoCatalogCryptoResponse(
+                    coinGeckoId = "usd-coin",
+                    coinMarketCapId = 3408L,
+                    name = "USDC",
+                    ticker = "USDC",
+                    image = null,
+                ),
+            ),
+        )
+
+        mockMvc.get(STABLECOIN_CATALOG_ENDPOINT) {
+            param("platformId", PLATFORM_ID)
+        }.andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getStablecoinCatalog(platformId) }
+    }
+
+    @Test
+    fun `should return an empty stablecoin catalog with 200`() {
+        every {
+            cryptoHoldingServiceMock.getStablecoinCatalog(null)
+        } returns CryptoCatalogResponse(emptyList())
+
+        mockMvc.get(STABLECOIN_CATALOG_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json("""{"cryptos":[]}""", JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoHoldingServiceMock.getStablecoinCatalog(null) }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = ["not-a-uuid", "123"])
+    fun `should return 400 when stablecoin catalog platformId is malformed`(invalidId: String) {
+        val message = "Invalid value $invalidId for platformId"
+        val expectedJson = """
+            {
+              "title": "Bad Request",
+              "status": 400,
+              "detail": "$message",
+              "errors": ["$message"]
+            }
+        """
+
+        mockMvc.get(STABLECOIN_CATALOG_ENDPOINT) {
+            param("platformId", invalidId)
+        }.andExpect {
+            status { isBadRequest() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
     }
 
     @ParameterizedTest

@@ -16,6 +16,7 @@ import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHolding
 import com.distasilucas.cryptobalancetracker.model.CryptoTransactionHoldings
 import com.distasilucas.cryptobalancetracker.model.StablecoinHolding
 import com.distasilucas.cryptobalancetracker.model.command.UpsertStablecoinHoldingCommand
+import com.distasilucas.cryptobalancetracker.model.external.crypto.CryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoCatalogCryptoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoCatalogResponse
 import com.distasilucas.cryptobalancetracker.repository.CryptoGoalRepository
@@ -74,89 +75,63 @@ class CryptoHoldingService(
         )
     }
 
-    fun getCryptoCatalog(platformId: UUID? = null, includeTracked: Boolean = false): CryptoCatalogResponse {
-        log.debug { "Retrieving crypto catalog for platformId=$platformId includeTracked=$includeTracked" }
-
-        if (platformId != null && includeTracked) {
-            throw ResponseStatusException(
-                HttpStatus.BAD_REQUEST,
-                "includeTracked cannot be used together with platformId"
-            )
-        }
-
-        val holdings = if (platformId == null) {
-            cryptoHoldingRepository.findAll()
-        } else {
-            val platform = platformService.getPlatformEntityByIdOrThrow(platformId)
-            cryptoHoldingRepository.findAllByPlatform(platform)
-        }
-
-        val positiveHoldingsByCoinGeckoId = holdings
-            .filter { it.holding > BigDecimal.ZERO }
-            .groupBy(CryptoHoldingEntity::coinGeckoId)
-
-        val coinMarketCapIdsByCoinGeckoId = linkedMapOf<String, MutableSet<Long>>()
-        positiveHoldingsByCoinGeckoId.forEach { [coinGeckoId, matchingHoldings] ->
-            coinMarketCapIdsByCoinGeckoId.getOrPut(coinGeckoId) { mutableSetOf() }
-                .addAll(matchingHoldings.map(CryptoHoldingEntity::coinMarketCapId))
-        }
-
-        if (includeTracked) {
-            cryptoGoalRepository.findAll().forEach { goal ->
-                coinMarketCapIdsByCoinGeckoId.getOrPut(goal.coinGeckoId) { mutableSetOf() }
-                    .add(goal.coinMarketCapId)
-            }
-            cryptoPriceTargetRepository.findAll().forEach { priceTarget ->
-                coinMarketCapIdsByCoinGeckoId.getOrPut(priceTarget.coinGeckoId) { mutableSetOf() }
-                    .add(priceTarget.coinMarketCapId)
-            }
-        }
-
-        if (coinMarketCapIdsByCoinGeckoId.isEmpty()) {
-            return CryptoCatalogResponse(cryptos = emptyList())
-        }
-
-        val coinMarketCapIdByCoinGeckoId = coinMarketCapIdsByCoinGeckoId.mapValues { [coinGeckoId, coinMarketCapIds] ->
-            if (coinMarketCapIds.size != 1) {
-                val sortedCoinMarketCapIds = coinMarketCapIds.sorted()
-                log.error {
-                    "Conflicting CoinMarketCap IDs $sortedCoinMarketCapIds found for coingeckoId=$coinGeckoId in crypto catalog"
-                }
-                throw ResponseStatusException(
-                    HttpStatus.INTERNAL_SERVER_ERROR,
-                    "Conflicting CoinMarketCap IDs for crypto with CoinGecko ID '$coinGeckoId'",
-                )
-            }
-
-            coinMarketCapIds.single()
-        }
-
-        val cryptosByCoinGeckoId = cryptoService
-            .retrieveAllByIds(coinMarketCapIdByCoinGeckoId.keys)
-            .associateBy { it.coingeckoId }
-
-        val cryptos = coinMarketCapIdByCoinGeckoId.map { [coinGeckoId, coinMarketCapId] ->
-            val crypto = cryptosByCoinGeckoId[coinGeckoId]
-            if (crypto == null) {
-                log.warn {
-                    "Crypto with coingeckoId=$coinGeckoId was not found in ld-crypto-service; " +
-                            "including it with unavailable metadata in crypto catalog"
-                }
-            }
-
-            CryptoCatalogCryptoResponse(
-                coinGeckoId = coinGeckoId,
-                coinMarketCapId = coinMarketCapId,
-                name = crypto?.name,
-                ticker = crypto?.symbol,
-                image = crypto?.image,
-            )
-        }.sortedWith(
-            compareBy<CryptoCatalogCryptoResponse> { it.name?.lowercase() ?: it.coinGeckoId.lowercase() }
-                .thenBy(CryptoCatalogCryptoResponse::coinGeckoId)
+    fun getCryptoCatalog(platformId: UUID? = null, includeTracked: Boolean = false): CryptoCatalogResponse =
+        CryptoCatalogResponse(
+            cryptos = retrieveHeldCryptos(platformId, includeTracked, stablecoinsOnly = false),
         )
 
-        return CryptoCatalogResponse(cryptos)
+    fun getStablecoinCatalog(platformId: UUID? = null): CryptoCatalogResponse =
+        CryptoCatalogResponse(
+            cryptos = retrieveHeldCryptos(platformId, includeTracked = false, stablecoinsOnly = true),
+        )
+
+    @Cacheable(
+        cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE],
+        key = "#platformId.toString()",
+        sync = true,
+    )
+    fun getTransactionHoldings(platformId: UUID): CryptoTransactionHoldings {
+        log.debug { "Retrieving transaction holdings for platformId=$platformId" }
+
+        val platform = platformService.getPlatformEntityByIdOrThrow(platformId)
+        val holdings = cryptoHoldingRepository.findAllByPlatform(platform).filter { it.holding > BigDecimal.ZERO }
+
+        if (holdings.isEmpty()) {
+            return CryptoTransactionHoldings(emptyList(), emptyList())
+        }
+
+        val cryptosById = cryptoService.retrieveAllByIds(holdings.mapTo(mutableSetOf()) { it.coinGeckoId })
+            .associateBy { it.coingeckoId }
+        val sellableHoldings = mutableListOf<CryptoTransactionHolding>()
+        val stablecoinHoldings = mutableListOf<CryptoTransactionHolding>()
+
+        holdings.forEach { holding ->
+            val crypto = cryptosById[holding.coinGeckoId]
+
+            if (crypto == null) {
+                log.warn {
+                    "Crypto with coingeckoId=${holding.coinGeckoId} and coinMarketCapId=${holding.coinMarketCapId} " +
+                            "not found in ld-crypto-service; excluding holding from platform=${platform.name}"
+                }
+            } else {
+                val transactionHolding = CryptoTransactionHolding(
+                    coinGeckoId = holding.coinGeckoId,
+                    coinMarketCapId = holding.coinMarketCapId,
+                    name = crypto.name,
+                    ticker = crypto.symbol,
+                    holding = holding.holding,
+                    image = crypto.image,
+                )
+
+                if (crypto.stablecoin) {
+                    stablecoinHoldings += transactionHolding
+                } else {
+                    sellableHoldings += transactionHolding
+                }
+            }
+        }
+
+        return CryptoTransactionHoldings(sellableHoldings, stablecoinHoldings)
     }
 
     @Caching(
@@ -213,52 +188,138 @@ class CryptoHoldingService(
         )
     }
 
-    @Cacheable(
-        cacheNames = [CRYPTO_TRANSACTION_HOLDINGS_CACHE],
-        key = "#platformId.toString()",
-        sync = true,
-    )
-    fun getTransactionHoldings(platformId: UUID): CryptoTransactionHoldings {
-        log.debug { "Retrieving transaction holdings for platformId=$platformId" }
+    private fun retrieveHeldCryptos(
+        platformId: UUID?,
+        includeTracked: Boolean,
+        stablecoinsOnly: Boolean,
+    ): List<CryptoCatalogCryptoResponse> {
+        val catalogType = if (stablecoinsOnly) "stablecoin catalog" else "crypto catalog"
+        log.debug { "Retrieving $catalogType for platformId=$platformId includeTracked=$includeTracked" }
 
-        val platform = platformService.getPlatformEntityByIdOrThrow(platformId)
-        val holdings = cryptoHoldingRepository.findAllByPlatform(platform).filter { it.holding > BigDecimal.ZERO }
+        validateCatalogRequest(platformId, includeTracked)
 
-        if (holdings.isEmpty()) {
-            return CryptoTransactionHoldings(emptyList(), emptyList())
+        val coinMarketCapIdsByCoinGeckoId = collectCoinMarketCapIds(platformId, includeTracked)
+
+        if (coinMarketCapIdsByCoinGeckoId.isEmpty()) {
+            return emptyList()
         }
 
-        val cryptosById = cryptoService.retrieveAllByIds(holdings.mapTo(mutableSetOf()) { it.coinGeckoId })
+        val coinMarketCapIdByCoinGeckoId = resolveCoinMarketCapIdsByCoinGeckoId(
+            coinMarketCapIdsByCoinGeckoId,
+            collectionDescription = catalogType,
+        )
+
+        val cryptosByCoinGeckoId = cryptoService
+            .retrieveAllByIds(coinMarketCapIdByCoinGeckoId.keys)
             .associateBy { it.coingeckoId }
-        val sellableHoldings = mutableListOf<CryptoTransactionHolding>()
-        val stablecoinHoldings = mutableListOf<CryptoTransactionHolding>()
 
-        holdings.forEach { holding ->
-            val crypto = cryptosById[holding.coinGeckoId]
+        return toCryptoCatalogEntries(coinMarketCapIdByCoinGeckoId, cryptosByCoinGeckoId, stablecoinsOnly)
+            .sortedWith(
+                compareBy<CryptoCatalogCryptoResponse> { it.name?.lowercase() ?: it.coinGeckoId.lowercase() }
+                    .thenBy(CryptoCatalogCryptoResponse::coinGeckoId)
+            )
+    }
 
-            if (crypto == null) {
-                log.warn {
-                    "Crypto with coingeckoId=${holding.coinGeckoId} and coinMarketCapId=${holding.coinMarketCapId} " +
-                            "not found in ld-crypto-service; excluding holding from platform=${platform.name}"
-                }
-            } else {
-                val transactionHolding = CryptoTransactionHolding(
-                    coinGeckoId = holding.coinGeckoId,
-                    coinMarketCapId = holding.coinMarketCapId,
-                    name = crypto.name,
-                    ticker = crypto.symbol,
-                    holding = holding.holding,
-                    image = crypto.image,
-                )
+    private fun validateCatalogRequest(platformId: UUID?, includeTracked: Boolean) {
+        if (platformId != null && includeTracked) {
+            throw ResponseStatusException(
+                HttpStatus.BAD_REQUEST,
+                "includeTracked cannot be used together with platformId"
+            )
+        }
+    }
 
-                if (crypto.stablecoin) {
-                    stablecoinHoldings += transactionHolding
-                } else {
-                    sellableHoldings += transactionHolding
-                }
+    private fun collectCoinMarketCapIds(
+        platformId: UUID?,
+        includeTracked: Boolean,
+    ): Map<String, Set<Long>> {
+        val coinMarketCapIdsByCoinGeckoId = linkedMapOf<String, MutableSet<Long>>()
+        retrieveHoldings(platformId)
+            .filter { it.holding > BigDecimal.ZERO }
+            .groupBy(CryptoHoldingEntity::coinGeckoId)
+            .forEach { [coinGeckoId, matchingHoldings] ->
+                coinMarketCapIdsByCoinGeckoId.getOrPut(coinGeckoId) { mutableSetOf() }
+                    .addAll(matchingHoldings.map(CryptoHoldingEntity::coinMarketCapId))
             }
+
+        if (includeTracked) {
+            addTrackedCryptos(coinMarketCapIdsByCoinGeckoId)
         }
 
-        return CryptoTransactionHoldings(sellableHoldings, stablecoinHoldings)
+        return coinMarketCapIdsByCoinGeckoId
+    }
+
+    private fun retrieveHoldings(platformId: UUID?): List<CryptoHoldingEntity> =
+        if (platformId == null) {
+            cryptoHoldingRepository.findAll()
+        } else {
+            val platform = platformService.getPlatformEntityByIdOrThrow(platformId)
+            cryptoHoldingRepository.findAllByPlatform(platform)
+        }
+
+    private fun addTrackedCryptos(coinMarketCapIdsByCoinGeckoId: MutableMap<String, MutableSet<Long>>) {
+        cryptoGoalRepository.findAll().forEach { goal ->
+            coinMarketCapIdsByCoinGeckoId.getOrPut(goal.coinGeckoId) { mutableSetOf() }
+                .add(goal.coinMarketCapId)
+        }
+        cryptoPriceTargetRepository.findAll().forEach { priceTarget ->
+            coinMarketCapIdsByCoinGeckoId.getOrPut(priceTarget.coinGeckoId) { mutableSetOf() }
+                .add(priceTarget.coinMarketCapId)
+        }
+    }
+
+    private fun resolveCoinMarketCapIdsByCoinGeckoId(
+        coinMarketCapIdsByCoinGeckoId: Map<String, Set<Long>>,
+        collectionDescription: String,
+    ): Map<String, Long> =
+        coinMarketCapIdsByCoinGeckoId.mapValues { [coinGeckoId, coinMarketCapIds] ->
+            if (coinMarketCapIds.size != 1) {
+                val sortedCoinMarketCapIds = coinMarketCapIds.sorted()
+                log.error {
+                    "Conflicting CoinMarketCap IDs $sortedCoinMarketCapIds found for " +
+                            "coingeckoId=$coinGeckoId in $collectionDescription"
+                }
+                throw ResponseStatusException(
+                    HttpStatus.INTERNAL_SERVER_ERROR,
+                    "Conflicting CoinMarketCap IDs for crypto with CoinGecko ID '$coinGeckoId'",
+                )
+            }
+
+            coinMarketCapIds.single()
+        }
+
+    private fun toCryptoCatalogEntries(
+        coinMarketCapIdByCoinGeckoId: Map<String, Long>,
+        cryptosByCoinGeckoId: Map<String, CryptoResponse>,
+        stablecoinsOnly: Boolean,
+    ): List<CryptoCatalogCryptoResponse> =
+        coinMarketCapIdByCoinGeckoId.mapNotNull { [coinGeckoId, coinMarketCapId] ->
+            val crypto = cryptosByCoinGeckoId[coinGeckoId]
+            if (crypto == null) {
+                logMissingCryptoMetadata(coinGeckoId, stablecoinsOnly)
+            }
+
+            if (stablecoinsOnly && crypto?.stablecoin != true) {
+                return@mapNotNull null
+            }
+
+            CryptoCatalogCryptoResponse(
+                coinGeckoId = coinGeckoId,
+                coinMarketCapId = coinMarketCapId,
+                name = crypto?.name,
+                ticker = crypto?.symbol,
+                image = crypto?.image,
+            )
+        }
+
+    private fun logMissingCryptoMetadata(coinGeckoId: String, stablecoinsOnly: Boolean) {
+        log.warn {
+            "Crypto with coingeckoId=$coinGeckoId was not found in ld-crypto-service; " +
+                if (stablecoinsOnly) {
+                    "excluding it from stablecoin catalog because its stablecoin status is unknown"
+                } else {
+                    "including it with unavailable metadata in crypto catalog"
+                }
+        }
     }
 }

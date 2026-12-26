@@ -370,6 +370,96 @@ class CryptoHoldingServiceTest {
     }
 
     @Test
+    fun `should return distinct positive stablecoin holdings and omit non-stablecoins and unknown metadata`() {
+        every {
+            cryptoHoldingRepositoryMock.findAll()
+        } returns listOf(
+            holding("tether", 825L, "100"),
+            holding("tether", 825L, "50", secondPlatform),
+            holding("usd-coin", 3408L, "25"),
+            holding("bitcoin", 1L, "0.5"),
+            holding("cardano", 2010L, "0"),
+        )
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("tether", "usd-coin", "bitcoin"))
+        } returns listOf(
+            cryptoResponse(
+                stablecoin = true,
+                coingeckoId = "tether",
+                name = "Tether",
+                symbol = "USDT",
+                image = "https://example.com/tether.png",
+            ),
+            cryptoResponse(
+                stablecoin = false,
+                coingeckoId = "bitcoin",
+                name = "Bitcoin",
+                symbol = "BTC",
+            ),
+        )
+
+        val result = cryptoHoldingService.getStablecoinCatalog()
+
+        assertThat(result).isEqualTo(
+            CryptoCatalogResponse(
+                cryptos = listOf(
+                    CryptoCatalogCryptoResponse(
+                        coinGeckoId = "tether",
+                        coinMarketCapId = 825L,
+                        name = "Tether",
+                        ticker = "USDT",
+                        image = "https://example.com/tether.png",
+                    ),
+                ),
+            ),
+        )
+        verify(exactly = 1) { cryptoHoldingRepositoryMock.findAll() }
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("tether", "usd-coin", "bitcoin")) }
+    }
+
+    @Test
+    fun `should restrict stablecoin catalog to the requested platform`() {
+        every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
+        every {
+            cryptoHoldingRepositoryMock.findAllByPlatform(platform)
+        } returns listOf(
+            holding("tether", 825L, "100"),
+            holding("bitcoin", 1L, "0.5"),
+            holding("usd-coin", 3408L, "0"),
+        )
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("tether", "bitcoin"))
+        } returns listOf(
+            cryptoResponse(stablecoin = true),
+            cryptoResponse(stablecoin = false, coingeckoId = "bitcoin", name = "Bitcoin", symbol = "BTC"),
+        )
+
+        val result = cryptoHoldingService.getStablecoinCatalog(platformId)
+
+        assertThat(result.cryptos)
+            .containsExactly(CryptoCatalogCryptoResponse("tether", 825L, "Tether", "USDT", null))
+        verify(exactly = 1) { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) }
+        verify(exactly = 1) { cryptoHoldingRepositoryMock.findAllByPlatform(platform) }
+        verify(exactly = 0) { cryptoHoldingRepositoryMock.findAll() }
+        verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("tether", "bitcoin")) }
+    }
+
+    @Test
+    fun `should return an empty stablecoin catalog without requesting metadata when no positive holdings exist`() {
+        every {
+            cryptoHoldingRepositoryMock.findAll()
+        } returns listOf(
+            holding("tether", 825L, "0"),
+            holding("usd-coin", 3408L, "-1"),
+        )
+
+        assertThat(cryptoHoldingService.getStablecoinCatalog())
+            .isEqualTo(CryptoCatalogResponse(cryptos = emptyList()))
+
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
+    }
+
+    @Test
     fun `should return positive holdings grouped by stablecoin type in one batch lookup`() {
         every { platformServiceMock.getPlatformEntityByIdOrThrow(platformId) } returns platform
         every {

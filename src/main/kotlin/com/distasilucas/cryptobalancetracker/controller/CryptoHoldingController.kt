@@ -46,6 +46,12 @@ class CryptoHoldingController(
     ): ResponseEntity<CryptoCatalogResponse> =
         ResponseEntity.ok(cryptoHoldingService.getCryptoCatalog(platformId, includeTracked))
 
+    @GetMapping("/stablecoins")
+    override fun getStablecoinCatalog(
+        @RequestParam("platformId", required = false) platformId: UUID?,
+    ): ResponseEntity<CryptoCatalogResponse> =
+        ResponseEntity.ok(cryptoHoldingService.getStablecoinCatalog(platformId))
+
     @GetMapping("/transaction-holdings")
     override fun getTransactionHoldings(
         @RequestParam("platformId") platformId: UUID,
