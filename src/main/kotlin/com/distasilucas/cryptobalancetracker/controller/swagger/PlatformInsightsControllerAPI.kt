@@ -408,12 +408,15 @@ interface PlatformInsightsControllerAPI {
     @Operation(
         summary = "Retrieve platform balance and crypto allocation insights",
         description = """
-            Returns the platform's total USD balance and every positive crypto holding, ordered by exact USD balance
+            Returns the platform's total USD and BTC balances and every positive crypto holding, ordered by exact USD balance
             descending, allocation percentage descending, then crypto name and CoinGecko ID. The cryptos array contains every entry for table use.
             topCryptosLimit identifies how many leading cryptos to show individually in a chart; append others when
             it is non-null. Others aggregates all remaining cryptos and includes their count, USD balance, and
             allocation percentage. It is null when there are 10 or fewer cryptos.
             Decimal quantities and balances are returned as strings to preserve precision.
+            The BTC total sums holdings with a positive BTC price and is rounded to 8 decimal places. If only some
+            holdings have a positive BTC price, the BTC total is partial; it is null when none do and zero when the
+            platform has no positive holdings. BTC valuation is independent of the USD valuation metadata.
             Cryptos with unavailable prices remain in the full cryptos list with null monetary values and
             valuationStatus UNAVAILABLE. They are excluded from the portfolio total, allocations, and Others
             aggregate. The response-level valuation object reports the number of unpriced crypto IDs.
@@ -437,7 +440,8 @@ interface PlatformInsightsControllerAPI {
                         "type": "CEX"
                       },
                       "balances": {
-                        "usd": "10000"
+                        "usd": "10000",
+                        "btc": "0.25"
                       },
                       "topCryptosLimit": 10,
                       "cryptos": [
@@ -480,7 +484,8 @@ interface PlatformInsightsControllerAPI {
                             "type": "CEX"
                           },
                           "balances": {
-                            "usd": "0"
+                            "usd": "0",
+                            "btc": "0"
                           },
                           "topCryptosLimit": 10,
                           "cryptos": [],
@@ -498,7 +503,8 @@ interface PlatformInsightsControllerAPI {
                         "type": "CEX"
                       },
                       "balances": {
-                        "usd": "7000"
+                        "usd": "7000",
+                        "btc": "0.175"
                       },
                       "valuation": {
                         "complete": false,

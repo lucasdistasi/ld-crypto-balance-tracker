@@ -9,6 +9,7 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformDistribution
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsTotalBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
 import com.distasilucas.cryptobalancetracker.service.PlatformInsightsService
 import com.ninjasquad.springmockk.MockkBean
@@ -197,7 +198,10 @@ class PlatformInsightsControllerMvcTest {
         val platformId = UUID.fromString(PLATFORM_ID)
         val response = PlatformInsightsResponse(
             platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
-            balances = PlatformInsightsBalanceResponse(BigDecimal("7000")),
+            balances = PlatformInsightsTotalBalanceResponse(
+                usd = BigDecimal("7000"),
+                btc = BigDecimal("0.2"),
+            ),
             topCryptosLimit = 10,
             cryptos = listOf(
                 PlatformCryptoInsightResponse(
@@ -221,7 +225,8 @@ class PlatformInsightsControllerMvcTest {
                 "type": "CEX"
               },
               "balances": {
-                "usd": "7000"
+                "usd": "7000",
+                "btc": "0.2"
               },
               "topCryptosLimit": 10,
               "cryptos": [
@@ -259,7 +264,10 @@ class PlatformInsightsControllerMvcTest {
         val platformId = UUID.fromString(PLATFORM_ID)
         val response = PlatformInsightsResponse(
             platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
-            balances = PlatformInsightsBalanceResponse(BigDecimal.ZERO),
+            balances = PlatformInsightsTotalBalanceResponse(
+                usd = BigDecimal.ZERO,
+                btc = BigDecimal.ZERO,
+            ),
             topCryptosLimit = 10,
             cryptos = emptyList(),
             others = null,
@@ -272,7 +280,8 @@ class PlatformInsightsControllerMvcTest {
                 "type": "CEX"
               },
               "balances": {
-                "usd": "0"
+                "usd": "0",
+                "btc": "0"
               },
               "topCryptosLimit": 10,
               "cryptos": [],
@@ -287,6 +296,44 @@ class PlatformInsightsControllerMvcTest {
             content {
                 json(expectedJson, JsonCompareMode.STRICT)
             }
+        }
+
+        verify(exactly = 1) { platformInsightsServiceMock.retrievePlatformInsights(platformId) }
+    }
+
+    @Test
+    fun `should return null BTC balance when no BTC prices are available`() {
+        val platformId = UUID.fromString(PLATFORM_ID)
+        val response = PlatformInsightsResponse(
+            platformInfo = PlatformInsightsInfoResponse(platformId, "BINANCE", "CEX"),
+            balances = PlatformInsightsTotalBalanceResponse(
+                usd = BigDecimal("100"),
+                btc = null,
+            ),
+            cryptos = emptyList(),
+        )
+        val expectedJson = """
+            {
+              "platformInfo": {
+                "id": "$PLATFORM_ID",
+                "name": "BINANCE",
+                "type": "CEX"
+              },
+              "balances": {
+                "usd": "100",
+                "btc": null
+              },
+              "topCryptosLimit": 10,
+              "cryptos": [],
+              "others": null
+            }
+        """
+
+        every { platformInsightsServiceMock.retrievePlatformInsights(platformId) } returns response
+
+        mockMvc.get(PLATFORM_INSIGHTS_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
         }
 
         verify(exactly = 1) { platformInsightsServiceMock.retrievePlatformInsights(platformId) }

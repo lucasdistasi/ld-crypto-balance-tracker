@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformDistribution
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.PlatformInsightsTotalBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
 import com.distasilucas.cryptobalancetracker.service.PlatformInsightsService
 import io.mockk.every
@@ -61,7 +62,10 @@ class PlatformInsightsControllerTest {
                 name = "BINANCE",
                 type = "CEX",
             ),
-            balances = PlatformInsightsBalanceResponse(usd = BigDecimal("25000")),
+            balances = PlatformInsightsTotalBalanceResponse(
+                usd = BigDecimal("25000"),
+                btc = BigDecimal("0.5"),
+            ),
             cryptos = emptyList(),
         )
 
