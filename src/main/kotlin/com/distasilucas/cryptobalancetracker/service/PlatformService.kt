@@ -7,6 +7,9 @@ import com.distasilucas.cryptobalancetracker.constants.PLATFORM_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_BALANCE_INSIGHTS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORMS_CACHE
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.mapper.toModel
+import com.distasilucas.cryptobalancetracker.model.Platform
+import com.distasilucas.cryptobalancetracker.model.PlatformManagement
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
@@ -33,7 +36,7 @@ class PlatformService(
             CacheEvict(cacheNames = [PLATFORMS_BALANCE_INSIGHTS_CACHE], allEntries = true),
         ],
     )
-    fun savePlatform(command: PlatformCommand): PlatformEntity {
+    fun savePlatform(command: PlatformCommand): PlatformManagement {
         log.debug { "Saving platform $command" }
 
         val name = command.name
@@ -43,10 +46,10 @@ class PlatformService(
             throw ResponseStatusException(HttpStatus.CONFLICT, "Platform with name '${platform.name}' already exists")
         }
 
-        val platformEntity = platformRepository.save(PlatformEntity(name, command.type.name))
-        log.debug { "Platform with name '${platformEntity.name}' saved successfully" }
+        val savedPlatform = platformRepository.save(PlatformEntity(name, command.type.name)).toModel()
+        log.debug { "Platform with name '${savedPlatform.name}' saved successfully" }
 
-        return platformEntity
+        return toManagement(savedPlatform, hasAssociatedHoldings = false)
     }
 
     @Cacheable(cacheNames = [PLATFORMS_CACHE], sync = true)
@@ -55,19 +58,35 @@ class PlatformService(
         return platformRepository.findAll()
     }
 
-    fun hasAssociatedHoldings(platformId: UUID): Boolean = platformRepository.hasAssociatedHoldings(platformId)
-
-    fun findPlatformIdsWithAssociatedHoldings(platformIds: Collection<UUID>): Set<UUID> {
-        if (platformIds.isEmpty()) return emptySet()
-        return platformRepository.findPlatformIdsWithAssociatedHoldings(platformIds)
-    }
-
     @Cacheable(cacheNames = [PLATFORM_BY_ID_CACHE], key = "#id.toString()", sync = true)
     fun getPlatformEntityByIdOrThrow(id: UUID): PlatformEntity {
         log.debug { "Retrieving platform with id $id" }
 
-        return platformRepository.findById(id)
-            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $id not found") }
+        return findPlatformEntityOrThrow(id)
+    }
+
+    fun getPlatformForManagementOrThrow(id: UUID): PlatformManagement {
+        log.debug { "Retrieving platform management details with id $id" }
+
+        val platform = findPlatformEntityOrThrow(id)
+        val hasAssociatedHoldings = platformRepository.hasAssociatedHoldings(id)
+
+        return toManagement(platform.toModel(), hasAssociatedHoldings)
+    }
+
+    fun getAllPlatformsForManagement(): List<PlatformManagement> {
+        log.debug { "Retrieving all platforms for management" }
+
+        val platforms = platformRepository.findAll().map(PlatformEntity::toModel)
+        if (platforms.isEmpty()) return emptyList()
+
+        val platformIdsWithHoldings = platformRepository.findPlatformIdsWithAssociatedHoldings(
+            platforms.map(Platform::id),
+        )
+
+        return platforms.map { platform ->
+            toManagement(platform, platform.id in platformIdsWithHoldings)
+        }
     }
 
     @Transactional
@@ -97,7 +116,7 @@ class PlatformService(
         ]
     )
     @Transactional
-    fun updatePlatform(id: UUID, command: PlatformCommand): PlatformEntity {
+    fun updatePlatform(id: UUID, command: PlatformCommand): PlatformManagement {
         log.debug { "Updating platform with id $id" }
 
         val platform = platformRepository.findByIdForUpdate(id)
@@ -116,7 +135,7 @@ class PlatformService(
 
         if (normalizedName == platform.name && type == platform.type) {
             log.debug { "Platform with id $id already has the requested values" }
-            return platform
+            return toManagement(platform.toModel(), hasAssociatedHoldings = false)
         }
 
         if (normalizedName != platform.name) {
@@ -132,10 +151,10 @@ class PlatformService(
         platform.name = normalizedName
         platform.type = type
 
-        val updatedPlatform = platformRepository.save(platform)
+        val updatedPlatform = platformRepository.save(platform).toModel()
         log.debug { "Updated platform with id $id" }
 
-        return updatedPlatform
+        return toManagement(updatedPlatform, hasAssociatedHoldings = false)
     }
 
     @Caching(
@@ -168,4 +187,17 @@ class PlatformService(
         platformRepository.delete(platform)
         log.debug { "Deleted platform with id $id" }
     }
+
+    private fun toManagement(platform: Platform, hasAssociatedHoldings: Boolean): PlatformManagement {
+        val canManage = !hasAssociatedHoldings
+        return PlatformManagement(
+            platform = platform,
+            canEdit = canManage,
+            canDelete = canManage,
+        )
+    }
+
+    private fun findPlatformEntityOrThrow(id: UUID): PlatformEntity =
+        platformRepository.findById(id)
+            .orElseThrow { ResponseStatusException(HttpStatus.NOT_FOUND, "Platform with id $id not found") }
 }

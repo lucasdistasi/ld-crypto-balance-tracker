@@ -1,6 +1,8 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
+import com.distasilucas.cryptobalancetracker.model.Platform
+import com.distasilucas.cryptobalancetracker.model.PlatformManagement
 import com.distasilucas.cryptobalancetracker.model.PlatformType
 import com.distasilucas.cryptobalancetracker.model.command.PlatformCommand
 import com.distasilucas.cryptobalancetracker.repository.PlatformRepository
@@ -43,7 +45,7 @@ class PlatformServiceTest {
     @Test
     fun `should save platform when it does not exist`() {
         val command = PlatformCommand("BINANCE", PlatformType.CEX)
-        val platformEntity = PlatformEntity("BINANCE", "CEX")
+        val platformEntity = PlatformEntity(platformId, "BINANCE", "CEX")
         val entitySlot = slot<PlatformEntity>()
 
         every { platformRepositoryMock.findByNameIgnoreCase("BINANCE") } returns null
@@ -51,8 +53,9 @@ class PlatformServiceTest {
 
         val result = platformService.savePlatform(command)
 
-        assertThat(result.name).isEqualTo("BINANCE")
-        assertThat(result.type).isEqualTo("CEX")
+        assertThat(result.platform).isEqualTo(Platform(platformId, "BINANCE", PlatformType.CEX))
+        assertThat(result.canEdit).isTrue()
+        assertThat(result.canDelete).isTrue()
         assertThat(entitySlot.captured.name).isEqualTo("BINANCE")
         assertThat(entitySlot.captured.type).isEqualTo("CEX")
         verify(exactly = 1) { platformRepositoryMock.save(entitySlot.captured) }
@@ -93,6 +96,28 @@ class PlatformServiceTest {
 
         assertThat(exception.statusCode).isEqualTo(HttpStatus.NOT_FOUND)
         assertThat(exception.reason).isEqualTo("Platform with id $platformId not found")
+    }
+
+    @Test
+    fun `should return management details with actions disabled when platform has holdings`() {
+        val platform = PlatformEntity(platformId, "BINANCE", "CEX")
+
+        every { platformRepositoryMock.findById(platformId) } returns Optional.of(platform)
+        every { platformRepositoryMock.hasAssociatedHoldings(platformId) } returns true
+
+        val result = platformService.getPlatformForManagementOrThrow(platformId)
+
+        assertThat(result).isEqualTo(
+            PlatformManagement(
+                Platform(platformId, "BINANCE", PlatformType.CEX),
+                canEdit = false,
+                canDelete = false,
+            ),
+        )
+        verifySequence {
+            platformRepositoryMock.findById(platformId)
+            platformRepositoryMock.hasAssociatedHoldings(platformId)
+        }
     }
 
     @Test
@@ -167,7 +192,9 @@ class PlatformServiceTest {
 
         val result = platformService.updatePlatform(platformId, command)
 
-        assertThat(result).isSameAs(platform)
+        assertThat(result.platform).isEqualTo(Platform(platformId, "COINBASE", PlatformType.DEX))
+        assertThat(result.canEdit).isTrue()
+        assertThat(result.canDelete).isTrue()
         assertThat(savedPlatformSlot.captured.name).isEqualTo("COINBASE")
         assertThat(savedPlatformSlot.captured.type).isEqualTo("DEX")
         verifySequence {
@@ -189,8 +216,7 @@ class PlatformServiceTest {
 
         val result = platformService.updatePlatform(platformId, command)
 
-        assertThat(result.name).isEqualTo("BINANCE")
-        assertThat(result.type).isEqualTo("DEX")
+        assertThat(result.platform).isEqualTo(Platform(platformId, "BINANCE", PlatformType.DEX))
         verifySequence {
             platformRepositoryMock.findByIdForUpdate(platformId)
             platformRepositoryMock.hasAssociatedHoldings(platformId)
@@ -208,7 +234,9 @@ class PlatformServiceTest {
 
         val result = platformService.updatePlatform(platformId, command)
 
-        assertThat(result).isSameAs(platform)
+        assertThat(result.platform).isEqualTo(Platform(platformId, "BINANCE", PlatformType.CEX))
+        assertThat(result.canEdit).isTrue()
+        assertThat(result.canDelete).isTrue()
         verifySequence {
             platformRepositoryMock.findByIdForUpdate(platformId)
             platformRepositoryMock.hasAssociatedHoldings(platformId)

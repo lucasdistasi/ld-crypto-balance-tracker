@@ -1,8 +1,8 @@
 package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.controller.swagger.PlatformControllerAPI
-import com.distasilucas.cryptobalancetracker.entity.PlatformEntity
 import com.distasilucas.cryptobalancetracker.mapper.toCommand
+import com.distasilucas.cryptobalancetracker.mapper.toResponse
 import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.model.response.PlatformResponse
 import com.distasilucas.cryptobalancetracker.service.PlatformService
@@ -29,24 +29,18 @@ class PlatformController(
 
     @GetMapping("/{id}")
     override fun getPlatformById(@PathVariable id: UUID): ResponseEntity<PlatformResponse> {
-        val platform = platformService.getPlatformEntityByIdOrThrow(id)
-        val response = platform.toResponse(!platformService.hasAssociatedHoldings(id))
-
-        return ResponseEntity.ok(response)
+        val management = platformService.getPlatformForManagementOrThrow(id)
+        return ResponseEntity.ok(management.toResponse())
     }
 
     @GetMapping
     override fun getAllPlatforms(): ResponseEntity<List<PlatformResponse>> {
-        val platforms = platformService.getAllPlatforms()
+        val platforms = platformService.getAllPlatformsForManagement()
 
         return if (platforms.isEmpty()) {
             ResponseEntity.noContent().build()
         } else {
-            val platformIds = platforms.mapNotNull { it.id }
-            val platformIdsWithHoldings = platformService.findPlatformIdsWithAssociatedHoldings(platformIds)
-            val response = platforms.map { platform ->
-                platform.toResponse(platform.id?.let { it !in platformIdsWithHoldings } ?: false)
-            }
+            val response = platforms.map { it.toResponse() }
             ResponseEntity.ok(response)
         }
     }
@@ -55,10 +49,8 @@ class PlatformController(
     override fun savePlatform(
         @Valid @RequestBody platformRequest: PlatformRequest
     ): ResponseEntity<PlatformResponse> {
-        val platform = platformService.savePlatform(platformRequest.toCommand())
-        val response = platform.toResponse(!platformService.hasAssociatedHoldings(platform.id!!))
-
-        return ResponseEntity.status(HttpStatus.CREATED).body(response)
+        val management = platformService.savePlatform(platformRequest.toCommand())
+        return ResponseEntity.status(HttpStatus.CREATED).body(management.toResponse())
     }
 
     @PutMapping("/{id}")
@@ -66,10 +58,8 @@ class PlatformController(
         @PathVariable id: UUID,
         @Valid @RequestBody platformRequest: PlatformRequest
     ): ResponseEntity<PlatformResponse> {
-        val platform = platformService.updatePlatform(id, platformRequest.toCommand())
-        val response = platform.toResponse(!platformService.hasAssociatedHoldings(platform.id!!))
-
-        return ResponseEntity.ok(response)
+        val management = platformService.updatePlatform(id, platformRequest.toCommand())
+        return ResponseEntity.ok(management.toResponse())
     }
 
     @DeleteMapping("/{id}")
@@ -78,12 +68,4 @@ class PlatformController(
 
         return ResponseEntity.noContent().build()
     }
-
-    private fun PlatformEntity.toResponse(canEditAndDelete: Boolean) = PlatformResponse(
-        id = id!!,
-        name = name,
-        type = type,
-        canEdit = canEditAndDelete,
-        canDelete = canEditAndDelete,
-    )
 }

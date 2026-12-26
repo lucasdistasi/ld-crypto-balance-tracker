@@ -56,12 +56,13 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
     }
 
     @Test
-    fun `should return fresh associated platform IDs when platform list is cached`() {
+    fun `should calculate fresh management capabilities when platform list is cached`() {
         val platform = platformRepository.save(PlatformEntity("BINANCE", "CEX"))
-        val platformId = checkNotNull(platform.id)
 
         platformService.getAllPlatforms()
-        assertThat(platformService.findPlatformIdsWithAssociatedHoldings(listOf(platformId))).isEmpty()
+        val managementBeforeHolding = platformService.getAllPlatformsForManagement().single()
+        assertThat(managementBeforeHolding.canEdit).isTrue()
+        assertThat(managementBeforeHolding.canDelete).isTrue()
 
         val holding = cryptoHoldingRepository.save(
             CryptoHoldingEntity(
@@ -72,22 +73,25 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
             )
         )
 
-        assertThat(platformService.findPlatformIdsWithAssociatedHoldings(listOf(platformId)))
-            .containsExactly(platformId)
-        assertThat(platformService.hasAssociatedHoldings(platformId)).isTrue()
+        val managementWithHolding = platformService.getAllPlatformsForManagement().single()
+        assertThat(managementWithHolding.canEdit).isFalse()
+        assertThat(managementWithHolding.canDelete).isFalse()
 
         cryptoHoldingRepository.delete(holding)
 
-        assertThat(platformService.findPlatformIdsWithAssociatedHoldings(listOf(platformId))).isEmpty()
-        assertThat(platformService.hasAssociatedHoldings(platformId)).isFalse()
+        val managementAfterHolding = platformService.getAllPlatformsForManagement().single()
+        assertThat(managementAfterHolding.canEdit).isTrue()
+        assertThat(managementAfterHolding.canDelete).isTrue()
     }
 
     @Test
     fun `should save platform when it does not exist`() {
         val result = platformService.savePlatform(PlatformCommand("Binance", PlatformType.CEX))
 
-        assertThat(result.name).isEqualTo("BINANCE")
-        assertThat(result.type).isEqualTo("CEX")
+        assertThat(result.platform.name).isEqualTo("BINANCE")
+        assertThat(result.platform.type).isEqualTo(PlatformType.CEX)
+        assertThat(result.canEdit).isTrue()
+        assertThat(result.canDelete).isTrue()
         assertThat(platformRepository.count()).isEqualTo(1)
         assertThat(platformRepository.findByNameIgnoreCase("Binance")?.type).isEqualTo("CEX")
     }
@@ -120,8 +124,10 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
 
         val result = platformService.savePlatform(PlatformCommand("Coinbase", PlatformType.CEX))
 
-        assertThat(result.name).isEqualTo("COINBASE")
-        assertThat(result.type).isEqualTo("CEX")
+        assertThat(result.platform.name).isEqualTo("COINBASE")
+        assertThat(result.platform.type).isEqualTo(PlatformType.CEX)
+        assertThat(result.canEdit).isTrue()
+        assertThat(result.canDelete).isTrue()
         assertThat(platformRepository.count()).isEqualTo(2)
     }
 
@@ -192,9 +198,11 @@ class PlatformServiceIntegrationTest : AbstractIntegrationTest() {
             PlatformCommand("Coinbase", PlatformType.DEX)
         )
 
-        assertThat(result.id).isEqualTo(platform.id)
-        assertThat(result.name).isEqualTo("COINBASE")
-        assertThat(result.type).isEqualTo("DEX")
+        assertThat(result.platform.id).isEqualTo(platform.id)
+        assertThat(result.platform.name).isEqualTo("COINBASE")
+        assertThat(result.platform.type).isEqualTo(PlatformType.DEX)
+        assertThat(result.canEdit).isTrue()
+        assertThat(result.canDelete).isTrue()
 
         val platformEntity = platformRepository.findById(platform.id!!).get()
         assertThat(platformEntity.name).isEqualTo("COINBASE")
