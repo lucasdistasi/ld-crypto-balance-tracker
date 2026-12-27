@@ -671,16 +671,17 @@ interface CryptoInsightsControllerAPI {
     @Operation(
         summary = "Retrieve crypto balance and platform allocation insights",
         description = """
-            Returns the total quantity and USD balance for a crypto, with per-platform quantities,
-            USD balances, holding IDs, and allocation percentages. Each platform row represents exactly one positive
+            Returns the total quantity and USD/BTC balances for a crypto, with per-platform quantities,
+            USD/BTC balances, holding IDs, and allocation percentages. Each platform row represents exactly one positive
             holding; use its holdingId as the source ID when creating a transfer. The platforms array contains every positive platform allocation
             for table use. topPlatformsLimit identifies how many leading platforms to show individually in a chart;
             append others when it is non-null. Others aggregates all remaining platforms and includes their count,
-            total quantity, USD balance, and allocation percentage. It is null when there are 10 or fewer platforms.
+            total quantity, USD/BTC balances, and allocation percentage. It is null when there are 10 or fewer platforms.
             Decimal quantities and balances are returned as strings to preserve precision.
             If the crypto has missing metadata or an invalid price, the known quantity and platform quantities are
-            still returned; uncomputable monetary fields are null. The response includes optional partial-valuation
-            metadata and logs a WARN. When the crypto is valued, those markers are omitted.
+            still returned; uncomputable monetary fields are null. Bitcoin's BTC balance equals its quantity.
+            The response includes optional partial-valuation metadata and logs a WARN when USD valuation is unavailable.
+            When the crypto is valued in USD, those markers are omitted.
         """,
     )
     @ApiResponse(
@@ -706,7 +707,8 @@ interface CryptoInsightsControllerAPI {
                       },
                       "quantity": "2.5",
                       "balances": {
-                        "usd": "8750"
+                        "usd": "8750",
+                        "btc": "0.21875"
                       },
                       "topPlatformsLimit": 10,
                       "platforms": [
@@ -716,7 +718,8 @@ interface CryptoInsightsControllerAPI {
                           "platformName": "BINANCE",
                           "quantity": "1.75",
                           "balances": {
-                            "usd": "6125"
+                            "usd": "6125",
+                            "btc": "0.153125"
                           },
                           "allocationPercentage": 70
                         },
@@ -726,7 +729,8 @@ interface CryptoInsightsControllerAPI {
                           "platformName": "COLD WALLET",
                           "quantity": "0.75",
                           "balances": {
-                            "usd": "2625"
+                            "usd": "2625",
+                            "btc": "0.065625"
                           },
                           "allocationPercentage": 30
                         }
@@ -752,7 +756,8 @@ interface CryptoInsightsControllerAPI {
                       },
                       "quantity": "5",
                       "balances": {
-                        "usd": null
+                        "usd": null,
+                        "btc": null
                       },
                       "valuation": {
                         "complete": false,
@@ -766,7 +771,8 @@ interface CryptoInsightsControllerAPI {
                           "platformName": "BINANCE",
                           "quantity": "5",
                           "balances": {
-                            "usd": null
+                            "usd": null,
+                            "btc": null
                           },
                           "allocationPercentage": null
                         }

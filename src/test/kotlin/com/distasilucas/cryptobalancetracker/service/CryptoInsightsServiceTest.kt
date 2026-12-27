@@ -24,6 +24,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoHistoricalSumm
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsDetailedBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
@@ -675,7 +676,10 @@ class CryptoInsightsServiceTest {
                     price = CryptoInsightsPriceResponse(BigDecimal("3500.125"), BigDecimal("0.08750313")),
                 ),
                 quantity = BigDecimal("2.50"),
-                balances = CryptoInsightsBalanceResponse(BigDecimal("8750.31250")),
+                balances = CryptoInsightsDetailedBalanceResponse(
+                    usd = BigDecimal("8750.31250"),
+                    btc = BigDecimal("0.21875783"),
+                ),
                 topPlatformsLimit = 10,
                 platforms = listOf(
                     CryptoPlatformInsightResponse(
@@ -683,7 +687,10 @@ class CryptoInsightsServiceTest {
                         holdingId = binanceHoldingId,
                         platformName = "BINANCE",
                         quantity = BigDecimal("1.75"),
-                        balances = CryptoInsightsBalanceResponse(BigDecimal("6125.21875")),
+                        balances = CryptoInsightsDetailedBalanceResponse(
+                            usd = BigDecimal("6125.21875"),
+                            btc = BigDecimal("0.15313048"),
+                        ),
                         allocationPercentage = 70.0,
                     ),
                     CryptoPlatformInsightResponse(
@@ -691,7 +698,10 @@ class CryptoInsightsServiceTest {
                         holdingId = coldWalletHoldingId,
                         platformName = "COLD WALLET",
                         quantity = BigDecimal("0.75"),
-                        balances = CryptoInsightsBalanceResponse(BigDecimal("2625.09375")),
+                        balances = CryptoInsightsDetailedBalanceResponse(
+                            usd = BigDecimal("2625.09375"),
+                            btc = BigDecimal("0.06562735"),
+                        ),
                         allocationPercentage = 30.0,
                     ),
                 ),
@@ -703,7 +713,7 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
-    fun `should pass through BTC unit price without calculating BTC balances`() {
+    fun `should calculate crypto BTC balances from the BTC unit price`() {
         every {
             cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns listOf(holding("ethereum", 1027, "1", platform))
@@ -716,11 +726,14 @@ class CryptoInsightsServiceTest {
         assertThat(result.cryptoInfo.price.usd).isEqualByComparingTo("1500")
         assertThat(result.cryptoInfo.price.btc).isEqualByComparingTo("0.0375")
         assertThat(result.balances.usd).isEqualByComparingTo("1500")
+        assertThat(result.balances.btc).isEqualByComparingTo("0.0375")
+        assertThat(result.platforms.single().balances.btc).isEqualByComparingTo("0.0375")
     }
 
     @Test
     fun `should preserve crypto quantities and full precision for calculated USD values`() {
         val holdingId = UUID.fromString("523e4567-e89b-12d3-a456-426614174000")
+
         every {
             cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum")
         } returns listOf(holding("ethereum", 1027, "1.230000000000000000", platform, holdingId))
@@ -740,7 +753,9 @@ class CryptoInsightsServiceTest {
                     price = CryptoInsightsPriceResponse(BigDecimal("1.000000000000000000")),
                 ),
                 quantity = BigDecimal("1.230000000000000000"),
-                balances = CryptoInsightsBalanceResponse(BigDecimal("1.230000000000000000000000000000000000")),
+                balances = CryptoInsightsDetailedBalanceResponse(
+                    usd = BigDecimal("1.230000000000000000000000000000000000"),
+                ),
                 topPlatformsLimit = 10,
                 platforms = listOf(
                     CryptoPlatformInsightResponse(
@@ -748,13 +763,16 @@ class CryptoInsightsServiceTest {
                         holdingId = holdingId,
                         platformName = "BINANCE",
                         quantity = BigDecimal("1.230000000000000000"),
-                        balances = CryptoInsightsBalanceResponse(BigDecimal("1.230000000000000000000000000000000000")),
+                        balances = CryptoInsightsDetailedBalanceResponse(
+                            usd = BigDecimal("1.230000000000000000000000000000000000"),
+                        ),
                         allocationPercentage = 100.0,
                     ),
                 ),
                 others = null,
             ),
         )
+        assertThat(result.balances.btc).isNull()
         verify(exactly = 1) { cryptoHoldingRepositoryMock.findAllByCoinGeckoId("ethereum") }
         verify(exactly = 1) { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) }
     }
@@ -836,7 +854,9 @@ class CryptoInsightsServiceTest {
         } returns platforms.mapIndexed { index, platform ->
             holding("ethereum", 1027, (index + 1).toString(), platform)
         }
-        every { cryptoServiceMock.retrieveAllByIds(setOf("ethereum")) } returns listOf(crypto("ethereum", "ETH", BigDecimal("1")))
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("ethereum"))
+        } returns listOf(crypto("ethereum", "ETH", BigDecimal("1"), btc = BigDecimal("0.5")))
 
         val result = cryptoInsightsService.retrieveCryptoInsights("ethereum")
 
@@ -848,7 +868,10 @@ class CryptoInsightsServiceTest {
             CryptoPlatformsOthersInsightResponse(
                 name = "Others",
                 quantity = BigDecimal("1"),
-                balances = CryptoInsightsBalanceResponse(BigDecimal("1")),
+                balances = CryptoInsightsDetailedBalanceResponse(
+                    usd = BigDecimal("1"),
+                    btc = BigDecimal("0.50000000"),
+                ),
                 allocationPercentage = 1.52,
                 platformCount = 1,
             ),
@@ -887,7 +910,25 @@ class CryptoInsightsServiceTest {
         assertThat(result.balances.usd).isNull()
         assertThat(result.platforms.single().quantity).isEqualTo("1")
         assertThat(result.platforms.single().balances.usd).isNull()
+        assertThat(result.balances.btc).isNull()
+        assertThat(result.platforms.single().balances.btc).isNull()
         assertThat(result.platforms.single().allocationPercentage).isNull()
+    }
+
+    @Test
+    fun `should use quantity as the BTC balance for Bitcoin`() {
+        every {
+            cryptoHoldingRepositoryMock.findAllByCoinGeckoId("bitcoin")
+        } returns listOf(holding("bitcoin", 1, "0.375", platform))
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin"))
+        } returns listOf(crypto("bitcoin", "BTC", BigDecimal("65000")))
+
+        val result = cryptoInsightsService.retrieveCryptoInsights("bitcoin")
+
+        assertThat(result.cryptoInfo.price.btc).isEqualByComparingTo(BigDecimal.ONE)
+        assertThat(result.balances.btc).isEqualByComparingTo("0.375")
+        assertThat(result.platforms.single().balances.btc).isEqualByComparingTo("0.375")
     }
 
     @Test
