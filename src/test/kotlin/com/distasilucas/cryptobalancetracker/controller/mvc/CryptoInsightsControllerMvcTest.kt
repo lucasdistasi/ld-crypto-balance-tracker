@@ -15,6 +15,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoHistoricalSumm
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsDetailedBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
@@ -497,7 +498,10 @@ class CryptoInsightsControllerMvcTest {
                 price = CryptoInsightsPriceResponse(BigDecimal("3500"), BigDecimal("0.0875")),
             ),
             quantity = BigDecimal("2.5"),
-            balances = CryptoInsightsBalanceResponse(BigDecimal("8750")),
+            balances = CryptoInsightsDetailedBalanceResponse(
+                usd = BigDecimal("8750"),
+                btc = BigDecimal("0.21875"),
+            ),
             topPlatformsLimit = 10,
             platforms = listOf(
                 CryptoPlatformInsightResponse(
@@ -505,7 +509,10 @@ class CryptoInsightsControllerMvcTest {
                     holdingId = UUID.fromString("22fe40f0-8266-4cf5-bc99-0c25bb08f82c"),
                     platformName = "BINANCE",
                     quantity = BigDecimal("2.5"),
-                    balances = CryptoInsightsBalanceResponse(BigDecimal("8750")),
+                    balances = CryptoInsightsDetailedBalanceResponse(
+                        usd = BigDecimal("8750"),
+                        btc = BigDecimal("0.21875"),
+                    ),
                     allocationPercentage = 100.0,
                 ),
             ),
@@ -525,7 +532,8 @@ class CryptoInsightsControllerMvcTest {
               },
               "quantity": "2.5",
               "balances": {
-                "usd": "8750"
+                "usd": "8750",
+                "btc": "0.21875"
               },
               "topPlatformsLimit": 10,
               "platforms": [
@@ -535,7 +543,8 @@ class CryptoInsightsControllerMvcTest {
                   "platformName": "BINANCE",
                   "quantity": "2.5",
                   "balances": {
-                    "usd": "8750"
+                    "usd": "8750",
+                    "btc": "0.21875"
                   },
                   "allocationPercentage": 100.0
                 }

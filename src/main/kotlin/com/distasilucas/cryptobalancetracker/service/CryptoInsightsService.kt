@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.constants.ALL_CRYPTO_INSIGHTS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.BTC_BALANCE_SCALE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_INSIGHTS_CACHE
@@ -21,6 +22,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionRe
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightUsdValueResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsDetailedBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
@@ -38,10 +40,12 @@ import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
 import org.springframework.web.server.ResponseStatusException
 import java.math.BigDecimal
+import java.math.RoundingMode
 import java.util.UUID
 
 private const val TOP_CRYPTOS_LIMIT = 10
 private const val TOP_INSIGHT_ITEMS_LIMIT = 10
+private const val BITCOIN_COINGECKO_ID = "bitcoin"
 
 private data class PricedCryptoPlatformInsight(
     val platformId: UUID,
@@ -49,6 +53,7 @@ private data class PricedCryptoPlatformInsight(
     val platformName: String,
     val quantity: BigDecimal,
     val usdBalance: BigDecimal?,
+    val btcBalance: BigDecimal?,
     val allocationPercentage: Double?,
 )
 
@@ -363,10 +368,15 @@ class CryptoInsightsService(
         val crypto = cryptoService.retrieveAllByIds(setOf(coingeckoCryptoId))
             .firstOrNull { it.coingeckoId == coingeckoCryptoId }
         val usdPrice = crypto?.price?.usd?.takeIf { it > BigDecimal.ZERO }
+        val btcPrice = when {
+            coingeckoCryptoId == BITCOIN_COINGECKO_ID -> BigDecimal.ONE
+            else -> crypto?.price?.btc?.takeIf { it > BigDecimal.ZERO }
+        }
         logCryptoValuationWarning(coingeckoCryptoId, crypto, usdPrice)
 
         val totalQuantity = holdings.sumOf(CryptoHoldingEntity::holding)
         val totalUsdBalance = usdPrice?.multiply(totalQuantity)
+        val totalBtcBalance = calculateBtcBalance(totalQuantity, btcPrice, coingeckoCryptoId)
         val rankedPlatforms = holdings.groupBy {
             it.platform.id ?: throw IllegalStateException("Platform ID is missing for a persisted crypto holding")
         }.map { [platformId, platformHoldings] ->
@@ -380,6 +390,7 @@ class CryptoInsightsService(
             val platform = holding.platform
             val quantity = platformHoldings.sumOf(CryptoHoldingEntity::holding)
             val usdBalance = usdPrice?.multiply(quantity)
+            val btcBalance = calculateBtcBalance(quantity, btcPrice, coingeckoCryptoId)
 
             PricedCryptoPlatformInsight(
                 platformId = platformId,
@@ -387,6 +398,7 @@ class CryptoInsightsService(
                 platformName = platform.name,
                 quantity = quantity,
                 usdBalance = usdBalance,
+                btcBalance = btcBalance,
                 allocationPercentage = if (usdBalance == null || totalUsdBalance == null) {
                     null
                 } else {
@@ -406,7 +418,10 @@ class CryptoInsightsService(
                 holdingId = platform.holdingId,
                 platformName = platform.platformName,
                 quantity = platform.quantity,
-                balances = CryptoInsightsBalanceResponse(platform.usdBalance),
+                balances = CryptoInsightsDetailedBalanceResponse(
+                    usd = platform.usdBalance,
+                    btc = platform.btcBalance,
+                ),
                 allocationPercentage = platform.allocationPercentage,
             )
         }
@@ -422,7 +437,10 @@ class CryptoInsightsService(
             CryptoPlatformsOthersInsightResponse(
                 name = "Others",
                 quantity = othersQuantity,
-                balances = CryptoInsightsBalanceResponse(othersUsdBalance),
+                balances = CryptoInsightsDetailedBalanceResponse(
+                    usd = othersUsdBalance,
+                    btc = calculateBtcBalance(othersQuantity, btcPrice, coingeckoCryptoId),
+                ),
                 allocationPercentage = if (totalUsdBalance == null || othersUsdBalance == null) {
                     null
                 } else {
@@ -440,17 +458,31 @@ class CryptoInsightsService(
                 image = crypto?.image,
                 price = CryptoInsightsPriceResponse(
                     usd = usdPrice,
-                    btc = crypto?.price?.btc,
+                    btc = btcPrice,
                 ),
                 valuationStatus = if (usdPrice == null) CryptoValuationStatus.UNAVAILABLE else null,
             ),
             quantity = totalQuantity,
-            balances = CryptoInsightsBalanceResponse(totalUsdBalance),
+            balances = CryptoInsightsDetailedBalanceResponse(
+                usd = totalUsdBalance,
+                btc = totalBtcBalance,
+            ),
             valuation = insightsSupport.valuationMetadata(if (usdPrice == null) 1 else 0),
             topPlatformsLimit = TOP_INSIGHT_ITEMS_LIMIT,
             platforms = platformInsights,
             others = others,
         )
+    }
+
+    private fun calculateBtcBalance(
+        quantity: BigDecimal,
+        btcPrice: BigDecimal?,
+        coingeckoCryptoId: String,
+    ): BigDecimal? {
+        if (btcPrice == null) return null
+        if (coingeckoCryptoId == BITCOIN_COINGECKO_ID) return quantity
+
+        return btcPrice.multiply(quantity).setScale(BTC_BALANCE_SCALE, RoundingMode.HALF_UP)
     }
 
     private fun logCryptoValuationWarning(

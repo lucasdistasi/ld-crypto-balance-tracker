@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesRespons
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsBalanceResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsDetailedBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsInfoResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsPriceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
@@ -95,7 +96,10 @@ class CryptoInsightsControllerTest {
                 price = CryptoInsightsPriceResponse(usd = BigDecimal("50000")),
             ),
             quantity = BigDecimal("0.5"),
-            balances = CryptoInsightsBalanceResponse(usd = BigDecimal("25000")),
+            balances = CryptoInsightsDetailedBalanceResponse(
+                usd = BigDecimal("25000"),
+                btc = BigDecimal("0.5"),
+            ),
             platforms = emptyList(),
         )
 
