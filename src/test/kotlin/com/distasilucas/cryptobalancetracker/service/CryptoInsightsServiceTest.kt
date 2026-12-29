@@ -12,6 +12,8 @@ import com.distasilucas.cryptobalancetracker.model.external.transaction.Historic
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoPriceChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.AssetAllocationItemResponse
+import com.distasilucas.cryptobalancetracker.model.response.AssetAllocationResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
@@ -536,6 +538,97 @@ class CryptoInsightsServiceTest {
     }
 
     @Test
+    fun `should aggregate holdings by bitcoin stablecoin and altcoin categories`() {
+        every {
+            cryptoHoldingRepositoryMock.findAll()
+        } returns listOf(
+            holding("bitcoin", 1, "0.125", platform),
+            holding("bitcoin", 1, "0.075", platform),
+            holding("tether", 825, "5000", platform),
+            holding("ethereum", 1027, "1", platform),
+        )
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "tether", "ethereum"))
+        } returns listOf(
+            crypto("bitcoin", "BTC", BigDecimal("100000")),
+            crypto("tether", "USDT", BigDecimal("1"), btc = BigDecimal("0.00001"), stablecoin = true),
+            crypto("ethereum", "ETH", BigDecimal("5000"), btc = BigDecimal("0.05")),
+        )
+
+        val result = cryptoInsightsService.retrieveAssetAllocation()
+
+        assertThat(result).isEqualTo(
+            AssetAllocationResponse(
+                assets = listOf(
+                    AssetAllocationItemResponse("bitcoin", BigDecimal("20000.000"), BigDecimal("0.200"), 66.67),
+                    AssetAllocationItemResponse("stablecoins", BigDecimal("5000"), BigDecimal("0.05000000"), 16.67),
+                    AssetAllocationItemResponse("altcoins", BigDecimal("5000"), BigDecimal("0.05000000"), 16.67),
+                ),
+            ),
+        )
+        verify(exactly = 1) {
+            cryptoServiceMock.retrieveAllByIds(setOf("bitcoin", "tether", "ethereum"))
+        }
+    }
+
+    @Test
+    fun `should return zero balances for empty categories and empty portfolio`() {
+        every { cryptoHoldingRepositoryMock.findAll() } returns emptyList()
+
+        val result = cryptoInsightsService.retrieveAssetAllocation()
+
+        assertThat(result).isEqualTo(
+            AssetAllocationResponse(
+                assets = listOf(
+                    AssetAllocationItemResponse("bitcoin", BigDecimal.ZERO, BigDecimal.ZERO, 0.0),
+                    AssetAllocationItemResponse("stablecoins", BigDecimal.ZERO, BigDecimal.ZERO, 0.0),
+                    AssetAllocationItemResponse("altcoins", BigDecimal.ZERO, BigDecimal.ZERO, 0.0),
+                ),
+            ),
+        )
+        verify(exactly = 0) { cryptoServiceMock.retrieveAllByIds(any()) }
+    }
+
+    @Test
+    fun `should omit assets with missing metadata and mark incomplete valuation`() {
+        every {
+            cryptoHoldingRepositoryMock.findAll()
+        } returns listOf(
+            holding("ethereum", 1027, "1", platform),
+            holding("unknown-crypto", 999, "2", platform),
+        )
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("ethereum", "unknown-crypto"))
+        } returns listOf(crypto("ethereum", "ETH", BigDecimal("2500")))
+
+        val result = cryptoInsightsService.retrieveAssetAllocation()
+
+        assertThat(result.assets).containsExactly(
+            AssetAllocationItemResponse("bitcoin", BigDecimal.ZERO, BigDecimal.ZERO, 0.0),
+            AssetAllocationItemResponse("stablecoins", BigDecimal.ZERO, BigDecimal.ZERO, 0.0),
+            AssetAllocationItemResponse("altcoins", BigDecimal("2500"), null, 100.0),
+        )
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 2))
+    }
+
+    @Test
+    fun `should return null for category values with no valid prices and count each affected crypto once`() {
+        every { cryptoHoldingRepositoryMock.findAll() } returns listOf(holding("ethereum", 1027, "1", platform))
+        every {
+            cryptoServiceMock.retrieveAllByIds(setOf("ethereum"))
+        } returns listOf(crypto("ethereum", "ETH", BigDecimal("0")))
+
+        val result = cryptoInsightsService.retrieveAssetAllocation()
+
+        assertThat(result.assets).containsExactly(
+            AssetAllocationItemResponse("bitcoin", BigDecimal.ZERO, BigDecimal.ZERO, 0.0),
+            AssetAllocationItemResponse("stablecoins", BigDecimal.ZERO, BigDecimal.ZERO, 0.0),
+            AssetAllocationItemResponse("altcoins", null, null, null),
+        )
+        assertThat(result.valuation).isEqualTo(CryptoInsightsValuationResponse(false, 1))
+    }
+
+    @Test
     fun `should return current prices and 24-hour changes ordered by percentage descending`() {
         every {
             cryptoHoldingRepositoryMock.findAll()
@@ -968,6 +1061,7 @@ class CryptoInsightsServiceTest {
         price: BigDecimal,
         change24h: Double = 0.0,
         btc: BigDecimal? = null,
+        stablecoin: Boolean = false,
     ) = CryptoResponse(
         name = symbol,
         coingeckoId = coinGeckoId,
@@ -975,6 +1069,6 @@ class CryptoInsightsServiceTest {
         image = null,
         price = Price(usd = price, btc = btc),
         priceChange = PriceChange(0.0, change24h, 0.0, 0.0),
-        stablecoin = false,
+        stablecoin = stablecoin,
     )
 }

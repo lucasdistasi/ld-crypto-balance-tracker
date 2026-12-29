@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.constants.BALANCE_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.constants.INSIGHTS_SUMMARY_CACHE
 import com.distasilucas.cryptobalancetracker.constants.BTC_DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.constants.ALL_CRYPTO_INSIGHTS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.ASSET_ALLOCATION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CEX_PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
@@ -15,6 +16,9 @@ import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDIN
 import com.distasilucas.cryptobalancetracker.constants.CRYPTOS_BY_IDS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.DATE_BALANCE_RANGE_CACHE
 import com.distasilucas.cryptobalancetracker.model.response.BtcDateBalance
+import com.distasilucas.cryptobalancetracker.model.response.AssetAllocationItemResponse
+import com.distasilucas.cryptobalancetracker.model.response.AssetAllocationResponse
+import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsValuationResponse
 import com.distasilucas.cryptobalancetracker.model.response.HistoricalBtcBalanceResponse
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_BY_ID_CACHE
 import com.distasilucas.cryptobalancetracker.constants.PLATFORM_DISTRIBUTION_CACHE
@@ -33,6 +37,7 @@ import org.assertj.core.api.Assertions.assertThat
 import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.cache.CacheManager
+import org.springframework.cache.get
 import java.math.BigDecimal
 import java.time.LocalDate
 import kotlin.test.assertEquals
@@ -56,6 +61,7 @@ class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
             CRYPTO_TRANSACTION_HOLDINGS_CACHE,
             CRYPTO_INSIGHTS_CACHE,
             ALL_CRYPTO_INSIGHTS_CACHE,
+            ASSET_ALLOCATION_CACHE,
             CRYPTO_DISTRIBUTION_CACHE,
             PLATFORM_INSIGHTS_CACHE,
             PLATFORM_DISTRIBUTION_CACHE,
@@ -110,5 +116,23 @@ class RedisCacheConfigIntegrationTest : AbstractIntegrationTest() {
         assertThat(cache.get("ONE_WEEK", HistoricalBtcBalanceResponse::class.java))
             .isEqualTo(response)
         cache.evict("ONE_WEEK")
+    }
+
+    @Test
+    fun `asset allocation cache serializes its categories and valuation metadata`() {
+        val response = AssetAllocationResponse(
+            assets = listOf(
+                AssetAllocationItemResponse("bitcoin", BigDecimal("0"), BigDecimal("0"), 0.0),
+                AssetAllocationItemResponse("stablecoins", BigDecimal("10"), BigDecimal("0.0001"), 100.0),
+                AssetAllocationItemResponse("altcoins", null, null, null),
+            ),
+            valuation = CryptoInsightsValuationResponse(complete = false, unpricedCryptoCount = 1),
+        )
+        val cache = requireNotNull(cacheManager.getCache(ASSET_ALLOCATION_CACHE))
+
+        cache.put("portfolio", response)
+
+        assertThat(cache.get<AssetAllocationResponse>("portfolio")).isEqualTo(response)
+        cache.evict("portfolio")
     }
 }

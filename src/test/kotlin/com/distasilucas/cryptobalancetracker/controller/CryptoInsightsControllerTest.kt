@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.AssetAllocationResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
@@ -69,6 +70,19 @@ class CryptoInsightsControllerTest {
         assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
         assertThat(response.body).isSameAs(responseBody)
         verify(exactly = 1) { cryptoInsightsServiceMock.retrieveCryptoDistribution() }
+    }
+
+    @Test
+    fun `should retrieve asset allocation with status 200`() {
+        val responseBody = AssetAllocationResponse(assets = emptyList())
+
+        every { cryptoInsightsServiceMock.retrieveAssetAllocation() } returns responseBody
+
+        val response = cryptoInsightsController.retrieveAssetAllocation()
+
+        assertThat(response.statusCode).isEqualTo(HttpStatus.OK)
+        assertThat(response.body).isSameAs(responseBody)
+        verify(exactly = 1) { cryptoInsightsServiceMock.retrieveAssetAllocation() }
     }
 
     @Test
