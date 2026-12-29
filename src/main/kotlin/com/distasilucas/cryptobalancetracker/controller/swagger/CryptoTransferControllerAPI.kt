@@ -10,15 +10,20 @@ import io.swagger.v3.oas.annotations.enums.ParameterIn
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.parameters.RequestBody as ApiRequestBody
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
 
-@Tag(name = "Crypto Transfer Controller", description = "Endpoints for transferring crypto holdings")
+@Tag(name = "Crypto holdings", description = "Holdings, transactions, transfers, and asset catalog")
 interface CryptoTransferControllerAPI {
 
-    @Operation(summary = "Transfer a crypto holding between platforms")
+    @Operation(
+        operationId = "transferCryptoHolding",
+        summary = "Transfer a crypto holding between platforms",
+        description = "Transfers are atomic and idempotent. The fee, when present, is charged to the source platform. When the fee uses the transferred asset, sendFullQuantity controls whether the destination receives the full requested amount or the fee is deducted from it.",
+    )
     @ApiResponse(responseCode = "204", description = "Transfer applied successfully")
     @ApiResponse(
         responseCode = "400",
@@ -170,15 +175,61 @@ interface CryptoTransferControllerAPI {
             ],
         )],
     )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unexpected server error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Unknown error",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
+        )]
+    )
     fun transfer(
         @Parameter(
             name = IDEMPOTENCY_KEY_HEADER,
             `in` = ParameterIn.HEADER,
             required = true,
-            description = "Unique key reused when retrying the same transfer",
+            description = "Unique key reused when retrying the same operation. Maximum length: 255 characters.",
             example = "82d5d8fc-f7a3-4f50-9c7c-24d0a2f550d3",
+            schema = Schema(type = "string", minLength = 1, maxLength = 255),
         )
         @IdempotencyKey idempotencyKey: String,
+        @ApiRequestBody(
+            required = true,
+            content = [Content(
+                mediaType = "application/json",
+                schema = Schema(implementation = CryptoTransferRequest::class),
+                examples = [ExampleObject(
+                    name = "transferWithFee",
+                    value = """
+                        {
+                          "holdingId": "8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d",
+                          "targetPlatformId": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+                          "quantityToTransfer": 1,
+                          "sendFullQuantity": false,
+                          "fee": {
+                            "amount": 0.01,
+                            "asset": {
+                              "coingeckoId": "ethereum",
+                              "coinMarketCapId": 1027
+                            }
+                          }
+                        }
+                    """
+                )],
+            )],
+        )
         @Valid request: CryptoTransferRequest,
     ): ResponseEntity<Void>
 }

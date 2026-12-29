@@ -5,6 +5,7 @@ import com.distasilucas.cryptobalancetracker.model.response.PlatformDistribution
 import com.distasilucas.cryptobalancetracker.model.response.PlatformsBalanceInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
@@ -13,10 +14,11 @@ import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.ResponseEntity
 import java.util.UUID
 
-@Tag(name = "Platform Insights Controller", description = "Platform portfolio insight endpoints")
+@Tag(name = "Platform insights", description = "Platform balances and allocation analytics")
 interface PlatformInsightsControllerAPI {
 
     @Operation(
+        operationId = "getPlatformDistribution",
         summary = "Retrieve the top-10 platform distribution with an Others aggregate",
         description = """
             Returns the total USD portfolio balance, up to 10 platforms with positive crypto holdings, and a
@@ -218,6 +220,7 @@ interface PlatformInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                 {
                   "type": "about:blank",
@@ -259,6 +262,7 @@ interface PlatformInsightsControllerAPI {
     fun retrievePlatformsDistribution(): ResponseEntity<PlatformDistributionResponse>
 
     @Operation(
+        operationId = "getPlatformsBalanceInsights",
         summary = "Retrieve balance insights for every platform",
         description = """
             Returns one table row for every configured platform, including platforms with no positive crypto holdings.
@@ -367,6 +371,7 @@ interface PlatformInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                 {
                   "type": "about:blank",
@@ -406,6 +411,7 @@ interface PlatformInsightsControllerAPI {
     fun retrievePlatformsBalanceInsights(): ResponseEntity<PlatformsBalanceInsightsResponse>
 
     @Operation(
+        operationId = "getPlatformInsights",
         summary = "Retrieve platform balance and crypto allocation insights",
         description = """
             Returns the platform's total USD and BTC balances and every positive crypto holding, ordered by exact USD balance
@@ -552,6 +558,7 @@ interface PlatformInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Platform not found",
                 value = """
                     {
                       "type": "about:blank",
@@ -571,6 +578,7 @@ interface PlatformInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Invalid platform ID",
                 value = """
                     {
                       "type": "about:blank",
@@ -590,6 +598,7 @@ interface PlatformInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                     {
                       "type": "about:blank",
@@ -624,5 +633,12 @@ interface PlatformInsightsControllerAPI {
             ],
         )],
     )
-    fun retrievePlatformInsights(platformId: UUID): ResponseEntity<PlatformInsightsResponse>
+    fun retrievePlatformInsights(
+        @Parameter(
+            description = "Platform UUID.",
+            example = "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
+            required = true,
+        )
+        platformId: UUID,
+    ): ResponseEntity<PlatformInsightsResponse>
 }

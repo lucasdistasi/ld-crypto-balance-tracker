@@ -14,10 +14,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.ResponseEntity
 
-@Tag(name = "Date Balance Controller", description = "Crypto balance summaries and historical balance queries")
+@Tag(name = "Balance", description = "Balance summaries and history")
 interface DateBalanceControllerAPI {
 
     @Operation(
+        operationId = "getTotalBalance",
         summary = "Retrieve the total crypto balance and 24-hour change",
         description = "Returns today's USD balance, its net change from yesterday, and its percentage change.",
     )
@@ -28,6 +29,7 @@ interface DateBalanceControllerAPI {
             mediaType = "application/json",
             schema = Schema(implementation = BalanceSummaryResponse::class),
             examples = [ExampleObject(
+                name = "Success",
                 value = """
                     {
                       "balance": "320.1",
@@ -46,6 +48,7 @@ interface DateBalanceControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                 {
                   "type": "about:blank",
@@ -61,6 +64,7 @@ interface DateBalanceControllerAPI {
     fun retrieveBalanceSummary(): ResponseEntity<BalanceSummaryResponse>
 
     @Operation(
+        operationId = "getHistoricalBalances",
         summary = "Retrieve historical crypto balances",
         description = """
             Returns balance points sampled across the requested date range, along with the percentage
@@ -77,6 +81,7 @@ interface DateBalanceControllerAPI {
             mediaType = "application/json",
             schema = Schema(implementation = HistoricalBalanceResponse::class),
             examples = [ExampleObject(
+                name = "Success",
                 value = """
                     {
                       "balances": [
@@ -103,8 +108,10 @@ interface DateBalanceControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Invalid dateRange",
                 value = """
                     {
+                      "type": "about:blank",
                       "title": "Bad Request",
                       "status": 400,
                       "detail": "Invalid value 'INVALID' for parameter 'dateRange'. Expected one of: [LAST_DAY, THREE_DAYS, ONE_WEEK, ONE_MONTH, THREE_MONTHS, SIX_MONTHS, ONE_YEAR, ALL]",
@@ -121,6 +128,7 @@ interface DateBalanceControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                 {
                   "type": "about:blank",
@@ -135,7 +143,7 @@ interface DateBalanceControllerAPI {
     )
     fun retrieveDatesBalance(
         @Parameter(
-            description = "Predefined date range. Defaults to ONE_WEEK.",
+            description = "Predefined historical range. Defaults to ONE_WEEK.",
             required = false,
             schema = Schema(defaultValue = "ONE_WEEK"),
             examples = [
@@ -153,6 +161,7 @@ interface DateBalanceControllerAPI {
     ): ResponseEntity<HistoricalBalanceResponse>
 
     @Operation(
+        operationId = "getHistoricalBtcBalances",
         summary = "Retrieve historical BTC crypto balances",
         description = """
             Returns BTC balance points sampled over the requested date range, using the same sampling rules as
@@ -168,6 +177,7 @@ interface DateBalanceControllerAPI {
             mediaType = "application/json",
             schema = Schema(implementation = HistoricalBtcBalanceResponse::class),
             examples = [ExampleObject(
+                name = "Historical BTC balances",
                 value = """
                     {
                       "balances": [
@@ -198,8 +208,10 @@ interface DateBalanceControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Invalid dateRange",
                 value = """
                     {
+                      "type": "about:blank",
                       "title": "Bad Request",
                       "status": 400,
                       "detail": "Invalid value 'INVALID' for parameter 'dateRange'. Expected one of: [LAST_DAY, THREE_DAYS, ONE_WEEK, ONE_MONTH, THREE_MONTHS, SIX_MONTHS, ONE_YEAR, ALL]",
@@ -216,6 +228,7 @@ interface DateBalanceControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                     {
                       "type": "about:blank",
@@ -230,7 +243,7 @@ interface DateBalanceControllerAPI {
     )
     fun retrieveBtcDatesBalance(
         @Parameter(
-            description = "Predefined date range. Defaults to ONE_WEEK.",
+            description = "Predefined historical range. Defaults to ONE_WEEK.",
             required = false,
             schema = Schema(defaultValue = "ONE_WEEK"),
             examples = [

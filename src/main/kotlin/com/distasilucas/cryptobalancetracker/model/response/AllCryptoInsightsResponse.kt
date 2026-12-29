@@ -27,7 +27,7 @@ data class CryptoInsightsValuationResponse(
     val complete: Boolean,
 
     @field:Schema(
-        description = "Number of distinct owned cryptos with missing metadata or an invalid current USD price",
+        description = "Number of distinct owned cryptos with missing metadata or an invalid required price",
         example = "1",
         minimum = "1",
     )

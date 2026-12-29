@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.parameters.RequestBody as ApiRequestBody
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
@@ -18,10 +19,10 @@ import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.RequestParam
 import java.util.UUID
 
-@Tag(name = "Crypto Holding Controller", description = "Endpoints for managing crypto holdings")
+@Tag(name = "Crypto holdings", description = "Holdings, transactions, transfers, and asset catalog")
 interface CryptoHoldingControllerAPI {
 
-    @Operation(summary = "Get a crypto holding by ID")
+    @Operation(operationId = "getCryptoHolding", summary = "Get a crypto holding by ID")
     @ApiResponse(
         responseCode = "200",
         description = "Crypto holding returned successfully",
@@ -29,6 +30,7 @@ interface CryptoHoldingControllerAPI {
             mediaType = "application/json",
             schema = Schema(implementation = CryptoHoldingDetailsResponse::class),
             examples = [ExampleObject(
+                name = "Success",
                 value = """
                     {
                       "id": "223e4567-e89b-12d3-a456-426614174000",
@@ -85,6 +87,26 @@ interface CryptoHoldingControllerAPI {
         )],
     )
     @ApiResponse(
+        responseCode = "500",
+        description = "Unknown error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Unknown error",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
+        )]
+    )
+    @ApiResponse(
         responseCode = "502",
         description = "Crypto metadata is unavailable from ld-crypto-service",
         content = [Content(
@@ -105,11 +127,12 @@ interface CryptoHoldingControllerAPI {
         )],
     )
     fun getHoldingById(
-        @Parameter(description = "Holding UUID", example = "223e4567-e89b-12d3-a456-426614174000", required = true)
+        @Parameter(description = "Holding UUID.", example = "223e4567-e89b-12d3-a456-426614174000", required = true)
         holdingId: UUID,
     ): ResponseEntity<CryptoHoldingDetailsResponse>
 
     @Operation(
+        operationId = "getCryptoCatalog",
         summary = "Get a catalog of distinct portfolio cryptos",
         description = """
             By default, returns one entry per crypto with a positive holding, including stablecoins. Cryptos are
@@ -130,8 +153,10 @@ interface CryptoHoldingControllerAPI {
         content = [Content(
             mediaType = "application/json",
             schema = Schema(implementation = CryptoCatalogResponse::class),
-            examples = [ExampleObject(
-                value = """
+            examples = [
+                ExampleObject(
+                    name = "Crypto metadata available",
+                    value = """
                     {
                       "cryptos": [
                         {
@@ -143,8 +168,25 @@ interface CryptoHoldingControllerAPI {
                         }
                       ]
                     }
-                """
-            )],
+                    """
+                ),
+                ExampleObject(
+                    name = "Crypto metadata unavailable",
+                    value = """
+                        {
+                          "cryptos": [
+                            {
+                              "coinGeckoId": "bitcoin",
+                              "coinMarketCapId": 1,
+                              "name": null,
+                              "ticker": null,
+                              "image": null
+                            }
+                          ]
+                        }
+                    """
+                ),
+            ],
         )],
     )
     @ApiResponse(
@@ -230,14 +272,6 @@ interface CryptoHoldingControllerAPI {
         )],
     )
     @ApiResponse(
-        responseCode = "500",
-        description = "Conflicting CoinMarketCap IDs are stored for the same CoinGecko crypto",
-        content = [Content(
-            mediaType = "application/problem+json",
-            schema = Schema(implementation = ErrorResponse::class),
-        )],
-    )
-    @ApiResponse(
         responseCode = "502",
         description = "The downstream crypto service request failed",
         content = [Content(
@@ -285,19 +319,19 @@ interface CryptoHoldingControllerAPI {
     )
     fun getCryptoCatalog(
         @Parameter(
-            description = "Optional platform UUID used to restrict the catalog",
+            description = "Restrict the catalog to a platform.",
             example = "8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d",
             required = false,
         )
         @RequestParam(value = "platformId", required = false) platformId: UUID?,
         @Parameter(
-            description = "Include cryptos referenced by goals or price targets; valid only without platformId",
+            description = "Include assets referenced by goals and price targets. Valid only when platformId is omitted.",
             example = "true",
             required = false,
         )
         @RequestParam(value = "includeTracked", required = false, defaultValue = "false") includeTracked: Boolean,
         @Parameter(
-            description = "Return only stablecoins; valid with platformId but not with includeTracked",
+            description = "Limit results to stablecoins.",
             example = "true",
             required = false,
         )
@@ -305,7 +339,7 @@ interface CryptoHoldingControllerAPI {
         stablecoinsOnly: Boolean,
     ): ResponseEntity<CryptoCatalogResponse>
 
-    @Operation(summary = "Get sellable and stablecoin holdings for a platform")
+    @Operation(operationId = "getTransactionHoldings", summary = "Get sellable and stablecoin holdings for a platform")
     @ApiResponse(
         responseCode = "200",
         description = "Platform holdings returned successfully",
@@ -313,6 +347,7 @@ interface CryptoHoldingControllerAPI {
             mediaType = "application/json",
             schema = Schema(implementation = TransactionHoldingsResponse::class),
             examples = [ExampleObject(
+                name = "Success",
                 value = """
                     {
                       "sellableHoldings": [
@@ -347,6 +382,7 @@ interface CryptoHoldingControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Invalid platform ID",
                 value = """
                     {
                       "type": "about:blank",
@@ -366,6 +402,7 @@ interface CryptoHoldingControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Platform not found",
                 value = """
                     {
                       "type": "about:blank",
@@ -385,6 +422,7 @@ interface CryptoHoldingControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                     {
                       "type": "about:blank",
@@ -404,6 +442,7 @@ interface CryptoHoldingControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Service unavailable",
                 value = """
                     {
                       "type": "about:blank",
@@ -418,14 +457,14 @@ interface CryptoHoldingControllerAPI {
     )
     fun getTransactionHoldings(
         @Parameter(
-            description = "Platform UUID",
+            description = "Platform UUID.",
             example = "8a7b6c5d-4e3f-2a1b-0c9d-8e7f6a5b4c3d",
             required = true,
         )
         @RequestParam("platformId") platformId: UUID,
     ): ResponseEntity<TransactionHoldingsResponse>
 
-    @Operation(summary = "Set stablecoin holding balance")
+    @Operation(operationId = "upsertStablecoinHolding", summary = "Set stablecoin holding balance")
     @ApiResponse(
         responseCode = "200",
         description = "Stablecoin holding balance set successfully",
@@ -433,6 +472,7 @@ interface CryptoHoldingControllerAPI {
             mediaType = "application/json",
             schema = Schema(implementation = CryptoHoldingResponse::class),
             examples = [ExampleObject(
+                name = "Success",
                 value = """
                     {
                       "id": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
@@ -525,6 +565,7 @@ interface CryptoHoldingControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                     {
                       "type": "about:blank",
@@ -544,6 +585,7 @@ interface CryptoHoldingControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Service unavailable",
                 value = """
                     {
                       "type": "about:blank",
@@ -556,5 +598,25 @@ interface CryptoHoldingControllerAPI {
             )]
         )]
     )
-    fun upsertStablecoinHolding(@Valid request: StablecoinHoldingRequest): ResponseEntity<CryptoHoldingResponse>
+    fun upsertStablecoinHolding(
+        @ApiRequestBody(
+            required = true,
+            content = [Content(
+                mediaType = "application/json",
+                schema = Schema(implementation = StablecoinHoldingRequest::class),
+                examples = [ExampleObject(
+                    name = "holding",
+                    value = """
+                        {
+                          "coinGeckoId": "tether",
+                          "coinMarketCapId": 825,
+                          "quantity": 100,
+                          "platformId": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60"
+                        }
+                    """
+                )],
+            )],
+        )
+        @Valid request: StablecoinHoldingRequest,
+    ): ResponseEntity<CryptoHoldingResponse>
 }
