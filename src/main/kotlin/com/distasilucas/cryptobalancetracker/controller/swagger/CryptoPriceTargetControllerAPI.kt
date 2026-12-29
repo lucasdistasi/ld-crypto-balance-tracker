@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.parameters.RequestBody as ApiRequestBody
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
@@ -24,18 +25,20 @@ import jakarta.validation.constraints.Min
 import org.springframework.http.ResponseEntity
 import java.util.UUID
 
-@Tag(name = "Crypto Price Target Controller", description = "Endpoints for managing crypto price targets")
+@Tag(name = "Price targets", description = "Crypto USD price targets")
 interface CryptoPriceTargetControllerAPI {
 
-    @Operation(summary = "Retrieve crypto price targets for a page")
+    @Operation(operationId = "getCryptoPriceTargets", summary = "Retrieve crypto price targets for a page")
     @ApiResponse(
         responseCode = "200",
         description = "Requested page of price targets with pagination metadata, ordered by CoinGecko ID and target price ascending",
         content = [Content(
             mediaType = "application/json",
             schema = Schema(implementation = PageCryptoPriceTargetResponse::class),
-            examples = [ExampleObject(
-                value = """
+            examples = [
+                ExampleObject(
+                    name = "Current price available",
+                    value = """
                     {
                       "page": 0,
                       "totalPages": 1,
@@ -67,8 +70,46 @@ interface CryptoPriceTargetControllerAPI {
                         }
                       ]
                     }
-                """
-            )],
+                """,
+                ),
+                ExampleObject(
+                    name = "Current price unavailable",
+                    value = """
+                    {
+                      "page": 0,
+                      "totalPages": 1,
+                      "totalElements": 1,
+                      "currentPageSize": 1,
+                      "hasNextPage": false,
+                      "hasPreviousPage": false,
+                      "content": [
+                        {
+                          "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+                          "crypto": {
+                            "coinGeckoId": "bitcoin",
+                            "coinMarketCapId": 1,
+                            "name": "Bitcoin",
+                            "symbol": "BTC",
+                            "image": null,
+                            "price": {
+                              "usd": null,
+                              "btc": null
+                            },
+                            "valuationStatus": "UNAVAILABLE"
+                          },
+                          "targetPrice": {
+                            "usd": "100000"
+                          },
+                          "changeToTarget": {
+                            "usd": null,
+                            "percentage": null
+                          }
+                        }
+                      ]
+                    }
+                    """,
+                ),
+            ],
         )],
     )
     @ApiResponse(
@@ -132,16 +173,16 @@ interface CryptoPriceTargetControllerAPI {
         )],
     )
     fun getPriceTargets(
-        @Parameter(description = "Zero-based page number; defaults to 0", example = "0")
+        @Parameter(description = "Zero-based page number.", example = "0")
         @Min(value = PAGE_MIN, message = PAGE_MIN_MESSAGE)
         page: Int,
-        @Parameter(description = "Page size from 5 to 100; defaults to 10", example = "10")
+        @Parameter(description = "Page size; accepted range is 5 to 100.", example = "10")
         @Min(value = PAGE_SIZE_MIN, message = PAGE_SIZE_MIN_MESSAGE)
         @Max(value = PAGE_SIZE_MAX, message = PAGE_SIZE_MAX_MESSAGE)
         size: Int,
     ): ResponseEntity<PageCryptoPriceTargetResponse>
 
-    @Operation(summary = "Create a crypto price target")
+    @Operation(operationId = "createCryptoPriceTarget", summary = "Create a crypto price target")
     @ApiResponse(
         responseCode = "201",
         description = "Crypto price target created successfully",
@@ -150,6 +191,7 @@ interface CryptoPriceTargetControllerAPI {
             schema = Schema(implementation = CryptoPriceTargetResponse::class),
             examples = [
                 ExampleObject(
+                    name = "Current price available",
                     value = """
                         {
                           "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
@@ -319,18 +361,37 @@ interface CryptoPriceTargetControllerAPI {
         )],
     )
     fun savePriceTarget(
+        @ApiRequestBody(
+            required = true,
+            content = [Content(
+                mediaType = "application/json",
+                schema = Schema(implementation = CreateCryptoPriceTargetRequest::class),
+                examples = [ExampleObject(
+                    name = "target",
+                    value = """
+                        {
+                          "coinGeckoId": "bitcoin",
+                          "coinMarketCapId": 1,
+                          "targetPrice": "100000.00"
+                        }
+                    """
+                )],
+            )],
+        )
         @Valid request: CreateCryptoPriceTargetRequest,
     ): ResponseEntity<CryptoPriceTargetResponse>
 
-    @Operation(summary = "Retrieve a crypto price target by ID")
+    @Operation(operationId = "getCryptoPriceTarget", summary = "Retrieve a crypto price target by ID")
     @ApiResponse(
         responseCode = "200",
         description = "Crypto price target retrieved successfully",
         content = [Content(
             mediaType = "application/json",
             schema = Schema(implementation = CryptoPriceTargetResponse::class),
-            examples = [ExampleObject(
-                value = """
+            examples = [
+                ExampleObject(
+                    name = "Current price available",
+                    value = """
                     {
                       "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
                       "crypto": {
@@ -352,8 +413,36 @@ interface CryptoPriceTargetControllerAPI {
                         "percentage": 5.26
                       }
                     }
-                """
-            )],
+                """,
+                ),
+                ExampleObject(
+                    name = "Current price unavailable",
+                    value = """
+                    {
+                      "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+                      "crypto": {
+                        "coinGeckoId": "bitcoin",
+                        "coinMarketCapId": 1,
+                        "name": "Bitcoin",
+                        "symbol": "BTC",
+                        "image": null,
+                        "price": {
+                          "usd": null,
+                          "btc": null
+                        },
+                        "valuationStatus": "UNAVAILABLE"
+                      },
+                      "targetPrice": {
+                        "usd": "100000"
+                      },
+                      "changeToTarget": {
+                        "usd": null,
+                        "percentage": null
+                      }
+                    }
+                    """,
+                ),
+            ],
         )],
     )
     @ApiResponse(
@@ -437,11 +526,15 @@ interface CryptoPriceTargetControllerAPI {
         )],
     )
     fun getPriceTargetById(
-        @Parameter(description = "Price target UUID")
+        @Parameter(
+            description = "Price target UUID.",
+            example = "7a5e8b2c-1d4f-4a63-9c20-5f6b8d2e1a40",
+            required = true,
+        )
         priceTargetId: UUID,
     ): ResponseEntity<CryptoPriceTargetResponse>
 
-    @Operation(summary = "Update a crypto price target's USD price")
+    @Operation(operationId = "updateCryptoPriceTarget", summary = "Update a crypto price target's USD price")
     @ApiResponse(
         responseCode = "200",
         description = "Crypto price target updated successfully",
@@ -450,6 +543,7 @@ interface CryptoPriceTargetControllerAPI {
             schema = Schema(implementation = CryptoPriceTargetResponse::class),
             examples = [
                 ExampleObject(
+                    name = "Current price available",
                     value = """
                         {
                           "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
@@ -633,13 +727,32 @@ interface CryptoPriceTargetControllerAPI {
         )],
     )
     fun updatePriceTarget(
-        @Parameter(description = "Price target UUID")
+        @Parameter(
+            description = "Price target UUID.",
+            example = "7a5e8b2c-1d4f-4a63-9c20-5f6b8d2e1a40",
+            required = true,
+        )
         priceTargetId: UUID,
+        @ApiRequestBody(
+            required = true,
+            content = [Content(
+                mediaType = "application/json",
+                schema = Schema(implementation = UpdateCryptoPriceTargetRequest::class),
+                examples = [ExampleObject(
+                    name = "target",
+                    value = """
+                        {
+                          "targetPrice": "125000.00"
+                        }
+                    """
+                )],
+            )],
+        )
         @Valid
         request: UpdateCryptoPriceTargetRequest,
     ): ResponseEntity<CryptoPriceTargetResponse>
 
-    @Operation(summary = "Delete a crypto price target")
+    @Operation(operationId = "deleteCryptoPriceTarget", summary = "Delete a crypto price target")
     @ApiResponse(responseCode = "204", description = "Crypto price target deleted or already absent")
     @ApiResponse(
         responseCode = "400",
@@ -682,7 +795,11 @@ interface CryptoPriceTargetControllerAPI {
         )],
     )
     fun deletePriceTarget(
-        @Parameter(description = "Price target UUID")
+        @Parameter(
+            description = "Price target UUID.",
+            example = "7a5e8b2c-1d4f-4a63-9c20-5f6b8d2e1a40",
+            required = true,
+        )
         priceTargetId: UUID,
     ): ResponseEntity<Unit>
 }

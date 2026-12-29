@@ -4,20 +4,22 @@ import com.distasilucas.cryptobalancetracker.model.request.PlatformRequest
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
 import com.distasilucas.cryptobalancetracker.model.response.PlatformResponse
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.ArraySchema
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.parameters.RequestBody as ApiRequestBody
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
 import org.springframework.http.ResponseEntity
 import java.util.UUID
 
-@Tag(name = "Platform Controller", description = "API endpoints for platform management")
+@Tag(name = "Platforms", description = "Platform account management")
 interface PlatformControllerAPI {
 
-    @Operation(summary = "Get platform by ID")
+    @Operation(operationId = "getPlatform", summary = "Get platform by ID")
     @ApiResponse(
         responseCode = "200",
         description = "Platform returned successfully",
@@ -25,10 +27,11 @@ interface PlatformControllerAPI {
             mediaType = "application/json",
             schema = Schema(implementation = PlatformResponse::class),
             examples = [ExampleObject(
+                name = "Success",
                 value = """
                 {
                   "id": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
-                  "name": "Binance",
+                  "name": "BINANCE",
                   "type": "CEX",
                   "canEdit": true,
                   "canDelete": true
@@ -44,6 +47,7 @@ interface PlatformControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Platform not found",
                 value = """
                 {
                   "type": "about:blank",
@@ -57,12 +61,33 @@ interface PlatformControllerAPI {
         )]
     )
     @ApiResponse(
+        responseCode = "400",
+        description = "The platform ID is not a valid UUID",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Invalid platform ID",
+                value = """
+                {
+                  "type": "about:blank",
+                  "title": "Bad Request",
+                  "status": 400,
+                  "detail": "Invalid value not-a-uuid for id",
+                  "errors": ["Invalid value not-a-uuid for id"]
+                }
+                """
+            )]
+        )]
+    )
+    @ApiResponse(
         responseCode = "500",
         description = "Unknown error",
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                 {
                   "type": "about:blank",
@@ -75,9 +100,12 @@ interface PlatformControllerAPI {
             )]
         )]
     )
-    fun getPlatformById(id: UUID): ResponseEntity<PlatformResponse>
+    fun getPlatformById(
+        @Parameter(description = "Platform UUID.", example = "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60", required = true)
+        id: UUID,
+    ): ResponseEntity<PlatformResponse>
 
-    @Operation(summary = "Get all platforms")
+    @Operation(operationId = "getPlatforms", summary = "Get all platforms")
     @ApiResponse(
         responseCode = "200",
         description = "All platforms returned successfully",
@@ -85,11 +113,12 @@ interface PlatformControllerAPI {
             mediaType = "application/json",
             array = ArraySchema(schema = Schema(implementation = PlatformResponse::class)),
             examples = [ExampleObject(
+                name = "Success",
                 value = """
                 [
                   {
                     "id": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
-                    "name": "Binance",
+                    "name": "BINANCE",
                     "type": "CEX",
                     "canEdit": true,
                     "canDelete": true
@@ -107,6 +136,7 @@ interface PlatformControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                 {
                   "type": "about:blank",
@@ -121,7 +151,7 @@ interface PlatformControllerAPI {
     )
     fun getAllPlatforms(): ResponseEntity<List<PlatformResponse>>
 
-    @Operation(summary = "Save platform")
+    @Operation(operationId = "createPlatform", summary = "Create a platform")
     @ApiResponse(
         responseCode = "201",
         description = "Platform created successfully",
@@ -129,10 +159,11 @@ interface PlatformControllerAPI {
             mediaType = "application/json",
             schema = Schema(implementation = PlatformResponse::class),
             examples = [ExampleObject(
+                name = "Success",
                 value = """
                 {
                   "id": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
-                  "name": "Binance",
+                  "name": "BINANCE",
                   "type": "CEX",
                   "canEdit": true,
                   "canDelete": true
@@ -148,12 +179,13 @@ interface PlatformControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Invalid platform request",
                 value = """
                 {
                   "type": "about:blank",
                   "title": "Bad Request",
                   "status": 400,
-                  "detail": "Invalid fields.",
+                  "detail": "Validation failed for request body",
                   "errors": ["Platform name cannot be null or blank"]
                 }
                 """
@@ -167,13 +199,14 @@ interface PlatformControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Duplicate platform name",
                 value = """
                 {
                   "type": "about:blank",
                   "title": "Conflict",
                   "status": 409,
-                  "detail": "Platform already exists.",
-                  "errors": ["Platform with name 'Binance' already exists"]
+                  "detail": "Platform with name 'BINANCE' already exists",
+                  "errors": ["Platform with name 'BINANCE' already exists"]
                 }
                 """
             )]
@@ -186,6 +219,7 @@ interface PlatformControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                 {
                   "type": "about:blank",
@@ -198,9 +232,27 @@ interface PlatformControllerAPI {
             )]
         )]
     )
-    fun savePlatform(@Valid platformRequest: PlatformRequest): ResponseEntity<PlatformResponse>
+    fun savePlatform(
+        @ApiRequestBody(
+            required = true,
+            content = [Content(
+                mediaType = "application/json",
+                schema = Schema(implementation = PlatformRequest::class),
+                examples = [ExampleObject(
+                    name = "cex",
+                    value = """
+                        {
+                          "name": "Binance",
+                          "type": "CEX"
+                        }
+                    """
+                )],
+            )],
+        )
+        @Valid platformRequest: PlatformRequest,
+    ): ResponseEntity<PlatformResponse>
 
-    @Operation(summary = "Update platform")
+    @Operation(operationId = "updatePlatform", summary = "Update platform")
     @ApiResponse(
         responseCode = "200",
         description = "Platform updated successfully",
@@ -208,6 +260,7 @@ interface PlatformControllerAPI {
             mediaType = "application/json",
             schema = Schema(implementation = PlatformResponse::class),
             examples = [ExampleObject(
+                name = "Success",
                 value = """
                     {
                       "id": "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60",
@@ -226,6 +279,32 @@ interface PlatformControllerAPI {
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "Invalid platform ID",
+                    value = """
+                        {
+                          "type": "about:blank",
+                          "title": "Bad Request",
+                          "status": 400,
+                          "detail": "Invalid value not-a-uuid for id",
+                          "errors": ["Invalid value not-a-uuid for id"]
+                        }
+                    """
+                ),
+                ExampleObject(
+                    name = "Invalid platform request",
+                    value = """
+                        {
+                          "type": "about:blank",
+                          "title": "Bad Request",
+                          "status": 400,
+                          "detail": "Validation failed for request body",
+                          "errors": ["Platform name cannot be null or blank"]
+                        }
+                    """
+                ),
+            ],
         )]
     )
     @ApiResponse(
@@ -235,6 +314,7 @@ interface PlatformControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Platform not found",
                 value = """
                     {
                       "type": "about:blank",
@@ -288,6 +368,7 @@ interface PlatformControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                     {
                       "type": "about:blank",
@@ -300,9 +381,29 @@ interface PlatformControllerAPI {
             )]
         )]
     )
-    fun updatePlatform(id: UUID, @Valid platformRequest: PlatformRequest): ResponseEntity<PlatformResponse>
+    fun updatePlatform(
+        @Parameter(description = "Platform UUID.", example = "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60", required = true)
+        id: UUID,
+        @ApiRequestBody(
+            required = true,
+            content = [Content(
+                mediaType = "application/json",
+                schema = Schema(implementation = PlatformRequest::class),
+                examples = [ExampleObject(
+                    name = "platform",
+                    value = """
+                        {
+                          "name": "Cold Wallet",
+                          "type": "COLD_WALLET"
+                        }
+                    """
+                )],
+            )],
+        )
+        @Valid platformRequest: PlatformRequest,
+    ): ResponseEntity<PlatformResponse>
 
-    @Operation(summary = "Delete platform")
+    @Operation(operationId = "deletePlatform", summary = "Delete platform")
     @ApiResponse(responseCode = "204", description = "Platform deleted or already absent")
     @ApiResponse(
         responseCode = "400",
@@ -310,6 +411,18 @@ interface PlatformControllerAPI {
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Invalid platform ID",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Bad Request",
+                      "status": 400,
+                      "detail": "Invalid value not-a-uuid for id",
+                      "errors": ["Invalid value not-a-uuid for id"]
+                    }
+                """
+            )],
         )]
     )
     @ApiResponse(
@@ -319,6 +432,7 @@ interface PlatformControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Platform has holdings",
                 value = """
                     {
                       "type": "about:blank",
@@ -338,6 +452,7 @@ interface PlatformControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                     {
                       "type": "about:blank",
@@ -350,5 +465,8 @@ interface PlatformControllerAPI {
             )]
         )]
     )
-    fun deletePlatform(id: UUID): ResponseEntity<Unit>
+    fun deletePlatform(
+        @Parameter(description = "Platform UUID.", example = "3f1d4e8a-4b2c-4d9e-9f3a-1c2b3d4e5f60", required = true)
+        id: UUID,
+    ): ResponseEntity<Unit>
 }

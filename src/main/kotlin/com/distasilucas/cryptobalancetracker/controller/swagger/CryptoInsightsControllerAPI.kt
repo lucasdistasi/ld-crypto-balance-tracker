@@ -8,6 +8,7 @@ import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsRespon
 import com.distasilucas.cryptobalancetracker.model.response.ErrorResponse
 import com.distasilucas.cryptobalancetracker.model.response.TopCryptosResponse
 import io.swagger.v3.oas.annotations.Operation
+import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
@@ -15,10 +16,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.ResponseEntity
 
-@Tag(name = "Crypto Insights Controller", description = "Crypto portfolio insight endpoints")
+@Tag(name = "Crypto insights", description = "Crypto portfolio analytics")
 interface CryptoInsightsControllerAPI {
 
     @Operation(
+        operationId = "getTopCryptos",
         summary = "Retrieve up to 10 crypto ticker and USD balance entries",
         description = """
             Aggregates each crypto's holdings across platforms and ranks them by current USD value, returning at most
@@ -86,6 +88,7 @@ interface CryptoInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                     {
                       "type": "about:blank",
@@ -105,6 +108,7 @@ interface CryptoInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Service unavailable",
                 value = """
                     {
                       "type": "about:blank",
@@ -120,6 +124,7 @@ interface CryptoInsightsControllerAPI {
     fun retrieveTopCryptos(): ResponseEntity<TopCryptosResponse>
 
     @Operation(
+        operationId = "getAllCryptoInsights",
         summary = "Retrieve insights for all owned cryptos",
         description = """
             Returns one entry per crypto with positive holdings, aggregated across all platforms. Stablecoins are included.
@@ -272,6 +277,7 @@ interface CryptoInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                     {
                       "type": "about:blank",
@@ -291,6 +297,7 @@ interface CryptoInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Service unavailable",
                 value = """
                     {
                       "type": "about:blank",
@@ -306,6 +313,7 @@ interface CryptoInsightsControllerAPI {
     fun retrieveAllCryptoInsights(): ResponseEntity<AllCryptoInsightsResponse>
 
     @Operation(
+        operationId = "getCryptoDistribution",
         summary = "Retrieve the full crypto distribution with a top-10 chart aggregate",
         description = """
             Returns up to 10 positive portfolio cryptos ordered by USD balance descending, allocation percentage
@@ -543,6 +551,7 @@ interface CryptoInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                 {
                   "type": "about:blank",
@@ -560,6 +569,7 @@ interface CryptoInsightsControllerAPI {
     fun retrieveCryptoDistribution(): ResponseEntity<CryptoDistributionResponse>
 
     @Operation(
+        operationId = "getAssetAllocation",
         summary = "Retrieve portfolio allocation grouped by asset category",
         description = """
             Returns exactly three categories: bitcoin, stablecoins, and altcoins. Bitcoin is identified by its CoinGecko
@@ -662,9 +672,30 @@ interface CryptoInsightsControllerAPI {
             )],
         )],
     )
+    @ApiResponse(
+        responseCode = "500",
+        description = "Unexpected server error",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Unknown error",
+                value = """
+                    {
+                      "type": "about:blank",
+                      "title": "Internal Server Error",
+                      "status": 500,
+                      "detail": "An unknown error occurred",
+                      "errors": ["An unknown error occurred"]
+                    }
+                """
+            )]
+        )]
+    )
     fun retrieveAssetAllocation(): ResponseEntity<AssetAllocationResponse>
 
     @Operation(
+        operationId = "getCryptoChanges",
         summary = "Retrieve the current price and 24-hour change for owned cryptos",
         description = """
             Returns one entry per crypto with a positive holding, ordered by available 24-hour percentage change
@@ -741,6 +772,7 @@ interface CryptoInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                     {
                       "type": "about:blank",
@@ -760,6 +792,7 @@ interface CryptoInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Service unavailable",
                 value = """
                     {
                       "type": "about:blank",
@@ -775,6 +808,7 @@ interface CryptoInsightsControllerAPI {
     fun retrieveCryptoChanges(): ResponseEntity<CryptoChangesResponse>
 
     @Operation(
+        operationId = "getCryptoInsights",
         summary = "Retrieve crypto balance and platform allocation insights",
         description = """
             Returns the total quantity and USD/BTC balances for a crypto, with per-platform quantities,
@@ -897,6 +931,7 @@ interface CryptoInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "No positive holdings",
                 value = """
                     {
                       "type": "about:blank",
@@ -916,6 +951,7 @@ interface CryptoInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                     {
                       "type": "about:blank",
@@ -935,6 +971,7 @@ interface CryptoInsightsControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Service unavailable",
                 value = """
                     {
                       "type": "about:blank",
@@ -947,5 +984,12 @@ interface CryptoInsightsControllerAPI {
             )],
         )],
     )
-    fun retrieveCryptoInsights(coingeckoCryptoId: String): ResponseEntity<CryptoInsightsResponse>
+    fun retrieveCryptoInsights(
+        @Parameter(
+            description = "CoinGecko asset ID.",
+            example = "bitcoin",
+            required = true,
+        )
+        coingeckoCryptoId: String,
+    ): ResponseEntity<CryptoInsightsResponse>
 }

@@ -16,6 +16,7 @@ import io.swagger.v3.oas.annotations.Parameter
 import io.swagger.v3.oas.annotations.media.Content
 import io.swagger.v3.oas.annotations.media.ExampleObject
 import io.swagger.v3.oas.annotations.media.Schema
+import io.swagger.v3.oas.annotations.parameters.RequestBody as ApiRequestBody
 import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import jakarta.validation.Valid
@@ -24,18 +25,20 @@ import jakarta.validation.constraints.Min
 import org.springframework.http.ResponseEntity
 import java.util.UUID
 
-@Tag(name = "Crypto Goal Controller", description = "Endpoints for managing crypto goals")
+@Tag(name = "Goals", description = "Crypto quantity goals")
 interface CryptoGoalControllerAPI {
 
-    @Operation(summary = "Retrieve crypto goals for a page")
+    @Operation(operationId = "getCryptoGoals", summary = "Retrieve crypto goals for a page")
     @ApiResponse(
         responseCode = "200",
         description = "Requested page of crypto goals; an empty page still includes pagination metadata",
         content = [Content(
             mediaType = "application/json",
             schema = Schema(implementation = PageCryptoGoalResponse::class),
-            examples = [ExampleObject(
-                value = """
+            examples = [
+                ExampleObject(
+                    name = "Current price available",
+                    value = """
                     {
                       "page": 0,
                       "totalPages": 2,
@@ -63,8 +66,42 @@ interface CryptoGoalControllerAPI {
                         }
                       ]
                     }
-                """
-            )],
+                """,
+                ),
+                ExampleObject(
+                    name = "Current price unavailable",
+                    value = """
+                    {
+                      "page": 0,
+                      "totalPages": 1,
+                      "totalElements": 1,
+                      "currentPageSize": 1,
+                      "hasNextPage": false,
+                      "hasPreviousPage": false,
+                      "content": [
+                        {
+                          "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+                          "crypto": {
+                            "coinGeckoId": "bitcoin",
+                            "coinMarketCapId": 1,
+                            "name": "Bitcoin",
+                            "symbol": "BTC",
+                            "image": null,
+                            "valuationStatus": "UNAVAILABLE"
+                          },
+                          "targetQuantity": "1.5",
+                          "currentQuantity": "0.5",
+                          "completionPercentage": 33.33,
+                          "remainingQuantity": "1",
+                          "remainingValue": {
+                            "usd": null
+                          }
+                        }
+                      ]
+                    }
+                    """,
+                ),
+            ],
         )],
     )
     @ApiResponse(
@@ -128,24 +165,26 @@ interface CryptoGoalControllerAPI {
         )],
     )
     fun getGoals(
-        @Parameter(description = "Zero-based page number; defaults to 0", example = "0")
+        @Parameter(description = "Zero-based page number.", example = "0")
         @Min(value = PAGE_MIN, message = PAGE_MIN_MESSAGE)
         page: Int,
-        @Parameter(description = "Page size from 5 to 100; defaults to 10", example = "10")
+        @Parameter(description = "Page size; accepted range is 5 to 100.", example = "10")
         @Min(value = PAGE_SIZE_MIN, message = PAGE_SIZE_MIN_MESSAGE)
         @Max(value = PAGE_SIZE_MAX, message = PAGE_SIZE_MAX_MESSAGE)
         size: Int,
     ): ResponseEntity<PageCryptoGoalResponse>
 
-    @Operation(summary = "Retrieve a crypto goal by ID")
+    @Operation(operationId = "getCryptoGoal", summary = "Retrieve a crypto goal by ID")
     @ApiResponse(
         responseCode = "200",
         description = "Crypto goal retrieved successfully",
         content = [Content(
             mediaType = "application/json",
             schema = Schema(implementation = CryptoGoalResponse::class),
-            examples = [ExampleObject(
-                value = """
+            examples = [
+                ExampleObject(
+                    name = "Current price available",
+                    value = """
                     {
                       "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
                       "crypto": {
@@ -163,8 +202,32 @@ interface CryptoGoalControllerAPI {
                         "usd": "50000"
                       }
                     }
-                """
-            )],
+                """,
+                ),
+                ExampleObject(
+                    name = "Current price unavailable",
+                    value = """
+                    {
+                      "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+                      "crypto": {
+                        "coinGeckoId": "bitcoin",
+                        "coinMarketCapId": 1,
+                        "name": "Bitcoin",
+                        "symbol": "BTC",
+                        "image": null,
+                        "valuationStatus": "UNAVAILABLE"
+                      },
+                      "targetQuantity": "1.5",
+                      "currentQuantity": "0.5",
+                      "completionPercentage": 33.33,
+                      "remainingQuantity": "1",
+                      "remainingValue": {
+                        "usd": null
+                      }
+                    }
+                    """,
+                ),
+            ],
         )],
     )
     @ApiResponse(
@@ -247,17 +310,26 @@ interface CryptoGoalControllerAPI {
             )]
         )],
     )
-    fun getGoalById(goalId: UUID): ResponseEntity<CryptoGoalResponse>
+    fun getGoalById(
+        @Parameter(
+            description = "Goal UUID.",
+            example = "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+            required = true,
+        )
+        goalId: UUID,
+    ): ResponseEntity<CryptoGoalResponse>
 
-    @Operation(summary = "Create a crypto goal")
+    @Operation(operationId = "createCryptoGoal", summary = "Create a crypto goal")
     @ApiResponse(
         responseCode = "201",
         description = "Crypto goal created successfully",
         content = [Content(
             mediaType = "application/json",
             schema = Schema(implementation = CryptoGoalResponse::class),
-            examples = [ExampleObject(
-                value = """
+            examples = [
+                ExampleObject(
+                    name = "Current price available",
+                    value = """
                     {
                       "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
                       "crypto": {
@@ -275,8 +347,32 @@ interface CryptoGoalControllerAPI {
                         "usd": "25000"
                       }
                     }
-                """
-            )],
+                """,
+                ),
+                ExampleObject(
+                    name = "Current price unavailable",
+                    value = """
+                    {
+                      "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+                      "crypto": {
+                        "coinGeckoId": "bitcoin",
+                        "coinMarketCapId": 1,
+                        "name": "Bitcoin",
+                        "symbol": "BTC",
+                        "image": null,
+                        "valuationStatus": "UNAVAILABLE"
+                      },
+                      "targetQuantity": "1",
+                      "currentQuantity": "0.5",
+                      "completionPercentage": 50,
+                      "remainingQuantity": "0.5",
+                      "remainingValue": {
+                        "usd": null
+                      }
+                    }
+                    """,
+                ),
+            ],
         )],
     )
     @ApiResponse(
@@ -345,8 +441,10 @@ interface CryptoGoalControllerAPI {
         content = [Content(
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
-            examples = [ExampleObject(
-                value = """
+            examples = [
+                ExampleObject(
+                    name = "Unknown error",
+                    value = """
                     {
                       "type": "about:blank",
                       "title": "Internal Server Error",
@@ -378,9 +476,28 @@ interface CryptoGoalControllerAPI {
             )]
         )],
     )
-    fun saveGoal(@Valid request: CreateCryptoGoalRequest): ResponseEntity<CryptoGoalResponse>
+    fun saveGoal(
+        @ApiRequestBody(
+            required = true,
+            content = [Content(
+                mediaType = "application/json",
+                schema = Schema(implementation = CreateCryptoGoalRequest::class),
+                examples = [ExampleObject(
+                    name = "goal",
+                    value = """
+                        {
+                          "coinGeckoId": "bitcoin",
+                          "coinMarketCapId": 1,
+                          "targetQuantity": "0.33"
+                        }
+                    """
+                )],
+            )],
+        )
+        @Valid request: CreateCryptoGoalRequest,
+    ): ResponseEntity<CryptoGoalResponse>
 
-    @Operation(summary = "Update a crypto goal's target quantity")
+    @Operation(operationId = "updateCryptoGoal", summary = "Update a crypto goal's target quantity")
     @ApiResponse(
         responseCode = "200",
         description = "Crypto goal updated successfully",
@@ -388,6 +505,7 @@ interface CryptoGoalControllerAPI {
             mediaType = "application/json",
             schema = Schema(implementation = CryptoGoalResponse::class),
             examples = [ExampleObject(
+                name = "Current price available",
                 value = """
                     {
                       "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
@@ -406,8 +524,32 @@ interface CryptoGoalControllerAPI {
                         "usd": "50000"
                       }
                     }
-                """
-            )],
+                """,
+                ),
+                ExampleObject(
+                    name = "Current price unavailable",
+                    value = """
+                    {
+                      "id": "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+                      "crypto": {
+                        "coinGeckoId": "bitcoin",
+                        "coinMarketCapId": 1,
+                        "name": "Bitcoin",
+                        "symbol": "BTC",
+                        "image": null,
+                        "valuationStatus": "UNAVAILABLE"
+                      },
+                      "targetQuantity": "1.5",
+                      "currentQuantity": "0.5",
+                      "completionPercentage": 33.33,
+                      "remainingQuantity": "1",
+                      "remainingValue": {
+                        "usd": null
+                      }
+                    }
+                    """,
+                ),
+            ],
         )],
     )
     @ApiResponse(
@@ -468,6 +610,7 @@ interface CryptoGoalControllerAPI {
             mediaType = "application/problem+json",
             schema = Schema(implementation = ErrorResponse::class),
             examples = [ExampleObject(
+                name = "Unknown error",
                 value = """
                     {
                       "type": "about:blank",
@@ -500,9 +643,32 @@ interface CryptoGoalControllerAPI {
             )]
         )],
     )
-    fun updateGoal(goalId: UUID, @Valid request: UpdateCryptoGoalRequest): ResponseEntity<CryptoGoalResponse>
+    fun updateGoal(
+        @Parameter(
+            description = "Goal UUID.",
+            example = "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+            required = true,
+        )
+        goalId: UUID,
+        @ApiRequestBody(
+            required = true,
+            content = [Content(
+                mediaType = "application/json",
+                schema = Schema(implementation = UpdateCryptoGoalRequest::class),
+                examples = [ExampleObject(
+                    name = "goal",
+                    value = """
+                        {
+                          "targetQuantity": "1.5"
+                        }
+                    """
+                )],
+            )],
+        )
+        @Valid request: UpdateCryptoGoalRequest,
+    ): ResponseEntity<CryptoGoalResponse>
 
-    @Operation(summary = "Delete a crypto goal")
+    @Operation(operationId = "deleteCryptoGoal", summary = "Delete a crypto goal")
     @ApiResponse(responseCode = "204", description = "Crypto goal deleted or already absent")
     @ApiResponse(
         responseCode = "400",
@@ -544,5 +710,12 @@ interface CryptoGoalControllerAPI {
             )]
         )],
     )
-    fun deleteGoal(goalId: UUID): ResponseEntity<Unit>
+    fun deleteGoal(
+        @Parameter(
+            description = "Goal UUID.",
+            example = "8c2c82e3-1d07-4d6c-bd78-071e265c5c3c",
+            required = true,
+        )
+        goalId: UUID,
+    ): ResponseEntity<Unit>
 }

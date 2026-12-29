@@ -10,10 +10,11 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse
 import io.swagger.v3.oas.annotations.tags.Tag
 import org.springframework.http.ResponseEntity
 
-@Tag(name = "Portfolio Insights Controller", description = "Portfolio summary insight endpoint")
+@Tag(name = "Portfolio insights", description = "Portfolio overview")
 interface PortfolioInsightsControllerAPI {
 
     @Operation(
+        operationId = "getInsightsSummary",
         summary = "Retrieve the portfolio summary",
         description = """
             Returns the current USD total, stablecoin liquidity, 24-hour balance change, and the best and worst
