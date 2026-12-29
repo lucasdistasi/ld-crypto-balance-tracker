@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.controller.swagger
 
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.AssetAllocationResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
@@ -557,6 +558,111 @@ interface CryptoInsightsControllerAPI {
         )],
     )
     fun retrieveCryptoDistribution(): ResponseEntity<CryptoDistributionResponse>
+
+    @Operation(
+        summary = "Retrieve portfolio allocation grouped by asset category",
+        description = """
+            Returns exactly three categories: bitcoin, stablecoins, and altcoins. Bitcoin is identified by its CoinGecko
+            ID, stablecoins by ld-crypto-service metadata, and all other classified cryptos are grouped as altcoins.
+            Category balances aggregate positive holdings across platforms. USD and BTC balances are serialized as
+            normalized decimal strings; allocation percentages are shares of the valued total USD balance.
+            Bitcoin's BTC balance equals its held quantity. Other BTC balances use the BTC prices supplied by
+            ld-crypto-service.
+
+            Categories with no holdings have zero balances and zero allocation. When a crypto's metadata is missing,
+            it is not assigned to a category; when a required price is unavailable, known valuations are returned
+            with response-level valuation metadata. These cases are logged at WARN.
+        """,
+    )
+    @ApiResponse(
+        responseCode = "200",
+        description = "Asset allocation returned successfully, including for empty or partially valued portfolios",
+        content = [Content(
+            mediaType = "application/json",
+            schema = Schema(implementation = AssetAllocationResponse::class),
+            examples = [
+                ExampleObject(
+                    name = "Complete allocation",
+                    value = """
+                    {
+                      "assets": [
+                        {
+                          "type": "bitcoin",
+                          "balanceUsd": "17850",
+                          "balanceBtc": "0.198333",
+                          "allocationPercentage": 54.09
+                        },
+                        {
+                          "type": "stablecoins",
+                          "balanceUsd": "8420",
+                          "balanceBtc": "0.093556",
+                          "allocationPercentage": 25.52
+                        },
+                        {
+                          "type": "altcoins",
+                          "balanceUsd": "6730",
+                          "balanceBtc": "0.074778",
+                          "allocationPercentage": 20.39
+                        }
+                      ]
+                    }
+                    """,
+                ),
+                ExampleObject(
+                    name = "Partial valuation",
+                    value = """
+                    {
+                      "assets": [
+                        {
+                          "type": "bitcoin",
+                          "balanceUsd": "17850",
+                          "balanceBtc": "0.198333",
+                          "allocationPercentage": 100
+                        },
+                        {
+                          "type": "stablecoins",
+                          "balanceUsd": "0",
+                          "balanceBtc": "0",
+                          "allocationPercentage": 0
+                        },
+                        {
+                          "type": "altcoins",
+                          "balanceUsd": null,
+                          "balanceBtc": null,
+                          "allocationPercentage": null
+                        }
+                      ],
+                      "valuation": {
+                        "complete": false,
+                        "unpricedCryptoCount": 1
+                      }
+                    }
+                    """,
+                ),
+            ],
+        )],
+    )
+    @ApiResponse(
+        responseCode = "502",
+        description = "The downstream crypto service request failed",
+        content = [Content(
+            mediaType = "application/problem+json",
+            schema = Schema(implementation = ErrorResponse::class),
+            examples = [ExampleObject(
+                name = "Service unavailable",
+                value = """
+                {
+                  "type": "about:blank",
+                  "title": "Bad Gateway",
+                  "status": 502,
+                  "detail": "Downstream service is currently unavailable",
+                  "errors": ["Downstream service is currently unavailable"]
+                }
+                """,
+            )],
+        )],
+    )
+    fun retrieveAssetAllocation(): ResponseEntity<AssetAllocationResponse>
 
     @Operation(
         summary = "Retrieve the current price and 24-hour change for owned cryptos",

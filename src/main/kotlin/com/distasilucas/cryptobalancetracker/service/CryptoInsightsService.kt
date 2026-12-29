@@ -1,6 +1,7 @@
 package com.distasilucas.cryptobalancetracker.service
 
 import com.distasilucas.cryptobalancetracker.constants.ALL_CRYPTO_INSIGHTS_CACHE
+import com.distasilucas.cryptobalancetracker.constants.ASSET_ALLOCATION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.BTC_BALANCE_SCALE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_CHANGES_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_DISTRIBUTION_CACHE
@@ -13,6 +14,8 @@ import com.distasilucas.cryptobalancetracker.model.external.transaction.CryptoSn
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoPriceChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.AssetAllocationItemResponse
+import com.distasilucas.cryptobalancetracker.model.response.AssetAllocationResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
@@ -46,6 +49,17 @@ import java.util.UUID
 private const val TOP_CRYPTOS_LIMIT = 10
 private const val TOP_INSIGHT_ITEMS_LIMIT = 10
 private const val BITCOIN_COINGECKO_ID = "bitcoin"
+
+private enum class AssetAllocationType(val responseType: String) {
+    BITCOIN("bitcoin"),
+    STABLECOINS("stablecoins"),
+    ALTCOINS("altcoins"),
+}
+
+private data class PricedAssetAllocation(
+    val usdBalance: BigDecimal?,
+    val btcBalance: BigDecimal?,
+)
 
 private data class PricedCryptoPlatformInsight(
     val platformId: UUID,
@@ -310,6 +324,122 @@ class CryptoInsightsService(
         )
     }
 
+    @Cacheable(cacheNames = [ASSET_ALLOCATION_CACHE], sync = true)
+    fun retrieveAssetAllocation(): AssetAllocationResponse {
+        log.debug { "Retrieving portfolio allocation by asset category" }
+
+        val holdingsByCryptoId = insightsSupport.positiveHoldings(
+            cryptoHoldingRepository.findAll(),
+            "asset allocation",
+        ).groupBy(CryptoHoldingEntity::coinGeckoId)
+
+        if (holdingsByCryptoId.isEmpty()) {
+            return emptyAssetAllocationResponse()
+        }
+
+        val pricing = insightsSupport.retrieveCryptoPricing(holdingsByCryptoId.keys, "asset allocation")
+        val assetsByType = AssetAllocationType.entries.associateWith { mutableListOf<PricedAssetAllocation>() }
+        val incompletelyValuedCryptoIds = pricing.unpricedCryptoIds.toMutableSet()
+
+        addPricedAssetAllocations(
+            holdingsByCryptoId,
+            pricing,
+            assetsByType,
+            incompletelyValuedCryptoIds,
+        )
+
+        return createAssetAllocationResponse(assetsByType, incompletelyValuedCryptoIds)
+    }
+
+    private fun emptyAssetAllocationResponse() = AssetAllocationResponse(
+        assets = AssetAllocationType.entries.map { type ->
+            AssetAllocationItemResponse(
+                type = type.responseType,
+                balanceUsd = BigDecimal.ZERO,
+                balanceBtc = BigDecimal.ZERO,
+                allocationPercentage = 0.0,
+            )
+        },
+    )
+
+    private fun addPricedAssetAllocations(
+        holdingsByCryptoId: Map<String, List<CryptoHoldingEntity>>,
+        pricing: CryptoPricingResult,
+        assetsByType: Map<AssetAllocationType, MutableList<PricedAssetAllocation>>,
+        incompletelyValuedCryptoIds: MutableSet<String>,
+    ) {
+        holdingsByCryptoId.forEach { [coinGeckoId, holdings] ->
+            val crypto = pricing.cryptosById[coinGeckoId]
+            if (crypto == null) {
+                // TODO: Investigate why this held CoinGecko ID is absent from ld-crypto-service.
+                // retrieveAllByIds calls GET /v1/cryptos?ids=..., which only returns already-stored
+                // cryptos; it does not fetch missing IDs from aggregators. Without the response we
+                // cannot read the stablecoin flag, so this holding is omitted from all three groups
+                // and counted as unpriced by CryptoInsightsSupport. Check the upstream catalog/write
+                // flow and whether the holding's stored CoinMarketCap ID can support a safe backfill.
+                log.warn { "Holding with CoinGecko ID $coinGeckoId is absent from ld-crypto-service" }
+                return@forEach
+            }
+
+            val quantity = holdings.sumOf(CryptoHoldingEntity::holding)
+            val usdPrice = pricing.usdPricesByCryptoId[coinGeckoId]
+            val btcPrice = if (coinGeckoId == BITCOIN_COINGECKO_ID) {
+                BigDecimal.ONE
+            } else {
+                crypto.price.btc?.takeIf { it > BigDecimal.ZERO }
+            }
+
+            if (btcPrice == null) {
+                incompletelyValuedCryptoIds += coinGeckoId
+                log.warn {
+                    "BTC price '${crypto.price.btc}' is not positive for coingeckoId=$coinGeckoId; " +
+                            "returning partial asset allocation"
+                }
+            }
+
+            val assetType = when {
+                coinGeckoId == BITCOIN_COINGECKO_ID -> AssetAllocationType.BITCOIN
+                crypto.stablecoin -> AssetAllocationType.STABLECOINS
+                else -> AssetAllocationType.ALTCOINS
+            }
+
+            assetsByType.getValue(assetType) += PricedAssetAllocation(
+                usdBalance = usdPrice?.multiply(quantity),
+                btcBalance = calculateBtcBalance(quantity, btcPrice, coinGeckoId),
+            )
+        }
+    }
+
+    private fun createAssetAllocationResponse(
+        assetsByType: Map<AssetAllocationType, List<PricedAssetAllocation>>,
+        incompletelyValuedCryptoIds: Set<String>,
+    ): AssetAllocationResponse {
+        val totalUsdBalance = assetsByType.values
+            .flatten()
+            .mapNotNull(PricedAssetAllocation::usdBalance)
+            .sumOf { it }
+
+        return AssetAllocationResponse(
+            assets = AssetAllocationType.entries.map { type ->
+                val categoryAssets = assetsByType.getValue(type)
+                val usdBalance = aggregateCategoryBalance(categoryAssets, PricedAssetAllocation::usdBalance)
+                val btcBalance = aggregateCategoryBalance(categoryAssets, PricedAssetAllocation::btcBalance)
+
+                AssetAllocationItemResponse(
+                    type = type.responseType,
+                    balanceUsd = usdBalance,
+                    balanceBtc = btcBalance,
+                    allocationPercentage = when {
+                        categoryAssets.isEmpty() -> 0.0
+                        usdBalance == null || totalUsdBalance <= BigDecimal.ZERO -> null
+                        else -> insightsSupport.calculateAllocationPercentage(totalUsdBalance, usdBalance)
+                    },
+                )
+            },
+            valuation = insightsSupport.valuationMetadata(incompletelyValuedCryptoIds.size),
+        )
+    }
+
     @Cacheable(cacheNames = [CRYPTO_CHANGES_CACHE], sync = true)
     fun retrieveCryptoChanges(): CryptoChangesResponse {
         log.debug { "Retrieving 24-hour changes for owned cryptos" }
@@ -501,5 +631,14 @@ class CryptoInsightsService(
                         "returning crypto insights without valuation"
             }
         }
+    }
+
+    private fun aggregateCategoryBalance(
+        assets: List<PricedAssetAllocation>,
+        balanceSelector: (PricedAssetAllocation) -> BigDecimal?,
+    ): BigDecimal? {
+        if (assets.isEmpty()) return BigDecimal.ZERO
+
+        return assets.mapNotNull(balanceSelector).takeIf { it.isNotEmpty() }?.sumOf { it }
     }
 }

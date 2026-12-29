@@ -1,5 +1,6 @@
 package com.distasilucas.cryptobalancetracker.service
 
+import com.distasilucas.cryptobalancetracker.constants.ASSET_ALLOCATION_CACHE
 import com.distasilucas.cryptobalancetracker.constants.CRYPTO_TRANSACTION_HOLDINGS_CACHE
 import com.distasilucas.cryptobalancetracker.constants.IDEMPOTENCY_KEY_HEADER
 import com.distasilucas.cryptobalancetracker.entity.CryptoHoldingEntity
@@ -239,8 +240,9 @@ class CryptoTransferTransactionService(
         TransactionSynchronizationManager.registerSynchronization(
             object : TransactionSynchronization {
                 override fun afterCommit() {
-                    val cache = cacheManager.getCache(CRYPTO_TRANSACTION_HOLDINGS_CACHE) ?: return
-                    platformIds.distinct().forEach { platformId -> cache.evict(platformId.toString()) }
+                    val holdingsCache = cacheManager.getCache(CRYPTO_TRANSACTION_HOLDINGS_CACHE)
+                    platformIds.distinct().forEach { platformId -> holdingsCache?.evict(platformId.toString()) }
+                    cacheManager.getCache(ASSET_ALLOCATION_CACHE)?.clear()
                 }
             }
         )

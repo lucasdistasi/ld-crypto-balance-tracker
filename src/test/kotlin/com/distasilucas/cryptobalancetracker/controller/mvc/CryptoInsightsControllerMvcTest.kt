@@ -4,6 +4,8 @@ import com.distasilucas.cryptobalancetracker.controller.CryptoInsightsController
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoPriceChangeResponse
+import com.distasilucas.cryptobalancetracker.model.response.AssetAllocationItemResponse
+import com.distasilucas.cryptobalancetracker.model.response.AssetAllocationResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangeResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionBalanceResponse
@@ -46,6 +48,7 @@ private const val TOP_CRYPTOS_ENDPOINT = "/v1/top-cryptos"
 private const val CRYPTO_CHANGES_ENDPOINT = "/v1/cryptos/change"
 private const val ALL_CRYPTO_INSIGHTS_ENDPOINT = "/v1/insights/cryptos"
 private const val CRYPTO_DISTRIBUTION_ENDPOINT = "/v1/insights/cryptos/balances"
+private const val ASSET_ALLOCATION_ENDPOINT = "/v1/insights/assets/allocation"
 private const val CRYPTO_INSIGHTS_ENDPOINT = "/v1/insights/cryptos/ethereum"
 
 @ExtendWith(SpringExtension::class)
@@ -380,6 +383,151 @@ class CryptoInsightsControllerMvcTest {
         }
 
         verify(exactly = 1) { cryptoInsightsServiceMock.retrieveCryptoDistribution() }
+    }
+
+    @Test
+    fun `should return asset allocation grouped by type with 200`() {
+        val expectedJson = """
+            {
+              "assets": [
+                {
+                  "type": "bitcoin",
+                  "balanceUsd": "20000",
+                  "balanceBtc": "0.2",
+                  "allocationPercentage": 66.67
+                },
+                {
+                  "type": "stablecoins",
+                  "balanceUsd": "5000",
+                  "balanceBtc": "0.05",
+                  "allocationPercentage": 16.67
+                },
+                {
+                  "type": "altcoins",
+                  "balanceUsd": "5000",
+                  "balanceBtc": "0.05",
+                  "allocationPercentage": 16.67
+                }
+              ]
+            }
+        """
+
+        every {
+            cryptoInsightsServiceMock.retrieveAssetAllocation()
+        } returns AssetAllocationResponse(
+            assets = listOf(
+                AssetAllocationItemResponse("bitcoin", BigDecimal("20000"), BigDecimal("0.2"), 66.67),
+                AssetAllocationItemResponse("stablecoins", BigDecimal("5000"), BigDecimal("0.05"), 16.67),
+                AssetAllocationItemResponse("altcoins", BigDecimal("5000"), BigDecimal("0.05"), 16.67),
+            ),
+        )
+
+        mockMvc.get(ASSET_ALLOCATION_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoInsightsServiceMock.retrieveAssetAllocation() }
+    }
+
+    @Test
+    fun `should return zero for an empty category and null for an unavailable BTC balance with 200`() {
+        val expectedJson = """
+            {
+              "assets": [
+                {
+                  "type": "bitcoin",
+                  "balanceUsd": "10000",
+                  "balanceBtc": "0.1",
+                  "allocationPercentage": 83.33
+                },
+                {
+                  "type": "stablecoins",
+                  "balanceUsd": "0",
+                  "balanceBtc": "0",
+                  "allocationPercentage": 0.0
+                },
+                {
+                  "type": "altcoins",
+                  "balanceUsd": "2000",
+                  "balanceBtc": null,
+                  "allocationPercentage": 16.67
+                }
+              ],
+              "valuation": {
+                "complete": false,
+                "unpricedCryptoCount": 1
+              }
+            }
+        """
+
+        every {
+            cryptoInsightsServiceMock.retrieveAssetAllocation()
+        } returns AssetAllocationResponse(
+            assets = listOf(
+                AssetAllocationItemResponse("bitcoin", BigDecimal("10000"), BigDecimal("0.1"), 83.33),
+                AssetAllocationItemResponse("stablecoins", BigDecimal.ZERO, BigDecimal.ZERO, 0.0),
+                AssetAllocationItemResponse("altcoins", BigDecimal("2000"), null, 16.67),
+            ),
+            valuation = CryptoInsightsValuationResponse(complete = false, unpricedCryptoCount = 1),
+        )
+
+        mockMvc.get(ASSET_ALLOCATION_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoInsightsServiceMock.retrieveAssetAllocation() }
+    }
+
+    @Test
+    fun `should return null USD allocation and incomplete valuation when USD pricing is unavailable`() {
+        val expectedJson = """
+            {
+              "assets": [
+                {
+                  "type": "bitcoin",
+                  "balanceUsd": "0",
+                  "balanceBtc": "0",
+                  "allocationPercentage": 0.0
+                },
+                {
+                  "type": "stablecoins",
+                  "balanceUsd": "0",
+                  "balanceBtc": "0",
+                  "allocationPercentage": 0.0
+                },
+                {
+                  "type": "altcoins",
+                  "balanceUsd": null,
+                  "balanceBtc": "0.05",
+                  "allocationPercentage": null
+                }
+              ],
+              "valuation": {
+                "complete": false,
+                "unpricedCryptoCount": 1
+              }
+            }
+        """
+
+        every {
+            cryptoInsightsServiceMock.retrieveAssetAllocation()
+        } returns AssetAllocationResponse(
+            assets = listOf(
+                AssetAllocationItemResponse("bitcoin", BigDecimal.ZERO, BigDecimal.ZERO, 0.0),
+                AssetAllocationItemResponse("stablecoins", BigDecimal.ZERO, BigDecimal.ZERO, 0.0),
+                AssetAllocationItemResponse("altcoins", null, BigDecimal("0.05"), null),
+            ),
+            valuation = CryptoInsightsValuationResponse(complete = false, unpricedCryptoCount = 1),
+        )
+
+        mockMvc.get(ASSET_ALLOCATION_ENDPOINT).andExpect {
+            status { isOk() }
+            content { json(expectedJson, JsonCompareMode.STRICT) }
+        }
+
+        verify(exactly = 1) { cryptoInsightsServiceMock.retrieveAssetAllocation() }
     }
 
     @Test

@@ -2,6 +2,7 @@ package com.distasilucas.cryptobalancetracker.controller
 
 import com.distasilucas.cryptobalancetracker.controller.swagger.CryptoInsightsControllerAPI
 import com.distasilucas.cryptobalancetracker.model.response.AllCryptoInsightsResponse
+import com.distasilucas.cryptobalancetracker.model.response.AssetAllocationResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoChangesResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoDistributionResponse
 import com.distasilucas.cryptobalancetracker.model.response.CryptoInsightsResponse
@@ -30,6 +31,10 @@ class CryptoInsightsController(
     @GetMapping("/insights/cryptos/balances")
     override fun retrieveCryptoDistribution(): ResponseEntity<CryptoDistributionResponse> =
         ResponseEntity.ok(cryptoInsightsService.retrieveCryptoDistribution())
+
+    @GetMapping("/insights/assets/allocation")
+    override fun retrieveAssetAllocation(): ResponseEntity<AssetAllocationResponse> =
+        ResponseEntity.ok(cryptoInsightsService.retrieveAssetAllocation())
 
     @GetMapping("/cryptos/change")
     override fun retrieveCryptoChanges(): ResponseEntity<CryptoChangesResponse> =
